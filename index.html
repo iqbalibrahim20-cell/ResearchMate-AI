@@ -320,6 +320,11 @@
     .journal-result{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:18px;margin:12px 0}
     .journal-result h3{margin-bottom:7px}
     .journal-meta{color:var(--muted);font-size:13px;margin:7px 0 10px;white-space:pre-line;overflow-wrap:anywhere}
+    .page-numbers{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 0}
+    .page-button{min-width:40px;padding:8px 12px;background:#e8f1ed;color:var(--green);border:1px solid #cbded4}
+    .page-button:hover{background:#dcebe3}
+    .page-button.active{background:var(--dark);color:#fff;border-color:var(--dark)}
+    .pagination{display:flex;flex-direction:column;align-items:center;gap:8px}
     @media(max-width: 700px) {
       .search-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -414,12 +419,12 @@
 
           <div class="field">
             <label for="yearFrom">Tahun mulai</label>
-            <input id="yearFrom" type="number" min="2010" max="2100" placeholder="2010">
+            <input id="yearFrom" type="number" min="1800" max="2100" placeholder="1800">
           </div>
 
           <div class="field">
             <label for="yearTo">Tahun akhir</label>
-            <input id="yearTo" type="number" min="2010" max="2100" placeholder="Tahun ini">
+            <input id="yearTo" type="number" min="1800" max="2100" placeholder="Tahun ini">
           </div>
 
           <div class="field">
@@ -470,11 +475,12 @@
 
   <div id="results" aria-live="polite"></div>
 
-  <div class="pagination">
+  <nav class="pagination" aria-label="Navigasi hasil pencarian">
+    <div id="pageNumbers" class="page-numbers"></div>
     <button id="moreButton" type="button" class="hidden">
-      Muat hasil berikutnya
+      Halaman berikutnya
     </button>
-  </div>
+  </nav>
 
 </main>
 
@@ -497,7 +503,7 @@ const WORKER_URL =
   "https://researchmate-api.baliemmm.workers.dev/";
 
 const WORKER_PAGE_SIZE = 10;
-const MAX_PAGES_PER_SOURCE = 5;
+const DISPLAY_PAGE_SIZE = 20;
 const REQUEST_TIMEOUT_MS = 15000;
 const DOI_TIMEOUT_MS = 20000;
 
@@ -508,6 +514,7 @@ const queryInput = document.getElementById("query");
 const sourceSelect = document.getElementById("sourceSelect");
 const searchButton = document.getElementById("searchButton");
 const moreButton = document.getElementById("moreButton");
+const pageNumbers = document.getElementById("pageNumbers");
 const statusBox = document.getElementById("status");
 const resultsBox = document.getElementById("results");
 const filterNotice = document.getElementById("filterNotice");
@@ -659,11 +666,11 @@ function readForm() {
 
     if (
       !Number.isInteger(year) ||
-      year < 2010 ||
+      year < 1800 ||
       year > currentYear
     ) {
       throw new Error(
-        "Tahun mulai harus antara 2010 dan " +
+        "Tahun mulai harus antara 1800 dan " +
         currentYear + "."
       );
     }
@@ -674,11 +681,11 @@ function readForm() {
 
     if (
       !Number.isInteger(year) ||
-      year < 2010 ||
+      year < 1800 ||
       year > currentYear
     ) {
       throw new Error(
-        "Tahun akhir harus antara 2010 dan " +
+        "Tahun akhir harus antara 1800 dan " +
         currentYear + "."
       );
     }
@@ -716,6 +723,10 @@ function readForm() {
     openAccess: controls.openAccess.checked,
     bySource: {},
     articles: [],
+    pendingArticles: [],
+    pages: [],
+    displayPage: 1,
+    pagingBusy: false,
     articleIndex: new Map()
   };
 }
@@ -886,11 +897,12 @@ async function fetchPage(source,item,id){
     if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||"1900")+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
     if(state.sort==="year-desc")q+=" sort_date:y";
-    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),page:String(item.page+1)});
+    const cursorMark=item.cursor||"*";
+    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
     if(id!==requestId)return null;
-    const rows=asArray(d?.resultList?.result),total=Number(d?.hitCount||0),pages=Number(d?.pageCount||Math.ceil(total/WORKER_PAGE_SIZE));
-    return {results:rows,count:total,meta:{count:total,has_more:item.page+1<pages}};
+    const rows=asArray(d?.resultList?.result),total=Number(d?.hitCount||0),nextCursor=String(d?.nextCursorMark||"");
+    return {results:rows,count:total,meta:{count:total,next_cursor:nextCursor,has_more:Boolean(nextCursor&&nextCursor!==cursorMark&&rows.length)}};
   }
   if(source==="doaj"){
     const page=item.page+1,url="https://doaj.org/api/search/articles/"+encodeURIComponent(state.query)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
@@ -1083,6 +1095,7 @@ function addUniqueArticles(raw, source) {
 
     } else {
       state.articles.push(article);
+      state.pendingArticles.push(article);
 
       for (const key of keys) {
         state.articleIndex.set(key, article);
@@ -1098,11 +1111,7 @@ function addUniqueArticles(raw, source) {
 async function loadSourcePage(source, id) {
   const item = state.bySource[source];
 
-  if (
-    item.loading ||
-    !item.hasMore ||
-    item.page >= MAX_PAGES_PER_SOURCE
-  ) {
+  if (item.loading || !item.hasMore) {
     return;
   }
 
@@ -1147,20 +1156,18 @@ async function loadSourcePage(source, id) {
           ? data.has_more
           : null;
 
-    if (source === "openalex") {
+    if (source === "openalex" || source === "europepmc") {
       if (explicitMore === true && !nextCursor) {
         throw new Error(
-          "OpenAlex menyatakan masih ada halaman berikutnya, tetapi cursor tidak tersedia."
+          sourceName(source) + " menyatakan masih ada halaman berikutnya, tetapi cursor tidak tersedia."
         );
       }
 
       item.cursor = nextCursor;
-
       item.hasMore =
         explicitMore !== null
           ? explicitMore
           : Boolean(nextCursor);
-
     } else {
       item.hasMore =
         explicitMore !== null
@@ -1168,12 +1175,11 @@ async function loadSourcePage(source, id) {
           : raw.length >= WORKER_PAGE_SIZE;
     }
 
+    item.limitReached = meta.limit_reached === true;
+    item.limitNote = String(meta.limit_note || "");
     item.page++;
 
-    if (
-      raw.length === 0 ||
-      item.page >= MAX_PAGES_PER_SOURCE
-    ) {
+    if (raw.length === 0) {
       item.hasMore = false;
     }
 
@@ -1197,10 +1203,8 @@ async function loadSourcePage(source, id) {
    PENGURUTAN GABUNGAN
 ========================================= */
 
-function sortedArticles() {
-  if (!state) return [];
-
-  return [...state.articles].sort((a, b) => {
+function sortArticleList(articles) {
+  return [...articles].sort((a, b) => {
     if (state.sort === "year-desc") {
       return yearOf(b.year) - yearOf(a.year);
     }
@@ -1208,14 +1212,16 @@ function sortedArticles() {
     if (state.sort === "year-asc") {
       const yearA = yearOf(a.year) || Infinity;
       const yearB = yearOf(b.year) || Infinity;
-
       return yearA - yearB;
     }
 
     // Skor relevansi antar-database tidak sepenuhnya sebanding.
-    // Skor tertinggi tetap dipakai sebagai pendekatan.
     return (b.score || 0) - (a.score || 0);
   });
+}
+
+function sortedArticles() {
+  return state ? sortArticleList(state.articles) : [];
 }
 
 /* =========================================
@@ -1532,100 +1538,70 @@ function renderArticle(article) {
 
 function renderResults() {
   resultsBox.replaceChildren();
-
   if (!state) return;
 
   const section = el("section", "source-panel");
-
   const header = el("div", "source-heading");
-
-  header.appendChild(
-    el("h2", "", "Hasil publikasi gabungan")
-  );
+  header.appendChild(el("h2", "", "Hasil publikasi gabungan"));
 
   const actions = el("div", "source-heading-actions");
-
-  const uniqueCount = state.articles.length;
-
-  const sourceCounts = state.sources.map(source => {
-    const item = state.bySource[source];
-
-    return sourceName(source) +
-      ": " + item.resultCount + " rekaman dimuat";
-  });
-
-  actions.appendChild(
-    el(
-      "span",
-      "count",
-      uniqueCount + " artikel unik"
-    )
-  );
-
+  actions.appendChild(el("span", "count", state.articles.length + " artikel unik terkumpul"));
   header.appendChild(actions);
   section.appendChild(header);
 
-  const countLine = el(
+  const currentPage = state.pages[state.displayPage - 1] || [];
+  const sourceCounts = state.sources.map(source => {
+    const item = state.bySource[source];
+    return sourceName(source) + ": " + item.resultCount + " rekaman dimuat";
+  });
+
+  section.appendChild(el(
     "p",
     "meta",
+    "Halaman " + state.displayPage + " · " +
+    currentPage.length + " artikel pada halaman ini · " +
     sourceCounts.join(" · ")
-  );
+  ));
 
-  section.appendChild(countLine);
-
-  const failures = state.sources.filter(
-    source => state.bySource[source].error
-  );
-
+  const failures = state.sources.filter(source => state.bySource[source].error);
   failures.forEach(source => {
     const item = state.bySource[source];
-
     const errorBox = el("div", "notice");
+    errorBox.appendChild(el("p", "source-error", sourceName(source) + ": " + item.error));
 
-    errorBox.appendChild(
-      el(
-        "p",
-        "source-error",
-        sourceName(source) + ": " + item.error
-      )
-    );
-
-    const retryButton = el(
-      "button",
-      "secondary small",
-      "Coba lagi " + sourceName(source)
-    );
-
+    const retryButton = el("button", "secondary small", "Coba lagi " + sourceName(source));
     retryButton.type = "button";
-
-    retryButton.addEventListener("click", () => {
-      retrySource(source);
-    });
-
+    retryButton.addEventListener("click", () => retrySource(source));
     errorBox.appendChild(retryButton);
     section.appendChild(errorBox);
   });
 
-  if (!uniqueCount) {
+  const limitNotes = state.sources
+    .map(source => state.bySource[source].limitNote)
+    .filter(Boolean);
+  limitNotes.forEach(note => section.appendChild(el("p", "notice", note)));
+
+  if (currentPage.length) {
+    currentPage.forEach(article => section.appendChild(renderArticle(article)));
+  } else {
     const loading = state.sources.some(source => {
       const item = state.bySource[source];
       return item.loading || (!item.loaded && !item.error);
     });
-
-    const message = loading
-      ? "Sedang mengambil publikasi..."
-      : failures.length === state.sources.length
-        ? "Semua sumber gagal memberikan hasil."
-        : "Tidak ada publikasi yang cocok dengan kata kunci dan filter tersebut.";
-
-    section.appendChild(
-      el("p", "empty", message)
-    );
-
-  } else {
-    sortedArticles().forEach(article => {
-      section.appendChild(renderArticle(article));
+    const canContinue = state.sources.some(source => {
+      const item = state.bySource[source];
+      return item.hasMore && !item.error;
     });
+
+    const message = loading || canContinue
+      ? "Sedang mengumpulkan 20 artikel unik untuk halaman ini..."
+      : state.articles.length
+        ? "Tidak ada artikel tambahan pada halaman ini."
+        : failures.length === state.sources.length
+          ? "Semua sumber gagal memberikan hasil."
+          : "Tidak ada publikasi yang cocok dengan kata kunci dan filter tersebut.";
+
+    section.appendChild(el("p", "empty", message));
   }
 
   resultsBox.appendChild(section);
@@ -1642,42 +1618,49 @@ function render() {
    STATUS DAN PAGINATION
 ========================================= */
 
+function sourcesCanContinue() {
+  return Boolean(state) && state.sources.some(source => {
+    const item = state.bySource[source];
+    return item.hasMore && !item.error;
+  });
+}
+
 function updateMore() {
+  pageNumbers.replaceChildren();
+
   if (!state) {
     moreButton.classList.add("hidden");
+    moreButton.disabled = false;
     return;
   }
 
-  const available = state.sources.some(source => {
-    const item = state.bySource[source];
-
-    return (
-      !item.loading &&
-      !item.error &&
-      item.hasMore &&
-      item.page < MAX_PAGES_PER_SOURCE
-    );
+  state.pages.forEach((page, index) => {
+    const pageNumber = index + 1;
+    const active = pageNumber === state.displayPage;
+    const button = el("button", "page-button" + (active ? " active" : ""), String(pageNumber));
+    button.type = "button";
+    button.setAttribute("aria-label", "Halaman " + pageNumber);
+    if (active) button.setAttribute("aria-current", "page");
+    button.addEventListener("click", () => {
+      state.displayPage = pageNumber;
+      render();
+      updateMore();
+      updateStatus();
+      window.scrollTo({ top: resultsBox.offsetTop - 20, behavior: "smooth" });
+    });
+    pageNumbers.appendChild(button);
   });
 
-  moreButton.classList.toggle("hidden", !available);
+  const nextPageExists = state.pages.length > state.displayPage;
+  const canCreateNext = state.pendingArticles.length > 0 || sourcesCanContinue();
+  const canGoNext = nextPageExists || canCreateNext;
 
-  if (available) {
-    const activeSources = state.sources.filter(source => {
-      const item = state.bySource[source];
-
-      return (
-        !item.error &&
-        item.hasMore &&
-        item.page < MAX_PAGES_PER_SOURCE
-      );
-    });
-
-    const nextCount =
-      activeSources.length * WORKER_PAGE_SIZE;
-
-    moreButton.textContent =
-      "Muat hingga " + nextCount + " rekaman berikutnya";
-  }
+  moreButton.classList.toggle("hidden", !canGoNext);
+  moreButton.disabled = state.pagingBusy ||
+    state.sources.some(source => state.bySource[source].loading);
+  moreButton.textContent = nextPageExists
+    ? "Halaman berikutnya →"
+    : "Muat halaman " + (state.displayPage + 1) + " →";
 }
 
 function updateStatus() {
@@ -1726,20 +1709,16 @@ function updateStatus() {
 
   const finished = state.sources.every(source => {
     const item = state.bySource[source];
-
-    return (
-      !item.hasMore ||
-      item.page >= MAX_PAGES_PER_SOURCE
-    );
+    return !item.hasMore || Boolean(item.error);
   });
 
   statusBox.textContent =
-    "Menampilkan " + total +
-    " artikel unik dari " +
-    state.sources.map(sourceName).join(" dan ") +
+    "Halaman " + state.displayPage + " · " + total +
+    " artikel unik telah ditemukan dari " +
+    state.sources.map(sourceName).join(", ") +
     (finished
-      ? ". Batas pengambilan hasil telah tercapai."
-      : ".");
+      ? ". Semua hasil yang tersedia pada sumber terpilih telah ditelusuri."
+      : ". Gunakan navigasi halaman untuk melihat 20 artikel berikutnya.");
 }
 
 /* =========================================
@@ -1770,10 +1749,74 @@ async function runSources(sources, id) {
   render();
   updateStatus();
 
-  searchButton.disabled = false;
-  moreButton.disabled = false;
-
   updateMore();
+}
+
+async function ensureDisplayPage(targetPage, id) {
+  if (!state || id !== requestId) return;
+
+  state.pagingBusy = true;
+  updateMore();
+
+  try {
+    while (state.pages.length < targetPage) {
+      while (
+        state.pendingArticles.length < DISPLAY_PAGE_SIZE &&
+        sourcesCanContinue()
+      ) {
+        const pendingSources = state.sources.filter(source => {
+          const item = state.bySource[source];
+          return !item.error && !item.loading && item.hasMore;
+        });
+
+        if (!pendingSources.length) break;
+
+        await runSources(pendingSources, id);
+        if (id !== requestId || !state) return;
+      }
+
+      if (id !== requestId || !state) return;
+
+      const sortedPending = sortArticleList(state.pendingArticles);
+      if (!sortedPending.length) break;
+
+      const nextArticles = sortedPending.slice(0, DISPLAY_PAGE_SIZE);
+      const used = new Set(nextArticles);
+      state.pendingArticles = state.pendingArticles.filter(article => !used.has(article));
+      state.pages.push(nextArticles);
+    }
+
+    if (state.pages.length >= targetPage) {
+      state.displayPage = targetPage;
+    }
+  } finally {
+    if (id === requestId && state) {
+      state.pagingBusy = false;
+      render();
+      updateStatus();
+      updateMore();
+    }
+  }
+}
+
+async function goToNextPage() {
+  if (!state || state.pagingBusy || moreButton.disabled) return;
+  const id = requestId;
+  const targetPage = state.displayPage + 1;
+
+  if (state.pages.length >= targetPage) {
+    state.displayPage = targetPage;
+    render();
+    updateStatus();
+    updateMore();
+    window.scrollTo({ top: resultsBox.offsetTop - 20, behavior: "smooth" });
+    return;
+  }
+
+  await ensureDisplayPage(targetPage, id);
+  if (id === requestId) {
+    window.scrollTo({ top: resultsBox.offsetTop - 20, behavior: "smooth" });
+  }
 }
 
 async function retrySource(source) {
@@ -1797,65 +1840,62 @@ async function retrySource(source) {
   render();
 
   await runSources([source], id);
+
+  if (id === requestId && state && state.pages.length === 0) {
+    await ensureDisplayPage(1, id);
+  }
+
+  if (id === requestId) {
+    searchButton.disabled = false;
+    updateMore();
+  }
 }
 
 async function load(isNew) {
-  if (isNew) {
-    try {
-      state = readForm();
-    } catch (error) {
-      statusBox.textContent = error.message;
-      return;
-    }
+  if (!isNew || searchButton.disabled) return;
 
-    requestId++;
-
-    for (const source of state.sources) {
-      state.bySource[source] = createSourceState();
-    }
-
-    resultsBox.replaceChildren();
-    moreButton.classList.add("hidden");
-
-    showFilterLimitations();
-
-  } else if (!state) {
+  try {
+    state = readForm();
+  } catch (error) {
+    statusBox.textContent = error.message;
     return;
   }
 
+  requestId++;
   const id = requestId;
+
+  for (const source of state.sources) {
+    state.bySource[source] = createSourceState();
+  }
+
+  resultsBox.replaceChildren();
+  pageNumbers.replaceChildren();
+  moreButton.classList.add("hidden");
+  showFilterLimitations();
 
   const pending = state.sources.filter(source => {
     const item = state.bySource[source];
-
-    return (
-      !item.error &&
-      !item.loading &&
-      item.hasMore &&
-      item.page < MAX_PAGES_PER_SOURCE
-    );
+    return !item.error && !item.loading && item.hasMore;
   });
 
   if (!pending.length) {
-    statusBox.textContent =
-      "Tidak ada hasil tambahan yang tersedia.";
-
+    statusBox.textContent = "Tidak ada sumber yang dapat ditelusuri.";
     return;
   }
 
   searchButton.disabled = true;
-  moreButton.disabled = true;
+  statusBox.textContent = "Sedang mencari publikasi dari database...";
 
-  statusBox.textContent = isNew
-    ? "Sedang mencari publikasi dari database..."
-    : "Sedang memuat hasil berikutnya...";
-
-  // Mulai request terlebih dahulu agar state tiap sumber langsung menjadi
-  // loading, kemudian tampilkan indikatornya tanpa menunda request.
   const loadingTask = runSources(pending, id);
   render();
-
   await loadingTask;
+
+  if (id === requestId) await ensureDisplayPage(1, id);
+
+  if (id === requestId) {
+    searchButton.disabled = false;
+    updateMore();
+  }
 }
 
 function journalKey(j){
@@ -1936,7 +1976,7 @@ form.addEventListener("submit", event => {
 });
 
 moreButton.addEventListener("click", () => {
-  load(false);
+  goToNextPage();
 });
 
 </script>
