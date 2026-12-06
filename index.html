@@ -310,7 +310,12 @@
 
     .access-panel{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
     .access-heading{font-size:13px;font-weight:700;margin-bottom:7px}
-    .access-links,.journal-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0}
+    .access-links,.journal-links{display:flex;flex-direction:column;gap:9px;margin:8px 0}
+    .link-check-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px}
+    .link-check-status{font-size:11px;padding:3px 7px;border-radius:999px;background:var(--surface);color:var(--muted);border:1px solid var(--border)}
+    .link-check-status.ok{color:#167044;border-color:#8ac9a7}
+    .link-check-status.warn{color:#8a5a00;border-color:#e5c477}
+    .link-check-status.bad{color:#a32929;border-color:#e1a0a0}
     .access-note{color:var(--muted);font-size:12px;margin:7px 0 0}
     .journal-result{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:18px;margin:12px 0}
     .journal-result h3{margin-bottom:7px}
@@ -1293,6 +1298,42 @@ async function verifyDOI(article) {
   }
 }
 
+async function checkAccessLink(article,accessLink){
+  if(accessLink.checking)return;
+  accessLink.checking=true;
+  accessLink.checkResult=null;
+  render();
+  try{
+    const url=WORKER_URL+"?check-link="+encodeURIComponent(accessLink.url);
+    accessLink.checkResult=await fetchJSON(url,REQUEST_TIMEOUT_MS,"Pemeriksa tautan");
+  }catch(error){
+    accessLink.checkResult={status:"CHECK_FAILED",reachable:false,message:String(error?.message||error)};
+  }finally{
+    accessLink.checking=false;
+    render();
+  }
+}
+
+function accessStatusLabel(result){
+  if(!result)return {label:"Belum diperiksa",className:""};
+  const map={
+    REACHABLE:["Dapat dijangkau","ok"],
+    AUTH_REQUIRED:["Perlu login/langganan","warn"],
+    ACCESS_BLOCKED:["Diblokir server","warn"],
+    NOT_FOUND:["Tidak ditemukan","bad"],
+    RATE_LIMITED:["Terlalu banyak permintaan","warn"],
+    SERVER_ERROR:["Server bermasalah","warn"],
+    REDIRECT_UNRESOLVED:["Redirect tidak selesai","warn"],
+    HTTP_ERROR:["HTTP error","warn"],
+    TIMEOUT:["Timeout","warn"],
+    CONNECTION_ERROR:["Gagal koneksi","warn"],
+    INVALID_URL:["URL tidak valid","bad"],
+    CHECK_FAILED:["Pemeriksaan gagal","warn"]
+  };
+  const value=map[result.status]||[result.status||"Tidak diketahui","warn"];
+  return {label:value[0]+(result.http_status?" (HTTP "+result.http_status+")":""),className:value[1]};
+}
+
 async function checkFullText(article){
   if(article.fullTextChecking)return;
   const q=article.pmid?"EXT_ID:"+article.pmid:(article.doi&&validDOI(article.doi)?"DOI:"+article.doi:'TITLE:"'+String(article.title||"").replace(/["\\]/g," ").trim()+'"');
@@ -1411,18 +1452,33 @@ function renderArticle(article) {
   if(article.pmcid)addLink(links,"https://pmc.ncbi.nlm.nih.gov/articles/PMC"+encodeURIComponent(article.pmcid)+"/","Buka rekaman PMC");
   if(links.childElementCount)card.appendChild(links);
   const accessPanel=el("div","access-panel");
-  accessPanel.appendChild(el("div","access-heading","Akses full text / PDF"));
-  if(article.accessLinks?.length){
+  accessPanel.appendChild(el("div","access-heading","Akses full text / PDF dan status tautan"));
+  const accessItems=[...(article.accessLinks||[])];
+  if(article.link&&!accessItems.some(x=>x.url===article.link)){
+    accessItems.push({url:article.link,label:"Buka halaman rekaman / artikel",provider:"Sumber publikasi"});
+  }
+  if(accessItems.length){
     const holder=el("div","access-links");
-    article.accessLinks.forEach(x=>addLink(holder,x.url,x.label+(x.provider?" · "+x.provider:"")));
+    accessItems.forEach(x=>{
+      const line=el("div","link-check-row");
+      addLink(line,x.url,x.label+(x.provider?" · "+x.provider:""));
+      const checkLink=el("button","secondary small",x.checking?"Memeriksa...":"Periksa link");
+      checkLink.type="button";checkLink.disabled=!!x.checking;
+      checkLink.addEventListener("click",()=>checkAccessLink(article,x));
+      line.appendChild(checkLink);
+      const status=accessStatusLabel(x.checkResult);
+      line.appendChild(el("span","link-check-status "+status.className,status.label));
+      if(x.checkResult?.message)line.appendChild(el("span","access-note",x.checkResult.message));
+      holder.appendChild(line);
+    });
     accessPanel.appendChild(holder);
   }else{
-    accessPanel.appendChild(el("p","access-note",article.openAccess?"Sumber menandai artikel open access, tetapi URL full text/PDF spesifik belum ditemukan.":"Belum ada tautan full text gratis yang terdeteksi dari metadata."));
+    accessPanel.appendChild(el("p","access-note","Belum ada URL artikel atau full text yang dapat diperiksa dari metadata sumber."));
   }
-  const check=el("button","secondary small",article.fullTextChecking?"Memeriksa akses...":(article.fullTextChecked?"Periksa ulang full text":"Cari full text gratis"));
+  const check=el("button","secondary small",article.fullTextChecking?"Mencari full text...":(article.fullTextChecked?"Cari ulang full text gratis":"Cari full text gratis"));
   check.type="button";check.disabled=article.fullTextChecking;check.addEventListener("click",()=>checkFullText(article));accessPanel.appendChild(check);
   if(article.accessNote)accessPanel.appendChild(el("p","access-note",article.accessNote));
-  accessPanel.appendChild(el("p","access-note","Tautan berasal dari metadata database. Status ini belum menjamin situs penerbit selalu aktif dari semua jaringan."));
+  accessPanel.appendChild(el("p","access-note","Pemeriksaan menguji respons server dan header HTTP, bukan mengunduh atau membaca seluruh isi PDF. Status dapat berbeda saat dibuka melalui browser karena pembatasan otomatis, login, atau jaringan."));
   card.appendChild(accessPanel);
   if (article.verification) {
     card.appendChild(
