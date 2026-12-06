@@ -22,9 +22,7 @@
       --shadow: 0 8px 24px #103f3510;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -49,18 +47,14 @@
       font-weight: 750;
     }
 
-    .brand span {
-      color: #91ddba;
-    }
+    .brand span { color: #91ddba; }
 
     header p {
       margin: 5px 0 0;
       color: #d1e5dc;
     }
 
-    main {
-      padding: 30px 0 56px;
-    }
+    main { padding: 30px 0 56px; }
 
     .card,
     .source-panel,
@@ -76,19 +70,14 @@
       margin-bottom: 20px;
     }
 
-    h2, h3, p {
-      margin-top: 0;
-    }
+    h2, h3, p { margin-top: 0; }
 
     h2 {
       font-size: 22px;
       margin-bottom: 6px;
     }
 
-    .muted,
-    .note {
-      color: var(--muted);
-    }
+    .muted, .note { color: var(--muted); }
 
     .note {
       font-size: 13px;
@@ -102,8 +91,7 @@
       margin-bottom: 5px;
     }
 
-    input,
-    select {
+    input, select {
       width: 100%;
       min-width: 0;
       padding: 11px 12px;
@@ -129,9 +117,7 @@
       margin: 16px 0;
     }
 
-    .wide {
-      grid-column: span 2;
-    }
+    .wide { grid-column: span 2; }
 
     .search-row {
       display: flex;
@@ -139,9 +125,7 @@
       margin-top: 12px;
     }
 
-    .search-row input {
-      flex: 1;
-    }
+    .search-row input { flex: 1; }
 
     button {
       padding: 11px 17px;
@@ -154,9 +138,7 @@
       cursor: pointer;
     }
 
-    button:hover {
-      background: #115843;
-    }
+    button:hover { background: #115843; }
 
     button:disabled {
       opacity: .6;
@@ -169,9 +151,7 @@
       border: 1px solid #cbded4;
     }
 
-    button.secondary:hover {
-      background: #dcebe3;
-    }
+    button.secondary:hover { background: #dcebe3; }
 
     button.small {
       padding: 6px 10px;
@@ -185,9 +165,7 @@
       font-size: 14px;
     }
 
-    .check-field input {
-      width: auto;
-    }
+    .check-field input { width: auto; }
 
     .source-panel {
       padding: 18px;
@@ -237,12 +215,11 @@
     .record-link {
       color: var(--green);
       text-decoration: none;
+      overflow-wrap: anywhere;
     }
 
     .result h3 a:hover,
-    .record-link:hover {
-      text-decoration: underline;
-    }
+    .record-link:hover { text-decoration: underline; }
 
     .source-badge {
       display: inline-block;
@@ -252,12 +229,14 @@
       color: var(--green);
       font-size: 12px;
       font-weight: 700;
+      margin: 2px 4px 2px 0;
     }
 
     .meta {
       font-size: 13px;
       color: var(--muted);
       white-space: pre-line;
+      overflow-wrap: anywhere;
     }
 
     .links {
@@ -293,16 +272,13 @@
       color: var(--error);
     }
 
-    .empty,
-    .source-error {
+    .empty, .source-error {
       color: var(--muted);
       font-size: 14px;
       padding: 8px 0;
     }
 
-    .source-error {
-      color: var(--error);
-    }
+    .source-error { color: var(--error); }
 
     .notice {
       border-radius: 9px;
@@ -330,40 +306,26 @@
       font-size: 12px;
     }
 
-    .hidden {
-      display: none !important;
-    }
+    .hidden { display: none !important; }
 
     @media(max-width: 700px) {
       .search-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
-      .wide {
-        grid-column: span 2;
-      }
+      .wide { grid-column: span 2; }
     }
 
     @media(max-width: 520px) {
-      .card {
-        padding: 18px;
-      }
+      .card { padding: 18px; }
 
-      .search-row {
-        flex-direction: column;
-      }
+      .search-row { flex-direction: column; }
 
-      .search-row button {
-        width: 100%;
-      }
+      .search-row button { width: 100%; }
 
-      .search-grid {
-        grid-template-columns: 1fr;
-      }
+      .search-grid { grid-template-columns: 1fr; }
 
-      .wide {
-        grid-column: auto;
-      }
+      .wide { grid-column: auto; }
 
       .source-heading {
         align-items: flex-start;
@@ -393,8 +355,9 @@
     <h2 id="searchTitle">Cari publikasi ilmiah</h2>
 
     <p class="muted">
-      Pilih semua sumber untuk mencari publikasi dari OpenAlex dan PubMed.
-      Hasil ditampilkan bertahap agar pencarian lebih stabil.
+      Cari publikasi dari OpenAlex dan PubMed.
+      Setiap halaman mengambil maksimal 10 rekaman dari setiap sumber,
+      kemudian menggabungkan dan mengurutkannya.
     </p>
 
     <form id="searchForm">
@@ -454,8 +417,8 @@
           <div class="field">
             <label for="sortSelect">Urutkan</label>
             <select id="sortSelect">
+              <option value="year-desc" selected>Terbaru</option>
               <option value="relevance">Relevansi</option>
-              <option value="year-desc">Terbaru</option>
               <option value="year-asc">Terlama</option>
             </select>
           </div>
@@ -514,9 +477,8 @@
 const WORKER_URL =
   "https://researchmate-api.baliemmm.workers.dev/";
 
-const DISPLAY_BATCH_SIZE = 25;
 const WORKER_PAGE_SIZE = 10;
-const MAX_PAGES_PER_BATCH = 5;
+const MAX_PAGES_PER_SOURCE = 5;
 const REQUEST_TIMEOUT_MS = 25000;
 const DOI_TIMEOUT_MS = 20000;
 
@@ -605,11 +567,11 @@ function sourceName(source) {
 function createSourceState() {
   return {
     articles: [],
-    pending: [],
     seen: new Set(),
     page: 0,
     cursor: "",
     total: null,
+    resultCount: 0,
     hasMore: true,
     loaded: false,
     loading: false,
@@ -617,8 +579,23 @@ function createSourceState() {
   };
 }
 
-function hasMoreAvailable(item) {
-  return item.pending.length > 0 || item.hasMore;
+function normalizeTitle(title) {
+  return String(title || "")
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function openAlexWorkId(value) {
+  const url = safeUrl(value);
+
+  if (!url) return "";
+
+  return /^https:\/\/openalex\.org\/W\d+\/?$/i.test(url)
+    ? url.replace(/\/$/, "")
+    : "";
 }
 
 /* =========================================
@@ -628,7 +605,6 @@ function hasMoreAvailable(item) {
 function readForm() {
   const from = controls.yearFrom.value.trim();
   const to = controls.yearTo.value.trim();
-
   const currentYear = new Date().getFullYear();
 
   if (from) {
@@ -667,8 +643,18 @@ function readForm() {
     );
   }
 
+  const query = queryInput.value.trim();
+
+  if (!query) {
+    throw new Error("Masukkan kata kunci penelitian.");
+  }
+
+  if (query.length > 200) {
+    throw new Error("Kata kunci maksimal 200 karakter.");
+  }
+
   return {
-    query: queryInput.value.trim(),
+    query,
 
     sources:
       sourceSelect.value === "all"
@@ -681,7 +667,9 @@ function readForm() {
     sort: controls.sort.value,
     exact: controls.exact.checked,
     openAccess: controls.openAccess.checked,
-    bySource: {}
+    bySource: {},
+    articles: [],
+    articleIndex: new Map()
   };
 }
 
@@ -715,7 +703,7 @@ function showFilterLimitations() {
     state.sort === "year-asc"
   ) {
     messages.push(
-      "PubMed tidak menjamin pengurutan global dari tahun terlama. Hasil yang sudah dimuat akan diurutkan di halaman ini."
+      "PubMed mengambil data berdasarkan urutan publikasi dari database. Hasil yang sudah dimuat akan diurutkan kembali di halaman ini."
     );
   }
 
@@ -745,7 +733,7 @@ function buildParams(source, item) {
     sort: state.sort
   });
 
-  if (item.cursor) {
+  if (source === "openalex" && item.cursor) {
     params.set("cursor", item.cursor);
   }
 
@@ -833,7 +821,6 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
 
 async function fetchPage(source, item, id) {
   const params = buildParams(source, item);
-
   const url = WORKER_URL + "?" + params.toString();
 
   const data = await fetchJSON(
@@ -921,6 +908,8 @@ function mapArticle(item, source) {
     ""
   ).replace(/\/$/, "");
 
+  const openAlexId = openAlexWorkId(a.id || "");
+
   const landing = safeUrl(
     a.url ||
     a.link ||
@@ -937,7 +926,7 @@ function mapArticle(item, source) {
           encodeURIComponent(pmid) + "/"
         : validDOI(doi)
           ? doiUrl(doi)
-          : ""
+          : openAlexId
     );
 
   const openAccess =
@@ -946,8 +935,15 @@ function mapArticle(item, source) {
     a.open_access === true ||
     a.open_access?.is_oa === true;
 
+  const year =
+    a.year ||
+    a.publication_year ||
+    a.pubdate ||
+    a.publication_date ||
+    "";
+
   return {
-    source,
+    sources: [source],
     title:
       a.title ||
       a.display_name ||
@@ -963,154 +959,223 @@ function mapArticle(item, source) {
       a.best_oa_location?.source?.display_name ||
       "Jurnal/sumber tidak tersedia",
 
-    year:
-      a.year ||
-      a.publication_year ||
-      a.pubdate ||
-      a.publication_date ||
-      "Tahun tidak tersedia",
-
+    year: year || "Tahun tidak tersedia",
     doi,
     pmid,
+    openAlexId,
     link,
     openAccess,
     score: Number(a.score || item.score || 0),
-
     verification: null,
     verifying: false
   };
 }
 
 /* =========================================
-   DEDUPLIKASI
+   DEDUPLIKASI LINTAS DATABASE
 ========================================= */
 
-function articleKey(article) {
+function articleKeys(article) {
+  const keys = [];
+
   if (article.doi && validDOI(article.doi)) {
-    return "doi:" + article.doi.toLowerCase();
+    keys.push("doi:" + article.doi.toLowerCase());
   }
 
   if (article.pmid) {
-    return "pmid:" + article.pmid;
+    keys.push("pmid:" + article.pmid);
   }
 
-  return (
-    article.title.trim().toLowerCase() +
-    ":" +
-    String(article.year)
+  if (article.openAlexId) {
+    keys.push("openalex:" + article.openAlexId.toLowerCase());
+  }
+
+  const normalized = normalizeTitle(article.title);
+  const year = yearOf(article.year);
+
+  if (normalized.length >= 12 && year) {
+    keys.push("titleyear:" + normalized + ":" + year);
+  }
+
+  return keys;
+}
+
+function mergeArticle(existing, incoming) {
+  for (const source of incoming.sources) {
+    if (!existing.sources.includes(source)) {
+      existing.sources.push(source);
+    }
+  }
+
+  const fields = [
+    "doi",
+    "pmid",
+    "openAlexId",
+    "link"
+  ];
+
+  for (const field of fields) {
+    if (!existing[field] && incoming[field]) {
+      existing[field] = incoming[field];
+    }
+  }
+
+  const textFields = [
+    "authors",
+    "journal"
+  ];
+
+  for (const field of textFields) {
+    if (
+      (
+        !existing[field] ||
+        existing[field].startsWith("Informasi ") ||
+        existing[field].startsWith("Jurnal/")
+      ) &&
+      incoming[field]
+    ) {
+      existing[field] = incoming[field];
+    }
+  }
+
+  if (
+    (!yearOf(existing.year) && yearOf(incoming.year)) ||
+    !existing.year
+  ) {
+    existing.year = incoming.year;
+  }
+
+  if (existing.title === "Judul tidak tersedia" && incoming.title) {
+    existing.title = incoming.title;
+  }
+
+  existing.openAccess =
+    existing.openAccess || incoming.openAccess;
+
+  existing.score = Math.max(
+    existing.score || 0,
+    incoming.score || 0
   );
 }
 
-function addUniqueArticles(item, raw, source) {
+function addUniqueArticles(raw, source) {
   for (const row of raw) {
     const article = mapArticle(row, source);
-    const key = articleKey(article);
+    const keys = articleKeys(article);
 
-    if (!item.seen.has(key)) {
-      item.seen.add(key);
-      item.pending.push(article);
+    let existing = null;
+
+    for (const key of keys) {
+      const match = state.articleIndex.get(key);
+
+      if (match) {
+        existing = match;
+        break;
+      }
+    }
+
+    if (existing) {
+      mergeArticle(existing, article);
+
+      for (const key of keys) {
+        state.articleIndex.set(key, existing);
+      }
+
+    } else {
+      state.articles.push(article);
+
+      for (const key of keys) {
+        state.articleIndex.set(key, article);
+      }
     }
   }
 }
 
 /* =========================================
-   PAGINATION DAN ANTREAN
+   LOAD SATU HALAMAN PER SUMBER
 ========================================= */
 
-async function loadSourceBatch(source, id) {
+async function loadSourcePage(source, id) {
   const item = state.bySource[source];
 
-  if (item.loading) return;
+  if (
+    item.loading ||
+    !item.hasMore ||
+    item.page >= MAX_PAGES_PER_SOURCE
+  ) {
+    return;
+  }
 
   item.loading = true;
   item.error = "";
 
   try {
-    let pages = 0;
+    const data = await fetchPage(source, item, id);
 
-    while (
-      item.pending.length < DISPLAY_BATCH_SIZE &&
-      item.hasMore &&
-      pages < MAX_PAGES_PER_BATCH
+    if (id !== requestId || !data) return;
+
+    const raw = data.results;
+    const meta = data.meta || {};
+
+    // Catat jumlah rekaman mentah yang berhasil diterima.
+    item.resultCount += raw.length;
+
+    // Gabungkan dan deduplikasi hasil secara global.
+    addUniqueArticles(raw, source);
+
+    const count =
+      meta.count ??
+      data.count ??
+      null;
+
+    if (
+      count !== null &&
+      Number.isFinite(Number(count))
     ) {
-      const data = await fetchPage(
-        source,
-        item,
-        id
-      );
-
-      if (id !== requestId || !data) return;
-
-      const raw = data.results;
-
-      addUniqueArticles(item, raw, source);
-
-      const meta = data.meta || {};
-
-      const count =
-        meta.count ??
-        data.count ??
-        null;
-
-      if (
-        count !== null &&
-        Number.isFinite(Number(count))
-      ) {
-        item.total = Number(count);
-      }
-
-      const nextCursor =
-        meta.next_cursor ||
-        data.next_cursor ||
-        "";
-
-      const explicitMore =
-        typeof meta.has_more === "boolean"
-          ? meta.has_more
-          : typeof data.has_more === "boolean"
-            ? data.has_more
-            : null;
-
-      if (source === "openalex") {
-        if (explicitMore === true && !nextCursor) {
-          throw new Error(
-            "OpenAlex menyatakan masih ada halaman berikutnya, tetapi cursor tidak tersedia. Pagination dihentikan untuk mencegah hasil berulang."
-          );
-        }
-
-        item.cursor = nextCursor;
-
-        item.hasMore =
-          explicitMore !== null
-            ? explicitMore
-            : Boolean(nextCursor);
-
-      } else {
-        item.hasMore =
-          explicitMore !== null
-            ? explicitMore
-            : raw.length >= WORKER_PAGE_SIZE;
-      }
-
-      item.page++;
-      pages++;
-
-      if (raw.length === 0) {
-        item.hasMore = false;
-      }
+      item.total = Number(count);
     }
 
-    const takeCount = Math.min(
-      DISPLAY_BATCH_SIZE,
-      item.pending.length
-    );
+    const nextCursor =
+      meta.next_cursor ||
+      data.next_cursor ||
+      "";
 
-    const batch = item.pending.splice(
-      0,
-      takeCount
-    );
+    const explicitMore =
+      typeof meta.has_more === "boolean"
+        ? meta.has_more
+        : typeof data.has_more === "boolean"
+          ? data.has_more
+          : null;
 
-    item.articles.push(...batch);
+    if (source === "openalex") {
+      if (explicitMore === true && !nextCursor) {
+        throw new Error(
+          "OpenAlex menyatakan masih ada halaman berikutnya, tetapi cursor tidak tersedia."
+        );
+      }
+
+      item.cursor = nextCursor;
+
+      item.hasMore =
+        explicitMore !== null
+          ? explicitMore
+          : Boolean(nextCursor);
+
+    } else {
+      item.hasMore =
+        explicitMore !== null
+          ? explicitMore
+          : raw.length >= WORKER_PAGE_SIZE;
+    }
+
+    item.page++;
+
+    if (
+      raw.length === 0 ||
+      item.page >= MAX_PAGES_PER_SOURCE
+    ) {
+      item.hasMore = false;
+    }
 
     item.loaded = true;
 
@@ -1129,20 +1194,27 @@ async function loadSourceBatch(source, id) {
 }
 
 /* =========================================
-   PENGURUTAN
+   PENGURUTAN GABUNGAN
 ========================================= */
 
-function sorted(articles) {
-  return [...articles].sort((a, b) => {
+function sortedArticles() {
+  if (!state) return [];
+
+  return [...state.articles].sort((a, b) => {
     if (state.sort === "year-desc") {
       return yearOf(b.year) - yearOf(a.year);
     }
 
     if (state.sort === "year-asc") {
-      return yearOf(a.year) - yearOf(b.year);
+      const yearA = yearOf(a.year) || Infinity;
+      const yearB = yearOf(b.year) || Infinity;
+
+      return yearA - yearB;
     }
 
-    return b.score - a.score;
+    // Skor relevansi antar-database tidak sepenuhnya sebanding.
+    // Skor tertinggi tetap dipakai sebagai pendekatan.
+    return (b.score || 0) - (a.score || 0);
   });
 }
 
@@ -1164,7 +1236,7 @@ function addLink(parent, href, text) {
   parent.appendChild(link);
 }
 
-async function verifyDOI(article, button) {
+async function verifyDOI(article) {
   if (!article.doi || !validDOI(article.doi)) {
     article.verification = {
       type: "warning",
@@ -1182,9 +1254,6 @@ async function verifyDOI(article, button) {
     type: "info",
     message: "Memeriksa metadata DOI melalui Crossref..."
   };
-
-  button.disabled = true;
-  button.textContent = "Memeriksa...";
 
   render();
 
@@ -1268,34 +1337,27 @@ async function verifyDOI(article, button) {
 }
 
 /* =========================================
-   RENDER VERIFIKASI
-========================================= */
-
-function renderVerification(article) {
-  if (!article.verification) return null;
-
-  return el(
-    "div",
-    "verification " + article.verification.type,
-    article.verification.message
-  );
-}
-
-/* =========================================
    RENDER ARTIKEL
 ========================================= */
 
 function renderArticle(article) {
   const card = el("article", "result");
 
-  const badge = el(
-    "span",
-    "source-badge",
-    sourceName(article.source) +
-    (article.openAccess ? " · Akses terbuka" : "")
-  );
+  const badges = el("div");
 
-  card.appendChild(badge);
+  article.sources.forEach(source => {
+    badges.appendChild(
+      el("span", "source-badge", sourceName(source))
+    );
+  });
+
+  if (article.openAccess) {
+    badges.appendChild(
+      el("span", "source-badge", "Akses terbuka")
+    );
+  }
+
+  card.appendChild(badges);
 
   const title = el("h3");
 
@@ -1316,7 +1378,8 @@ function renderArticle(article) {
       article.journal +
       " · " +
       article.year +
-      (article.pmid ? "\nPMID: " + article.pmid : "")
+      (article.pmid ? "\nPMID: " + article.pmid : "") +
+      (article.openAlexId ? "\nOpenAlex: " + article.openAlexId : "")
     )
   );
 
@@ -1341,7 +1404,7 @@ function renderArticle(article) {
     verifyButton.disabled = article.verifying;
 
     verifyButton.addEventListener("click", () => {
-      verifyDOI(article, verifyButton);
+      verifyDOI(article);
     });
 
     links.appendChild(verifyButton);
@@ -1356,64 +1419,99 @@ function renderArticle(article) {
     );
   }
 
+  if (article.openAlexId) {
+    addLink(
+      links,
+      article.openAlexId,
+      "Buka rekaman OpenAlex"
+    );
+  }
+
   if (links.childElementCount) {
     card.appendChild(links);
   }
 
-  const verification = renderVerification(article);
-
-  if (verification) {
-    card.appendChild(verification);
+  if (article.verification) {
+    card.appendChild(
+      el(
+        "div",
+        "verification " + article.verification.type,
+        article.verification.message
+      )
+    );
   }
 
   return card;
 }
 
 /* =========================================
-   RENDER SUMBER
+   RENDER DAFTAR GABUNGAN
 ========================================= */
 
-function renderSource(source) {
-  const item = state.bySource[source];
+function renderResults() {
+  resultsBox.replaceChildren();
+
+  if (!state) return;
 
   const section = el("section", "source-panel");
-
-  section.setAttribute(
-    "aria-label",
-    "Hasil " + sourceName(source)
-  );
 
   const header = el("div", "source-heading");
 
   header.appendChild(
-    el("h2", "", sourceName(source))
+    el("h2", "", "Hasil publikasi gabungan")
   );
 
   const actions = el("div", "source-heading-actions");
+
+  const uniqueCount = state.articles.length;
+
+  const sourceCounts = state.sources.map(source => {
+    const item = state.bySource[source];
+
+    return sourceName(source) +
+      ": " + item.resultCount + " rekaman dimuat";
+  });
 
   actions.appendChild(
     el(
       "span",
       "count",
-      item.error
-        ? "Terjadi kesalahan"
-        : item.loading
-          ? "Memuat..."
-          : item.articles.length +
-            " ditampilkan" +
-            (
-              item.total !== null
-                ? " · " + item.total + " cocok"
-                : ""
-            )
+      uniqueCount + " artikel unik"
     )
   );
 
-  if (item.error) {
+  header.appendChild(actions);
+  section.appendChild(header);
+
+  const countLine = el(
+    "p",
+    "meta",
+    sourceCounts.join(" · ")
+  );
+
+  section.appendChild(countLine);
+
+  const failures = state.sources.filter(
+    source => state.bySource[source].error
+  );
+
+  failures.forEach(source => {
+    const item = state.bySource[source];
+
+    const errorBox = el("div", "notice");
+
+    errorBox.appendChild(
+      el(
+        "p",
+        "source-error",
+        sourceName(source) + ": " + item.error
+      )
+    );
+
     const retryButton = el(
       "button",
       "secondary small",
-      "Coba lagi"
+      "Coba lagi " + sourceName(source)
     );
 
     retryButton.type = "button";
@@ -1422,54 +1520,38 @@ function renderSource(source) {
       retrySource(source);
     });
 
-    actions.appendChild(retryButton);
-  }
-
-  header.appendChild(actions);
-  section.appendChild(header);
-
-  if (item.error) {
-    section.appendChild(
-      el("p", "source-error", item.error)
-    );
-  }
-
-  const list = el("div", "source-items");
-
-  if (!item.articles.length && item.loading) {
-    list.appendChild(
-      el("p", "empty", "Sedang mengambil publikasi...")
-    );
-  } else if (!item.articles.length && !item.error && item.loaded) {
-    list.appendChild(
-      el(
-        "p",
-        "empty",
-        "Tidak ada hasil dari sumber ini untuk kata kunci/filter tersebut."
-      )
-    );
-  }
-
-  sorted(item.articles).forEach(article => {
-    list.appendChild(renderArticle(article));
+    errorBox.appendChild(retryButton);
+    section.appendChild(errorBox);
   });
 
-  section.appendChild(list);
+  if (!uniqueCount) {
+    const loading = state.sources.some(
+      source => state.bySource[source].loading
+    );
 
-  return section;
+    const message = loading
+      ? "Sedang mengambil publikasi..."
+      : failures.length === state.sources.length
+        ? "Semua sumber gagal memberikan hasil."
+        : "Tidak ada publikasi yang cocok dengan kata kunci dan filter tersebut.";
+
+    section.appendChild(
+      el("p", "empty", message)
+    );
+
+  } else {
+    sortedArticles().forEach(article => {
+      section.appendChild(renderArticle(article));
+    });
+  }
+
+  resultsBox.appendChild(section);
 }
 
 function render() {
   if (!state) return;
 
-  resultsBox.replaceChildren();
-
-  for (const source of state.sources) {
-    resultsBox.appendChild(
-      renderSource(source)
-    );
-  }
-
+  renderResults();
   updateMore();
 }
 
@@ -1489,14 +1571,30 @@ function updateMore() {
     return (
       !item.loading &&
       !item.error &&
-      hasMoreAvailable(item)
+      item.hasMore &&
+      item.page < MAX_PAGES_PER_SOURCE
     );
   });
 
-  moreButton.classList.toggle(
-    "hidden",
-    !available
-  );
+  moreButton.classList.toggle("hidden", !available);
+
+  if (available) {
+    const activeSources = state.sources.filter(source => {
+      const item = state.bySource[source];
+
+      return (
+        !item.error &&
+        item.hasMore &&
+        item.page < MAX_PAGES_PER_SOURCE
+      );
+    });
+
+    const nextCount =
+      activeSources.length * WORKER_PAGE_SIZE;
+
+    moreButton.textContent =
+      "Muat hingga " + nextCount + " rekaman berikutnya";
+  }
 }
 
 function updateStatus() {
@@ -1510,11 +1608,7 @@ function updateStatus() {
     source => state.bySource[source].error
   );
 
-  const total = state.sources.reduce(
-    (sum, source) =>
-      sum + state.bySource[source].articles.length,
-    0
-  );
+  const total = state.articles.length;
 
   if (successful.length === 0) {
     statusBox.textContent =
@@ -1526,18 +1620,29 @@ function updateStatus() {
   if (failed.length) {
     statusBox.textContent =
       "Menampilkan " + total +
-      " publikasi. Sebagian sumber gagal: " +
+      " artikel unik. Sebagian sumber gagal: " +
       failed.map(sourceName).join(", ") +
-      ". Gunakan tombol Coba lagi pada sumber tersebut.";
+      ". Gunakan tombol Coba lagi.";
 
     return;
   }
 
+  const finished = state.sources.every(source => {
+    const item = state.bySource[source];
+
+    return (
+      !item.hasMore ||
+      item.page >= MAX_PAGES_PER_SOURCE
+    );
+  });
+
   statusBox.textContent =
     "Menampilkan " + total +
-    " publikasi dari " +
+    " artikel unik dari " +
     state.sources.map(sourceName).join(" dan ") +
-    ".";
+    (finished
+      ? ". Batas pengambilan hasil telah tercapai."
+      : ".");
 }
 
 /* =========================================
@@ -1545,29 +1650,21 @@ function updateStatus() {
 ========================================= */
 
 async function runSources(sources, id) {
-  const outcomes = await Promise.allSettled(
+  await Promise.allSettled(
     sources.map(source =>
-      loadSourceBatch(source, id)
+      loadSourcePage(source, id)
     )
   );
 
   if (id !== requestId) return;
-
-  outcomes.forEach((result, index) => {
-    if (result.status === "rejected") {
-      const source = sources[index];
-
-      state.bySource[source].error =
-        result.reason?.message ||
-        "Permintaan gagal.";
-    }
-  });
 
   render();
   updateStatus();
 
   searchButton.disabled = false;
   moreButton.disabled = false;
+
+  updateMore();
 }
 
 async function retrySource(source) {
@@ -1581,17 +1678,14 @@ async function retrySource(source) {
 
   item.error = "";
 
-  // Jangan set item.loading = true di sini.
-  // loadSourceBatch() akan mengaturnya sendiri.
-
-  render();
-
   statusBox.textContent =
     "Mengulangi permintaan ke " +
     sourceName(source) + "...";
 
   searchButton.disabled = true;
   moreButton.disabled = true;
+
+  render();
 
   await runSources([source], id);
 }
@@ -1607,14 +1701,11 @@ async function load(isNew) {
 
     requestId++;
 
-    state.bySource = {};
-
     for (const source of state.sources) {
       state.bySource[source] = createSourceState();
     }
 
     resultsBox.replaceChildren();
-
     moreButton.classList.add("hidden");
 
     showFilterLimitations();
@@ -1631,13 +1722,15 @@ async function load(isNew) {
     return (
       !item.error &&
       !item.loading &&
-      hasMoreAvailable(item)
+      item.hasMore &&
+      item.page < MAX_PAGES_PER_SOURCE
     );
   });
 
   if (!pending.length) {
     statusBox.textContent =
       "Tidak ada hasil tambahan yang tersedia.";
+
     return;
   }
 
