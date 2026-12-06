@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ResearchMate AI membantu menemukan dan memverifikasi publikasi ilmiah dari OpenAlex dan PubMed.">
+  <meta name="description" content="ResearchMate AI menelusuri dan memverifikasi metadata publikasi serta menemukan akses full text dari sumber ilmiah.">
   <meta name="theme-color" content="#103f35">
   <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
 
@@ -308,115 +308,13 @@
 
     .hidden { display: none !important; }
 
-    .screening-panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
-      padding: 18px;
-      margin: 18px 0;
-    }
-
-    .screening-summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 12px 0;
-    }
-
-    .screening-stat {
-      background: #f2f6f4;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 9px 12px;
-      min-width: 95px;
-    }
-
-    .screening-stat strong {
-      display: block;
-      font-size: 20px;
-      color: var(--dark);
-    }
-
-    .screening-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin-top: 12px;
-    }
-
-    .screening-actions button {
-      padding: 6px 10px;
-      font-size: 12px;
-    }
-
-    .screening-actions button.selected {
-      outline: 2px solid var(--dark);
-      outline-offset: 1px;
-    }
-
-    button.include { background: #176b42; }
-    button.maybe { background: #8a5a12; }
-    button.exclude { background: #9b3428; }
-
-    .screening-note,
-    .matrix-grid input,
-    .matrix-grid textarea {
-      width: 100%;
-      border: 1px solid #b9cbc2;
-      border-radius: 8px;
-      padding: 9px 10px;
-      font: inherit;
-      background: white;
-      color: var(--text);
-    }
-
-    .screening-note { margin-top: 9px; min-height: 64px; }
-
-    .matrix-editor {
-      margin-top: 12px;
-      border-top: 1px solid var(--border);
-      padding-top: 10px;
-    }
-
-    .matrix-editor summary {
-      cursor: pointer;
-      color: var(--green);
-      font-weight: 700;
-    }
-
-    .matrix-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    .matrix-grid label {
-      display: block;
-      font-size: 12px;
-      font-weight: 650;
-      color: var(--muted);
-    }
-
-    .matrix-grid input,
-    .matrix-grid textarea { margin-top: 4px; }
-
-    .matrix-grid textarea { min-height: 68px; resize: vertical; }
-
-    .matrix-wide { grid-column: 1 / -1; }
-
-    .screening-help {
-      font-size: 12px;
-      color: var(--muted);
-      margin: 8px 0 0;
-    }
-
-    @media(max-width: 520px) {
-      .matrix-grid { grid-template-columns: 1fr; }
-      .matrix-wide { grid-column: auto; }
-    }
-
+    .access-panel{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+    .access-heading{font-size:13px;font-weight:700;margin-bottom:7px}
+    .access-links,.journal-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0}
+    .access-note{color:var(--muted);font-size:12px;margin:7px 0 0}
+    .journal-result{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:18px;margin:12px 0}
+    .journal-result h3{margin-bottom:7px}
+    .journal-meta{color:var(--muted);font-size:13px;margin:7px 0 10px;white-space:pre-line;overflow-wrap:anywhere}
     @media(max-width: 700px) {
       .search-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -454,29 +352,37 @@
 <header>
   <div class="container">
     <div class="brand">ResearchMate <span>AI</span> 🔬</div>
-    <p>Pencarian literatur ilmiah lintas disiplin berbasis sumber yang dapat ditelusuri.</p>
+    <p>Temukan artikel, verifikasi identitas publikasi, dan telusuri akses full text dari sumber aslinya.</p>
   </div>
 </header>
 
 <main class="container">
 
   <section class="card" aria-labelledby="searchTitle">
-    <h2 id="searchTitle">Cari publikasi ilmiah</h2>
+    <h2 id="searchTitle">Temukan artikel atau jurnal ilmiah</h2>
 
     <p class="muted">
-      Cari publikasi dari OpenAlex dan PubMed.
-      Setiap halaman mengambil maksimal 10 rekaman dari setiap sumber,
-      kemudian menggabungkan dan mengurutkannya.
+      Cari topik, penyakit, judul artikel, DOI, PMID, atau nama jurnal.
+      Hasil artikel digabung dari beberapa database dan ditautkan ke rekaman sumber aslinya.
     </p>
 
     <form id="searchForm">
 
       <div class="field">
-        <label for="sourceSelect">Sumber data</label>
+        <label for="searchMode">Jenis pencarian</label>
+        <select id="searchMode">
+          <option value="articles">Artikel / penyakit / topik / DOI</option>
+          <option value="journals">Nama jurnal / ISSN</option>
+        </select>
+      </div>
+      <div class="field" id="sourceField">
+        <label for="sourceSelect">Sumber data artikel</label>
         <select id="sourceSelect">
-          <option value="all">Semua sumber (OpenAlex + PubMed)</option>
+          <option value="all">Semua sumber (4 database)</option>
           <option value="openalex">OpenAlex — multidisiplin</option>
           <option value="pubmed">PubMed — biomedis</option>
+          <option value="europepmc">Europe PMC — biomedis & full text</option>
+          <option value="doaj">DOAJ — artikel open access</option>
         </select>
       </div>
 
@@ -484,13 +390,13 @@
         <input
           id="query"
           type="search"
-          placeholder="Contoh: hipertensi, kecerdasan buatan, pendidikan…"
+          placeholder="Contoh: diabetes mellitus, hypertension, DOI, PMID, atau judul artikel"
           required
           maxlength="200"
           aria-label="Kata kunci penelitian"
         >
         <button id="searchButton" type="submit">
-          Cari publikasi
+          Cari artikel
         </button>
       </div>
 
@@ -547,8 +453,7 @@
     </form>
 
     <p class="note">
-      Metadata dan keberadaan DOI tidak otomatis membuktikan kualitas ilmiah.
-      Tetap tinjau artikel asli dan lakukan penilaian kritis.
+      Utamakan rekaman dari database ilmiah dan tautan full text yang disediakan sumber. Metadata terdaftar bukan jaminan mutu metodologi; status open access juga bukan bukti bahwa setiap tautan selalu aktif.
     </p>
   </section>
 
@@ -559,16 +464,6 @@
   <div id="filterNotice"></div>
 
   <div id="results" aria-live="polite"></div>
-
-  <section id="screeningPanel" class="screening-panel hidden" aria-labelledby="screeningTitle">
-    <div class="source-heading">
-      <h2 id="screeningTitle">Literature screening</h2>
-      <button id="exportScreening" type="button" class="secondary small">Ekspor CSV</button>
-    </div>
-    <p class="muted">Catatan screening dan ekstraksi disimpan hanya di browser ini. Data tidak dikirim ke server.</p>
-    <div id="screeningSummary" class="screening-summary"></div>
-    <p class="screening-help">Status Include, Maybe, atau Exclude adalah keputusan reviewer, bukan penilaian otomatis dari aplikasi.</p>
-  </section>
 
   <div class="pagination">
     <button id="moreButton" type="button" class="hidden">
@@ -581,7 +476,7 @@
 <footer>
   ResearchMate AI · Inisiatif riset sumber terbuka oleh Iqbal Ibrahim
   <br>
-  Sumber data: OpenAlex, NCBI PubMed, dan Crossref
+  Sumber data: OpenAlex, NCBI PubMed, Europe PMC, DOAJ, dan Crossref
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
 </footer>
@@ -602,6 +497,8 @@ const REQUEST_TIMEOUT_MS = 25000;
 const DOI_TIMEOUT_MS = 20000;
 
 const form = document.getElementById("searchForm");
+const searchModeSelect = document.getElementById("searchMode");
+const sourceField = document.getElementById("sourceField");
 const queryInput = document.getElementById("query");
 const sourceSelect = document.getElementById("sourceSelect");
 const searchButton = document.getElementById("searchButton");
@@ -621,187 +518,7 @@ const controls = {
 
 let state = null;
 let requestId = 0;
-
-const SCREENING_STORAGE_KEY = "researchmate_screening_v1";
-let screeningRecords = loadScreeningRecords();
-
-function loadScreeningRecords() {
-  try {
-    const raw = localStorage.getItem(SCREENING_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveScreeningRecords() {
-  try {
-    localStorage.setItem(
-      SCREENING_STORAGE_KEY,
-      JSON.stringify(screeningRecords)
-    );
-    return true;
-  } catch (error) {
-    statusBox.textContent =
-      "Tidak dapat menyimpan catatan di browser. Penyimpanan mungkin penuh atau dinonaktifkan.";
-    return false;
-  }
-}
-
-function screeningKey(article) {
-  if (article.doi && validDOI(article.doi)) {
-    return "doi:" + article.doi.toLowerCase();
-  }
-  if (article.pmid) return "pmid:" + article.pmid;
-  if (article.openAlexId) return "openalex:" + article.openAlexId.toLowerCase();
-
-  const title = normalizeTitle(article.title);
-  const year = yearOf(article.year);
-  return "titleyear:" + title + ":" + (year || "unknown");
-}
-
-function getScreeningRecord(article) {
-  const key = screeningKey(article);
-  if (!screeningRecords[key]) {
-    screeningRecords[key] = {
-      decision: "",
-      note: "",
-      design: "",
-      population: "",
-      sample: "",
-      intervention: "",
-      comparator: "",
-      outcomes: "",
-      findings: "",
-      limitations: "",
-      updatedAt: ""
-    };
-  }
-  return screeningRecords[key];
-}
-
-function updateScreeningRecord(article, field, value) {
-  const record = getScreeningRecord(article);
-  record[field] = value;
-  record.updatedAt = new Date().toISOString();
-  saveScreeningRecords();
-  updateScreeningPanel();
-}
-
-function updateScreeningPanel() {
-  const panel = document.getElementById("screeningPanel");
-  const summary = document.getElementById("screeningSummary");
-  if (!panel || !summary) return;
-
-  panel.classList.toggle("hidden", !state);
-  if (!state) return;
-
-  const currentKeys = new Set(state.articles.map(screeningKey));
-  const currentRecords = [...currentKeys]
-    .map(key => screeningRecords[key])
-    .filter(Boolean);
-
-  const counts = {
-    include: currentRecords.filter(r => r.decision === "include").length,
-    maybe: currentRecords.filter(r => r.decision === "maybe").length,
-    exclude: currentRecords.filter(r => r.decision === "exclude").length,
-    undecided: currentRecords.filter(r => !r.decision).length
-  };
-
-  summary.replaceChildren();
-
-  [
-    ["Include", counts.include],
-    ["Maybe", counts.maybe],
-    ["Exclude", counts.exclude],
-    ["Belum dinilai", counts.undecided]
-  ].forEach(([label, count]) => {
-    const stat = el("div", "screening-stat");
-    stat.appendChild(el("strong", "", String(count)));
-    stat.appendChild(el("span", "count", label));
-    summary.appendChild(stat);
-  });
-}
-
-function csvCell(value) {
-  let text = String(value ?? "");
-  if (/^[=+@-]/.test(text)) text = "'" + text;
-  return '"' + text.replace(/"/g, '""') + '"';
-}
-
-function exportScreeningCSV() {
-  if (!state) return;
-
-  const headers = [
-    "Decision", "Title", "Authors", "Year", "Journal",
-    "DOI", "PMID", "Sources", "Screening note",
-    "Study design", "Population", "Sample size",
-    "Intervention or exposure", "Comparator",
-    "Outcomes", "Main findings", "Limitations"
-  ];
-
-  const rows = [headers];
-
-  state.articles.forEach(article => {
-    const record = getScreeningRecord(article);
-    rows.push([
-      record.decision,
-      article.title,
-      article.authors,
-      article.year,
-      article.journal,
-      article.doi,
-      article.pmid,
-      article.sources.map(sourceName).join(" + "),
-      record.note,
-      record.design,
-      record.population,
-      record.sample,
-      record.intervention,
-      record.comparator,
-      record.outcomes,
-      record.findings,
-      record.limitations
-    ]);
-  });
-
-  const csv = "\uFEFF" + rows
-    .map(row => row.map(csvCell).join(","))
-    .join("\r\n");
-
-  const blob = new Blob([csv], {
-    type: "text/csv;charset=utf-8;"
-  });
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "researchmate-screening-" +
-    new Date().toISOString().slice(0, 10) + ".csv";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-/* =========================================
-   UTILITAS
-========================================= */
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-
-  if (className) node.className = className;
-
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-
-  return node;
-}
+let journalResults = [];
 
 function safeUrl(value) {
   try {
@@ -815,6 +532,29 @@ function safeUrl(value) {
   }
 }
 
+function asArray(v){return Array.isArray(v)?v:(v?[v]:[])}
+function uniqueAccessLinks(links){
+  const seen=new Set();
+  return (links||[]).filter(x=>{const u=safeUrl(x?.url||"");if(!u||seen.has(u))return false;seen.add(u);x.url=u;return true});
+}
+function europePMCOpenLinks(record){
+  return uniqueAccessLinks(asArray(record?.fullTextUrlList?.fullTextUrl).map(entry=>{
+    const code=String(entry?.availabilityCode||"").toUpperCase(),style=String(entry?.documentStyle||"").toLowerCase(),url=safeUrl(entry?.url||"");
+    if(!url||!["OA","F","U"].includes(code)||["abs","abstract","doi"].includes(style))return null;
+    const pdf=style.includes("pdf")||/\.pdf(?:$|[?#])/i.test(url);
+    return {url,kind:pdf?"pdf":"fulltext",label:pdf?"Unduh PDF":"Baca full text",provider:entry?.site||"Europe PMC",availabilityCode:code};
+  }).filter(Boolean));
+}
+function openAlexAccessLinks(record){
+  const locations=[record?.best_oa_location,record?.primary_location,...asArray(record?.locations)].filter(Boolean),links=[];
+  locations.forEach(loc=>{
+    if(loc.is_oa===false)return;
+    const pdf=safeUrl(loc.pdf_url||""),page=safeUrl(loc.landing_page_url||"");
+    if(pdf)links.push({url:pdf,kind:"pdf",label:"Unduh PDF",provider:loc.source?.display_name||"OpenAlex"});
+    if(page&&page!==pdf)links.push({url:page,kind:"fulltext",label:"Buka full text",provider:loc.source?.display_name||"OpenAlex"});
+  });
+  return uniqueAccessLinks(links);
+}
 function normalizeDOI(value) {
   return String(value || "")
     .trim()
@@ -845,7 +585,7 @@ function yearOf(value) {
 }
 
 function sourceName(source) {
-  return source === "pubmed" ? "PubMed" : "OpenAlex";
+  return ({openalex:"OpenAlex",pubmed:"PubMed",europepmc:"Europe PMC",doaj:"DOAJ"})[source] || source;
 }
 
 function createSourceState() {
@@ -942,7 +682,7 @@ function readForm() {
 
     sources:
       sourceSelect.value === "all"
-        ? ["openalex", "pubmed"]
+        ? ["openalex", "pubmed", "europepmc", "doaj"]
         : [sourceSelect.value],
 
     yearFrom: from,
@@ -991,6 +731,13 @@ function showFilterLimitations() {
     );
   }
 
+  if (state.sources.includes("doaj") &&
+      (state.yearFrom || state.yearTo || state.pubType || state.exact)) {
+    messages.push("Sebagian filter tahun, tipe publikasi, dan frasa persis belum diterapkan ke DOAJ. Periksa tahun dan tipe artikel pada rekaman aslinya.");
+  }
+  if (state.sources.includes("europepmc") && state.pubType) {
+    messages.push("Filter jenis publikasi belum diterapkan identik pada Europe PMC; periksa tipe publikasi di rekaman sumber.");
+  }
   if (messages.length) {
     const box = el("div", "notice");
 
@@ -1103,155 +850,73 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
   }
 }
 
-async function fetchPage(source, item, id) {
-  const params = buildParams(source, item);
-  const url = WORKER_URL + "?" + params.toString();
-
-  const data = await fetchJSON(
-    url,
-    REQUEST_TIMEOUT_MS,
-    sourceName(source)
-  );
-
-  if (id !== requestId) return null;
-
-  if (
-    !data ||
-    typeof data !== "object" ||
-    !Array.isArray(data.results)
-  ) {
-    throw new Error(
-      "Format respons " + sourceName(source) +
-      " tidak valid: daftar results tidak ditemukan."
-    );
+async function fetchPage(source,item,id){
+  if(source==="openalex"||source==="pubmed"){
+    const params=buildParams(source,item),data=await fetchJSON(WORKER_URL+"?"+params.toString(),REQUEST_TIMEOUT_MS,sourceName(source));
+    if(id!==requestId)return null;
+    if(!data||!Array.isArray(data.results))throw new Error("Format respons "+sourceName(source)+" tidak valid.");
+    return data;
   }
-
-  return data;
+  if(source==="europepmc"){
+    let q=state.query;
+    if(state.exact)q='TITLE_ABS:"'+state.query.replace(/["\\]/g," ").trim()+'"';
+    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||"1900")+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
+    if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
+    if(state.sort==="year-desc")q+=" sort_date:y";
+    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),page:String(item.page+1)});
+    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
+    if(id!==requestId)return null;
+    const rows=asArray(d?.resultList?.result),total=Number(d?.hitCount||0),pages=Number(d?.pageCount||Math.ceil(total/WORKER_PAGE_SIZE));
+    return {results:rows,count:total,meta:{count:total,has_more:item.page+1<pages}};
+  }
+  if(source==="doaj"){
+    const page=item.page+1,url="https://doaj.org/api/search/articles/"+encodeURIComponent(state.query)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
+    const d=await fetchJSON(url,REQUEST_TIMEOUT_MS,"DOAJ");
+    if(id!==requestId)return null;
+    const rows=asArray(d?.results),total=Number(d?.total||d?.totalResults||0);
+    return {results:rows,count:total,meta:{count:total,has_more:total?page*WORKER_PAGE_SIZE<total:rows.length>=WORKER_PAGE_SIZE}};
+  }
+  throw new Error("Sumber data tidak dikenal: "+source);
 }
 
 /* =========================================
    NORMALISASI ARTIKEL
 ========================================= */
 
-function mapArticle(item, source) {
-  const a =
-    item.article && typeof item.article === "object"
-      ? item.article
-      : item;
-
-  let authors = "Informasi penulis tidak tersedia";
-
-  if (Array.isArray(a.authors)) {
-    authors = a.authors
-      .map(author => {
-        if (typeof author === "string") return author;
-
-        return (
-          author?.name ||
-          [
-            author?.given,
-            author?.family
-          ].filter(Boolean).join(" ")
-        );
-      })
-      .filter(Boolean)
-      .join(", ") || authors;
-  }
-
-  if (
-    source === "openalex" &&
-    Array.isArray(a.authorships)
-  ) {
-    authors = a.authorships
-      .map(entry => entry?.author?.display_name)
-      .filter(Boolean)
-      .join(", ") || authors;
-  }
-
-  if (typeof a.authors === "string") {
-    authors = a.authors;
-  }
-
-  const doiRecord = Array.isArray(a.articleids)
-    ? a.articleids.find(
-        entry => entry?.idtype === "doi"
-      )
-    : null;
-
-  const doi = normalizeDOI(
-    a.doi ||
-    a.DOI ||
-    doiRecord?.value ||
-    ""
-  );
-
-  const pmid = String(
-    a.pmid ||
-    a.uid ||
-    a.ids?.pmid ||
-    ""
-  ).replace(/\/$/, "");
-
-  const openAlexId = openAlexWorkId(a.id || "");
-
-  const landing = safeUrl(
-    a.url ||
-    a.link ||
-    a.primary_location?.landing_page_url ||
-    a.best_oa_location?.landing_page_url ||
-    ""
-  );
-
-  const link =
-    landing ||
-    (
-      pmid
-        ? "https://pubmed.ncbi.nlm.nih.gov/" +
-          encodeURIComponent(pmid) + "/"
-        : validDOI(doi)
-          ? doiUrl(doi)
-          : openAlexId
-    );
-
-  const openAccess =
-    a.is_oa === true ||
-    a.is_open_access === true ||
-    a.open_access === true ||
-    a.open_access?.is_oa === true;
-
-  const year =
-    a.year ||
-    a.publication_year ||
-    a.pubdate ||
-    a.publication_date ||
-    "";
-
+function mapArticle(item,source){
+  const a=source==="doaj"?(item?.bibjson||{}):(item.article&&typeof item.article==="object"?item.article:item);
+  let authors="Informasi penulis tidak tersedia";
+  if(source==="europepmc"&&a.authorString)authors=a.authorString;
+  else if(Array.isArray(a.authors))authors=a.authors.map(x=>typeof x==="string"?x:(x?.name||[x?.given,x?.family].filter(Boolean).join(" "))).filter(Boolean).join(", ")||authors;
+  else if(Array.isArray(a.authorships))authors=a.authorships.map(x=>x?.author?.display_name).filter(Boolean).join(", ")||authors;
+  else if(Array.isArray(a.author))authors=a.author.map(x=>x?.name||"").filter(Boolean).join(", ")||authors;
+  if(typeof a.authors==="string")authors=a.authors;
+  const doiRec=asArray(a.articleids).find(x=>x?.idtype==="doi"),doajDoi=asArray(a.identifier).find(x=>String(x?.type||"").toLowerCase()==="doi");
+  const doi=normalizeDOI(a.doi||a.DOI||doiRec?.value||doajDoi?.id||doajDoi?.value||"");
+  const pmid=String(a.pmid||a.uid||a.ids?.pmid||"").replace(/\/$/,"");
+  const pmcid=String(a.pmcid||asArray(a.articleids).find(x=>x?.idtype==="pmc")?.value||"").replace(/^PMC/i,"").replace(/\/$/,"");
+  const openAlexId=openAlexWorkId(a.id||"");
+  let landing="";
+  if(source==="doaj"&&item?.id)landing="https://doaj.org/article/"+encodeURIComponent(item.id);
+  else if(source==="europepmc")landing=pmid?"https://europepmc.org/article/MED/"+encodeURIComponent(pmid):(pmcid?"https://europepmc.org/article/PMC/"+encodeURIComponent(pmcid):"");
+  else landing=safeUrl(a.url||a.link||a.primary_location?.landing_page_url||a.best_oa_location?.landing_page_url||"");
+  const link=landing||(pmid?"https://pubmed.ncbi.nlm.nih.gov/"+encodeURIComponent(pmid)+"/":(validDOI(doi)?doiUrl(doi):openAlexId));
+  let accessLinks=[];
+  if(source==="europepmc")accessLinks=europePMCOpenLinks(a);
+  if(source==="openalex")accessLinks=openAlexAccessLinks(a);
+  if(source==="doaj")accessLinks=asArray(a.link).map(x=>{
+    const url=safeUrl(x?.url||"");if(!url)return null;
+    const pdf=String(x?.type||"").toLowerCase().includes("pdf")||/\.pdf(?:$|[?#])/i.test(url);
+    return {url,kind:pdf?"pdf":"fulltext",label:pdf?"Unduh PDF":"Buka laman artikel",provider:"DOAJ / penerbit"};
+  }).filter(Boolean);
+  const journal=typeof a.journal==="string"?a.journal:(a.journal?.title||a.journal?.name||a.journalTitle||a.fulljournalname||a.source||a.primary_location?.source?.display_name||a.best_oa_location?.source?.display_name||"");
   return {
-    sources: [source],
-    title:
-      a.title ||
-      a.display_name ||
-      "Judul tidak tersedia",
-
-    authors,
-
-    journal:
-      a.journal ||
-      a.fulljournalname ||
-      a.source ||
-      a.primary_location?.source?.display_name ||
-      a.best_oa_location?.source?.display_name ||
-      "Jurnal/sumber tidak tersedia",
-
-    year: year || "Tahun tidak tersedia",
-    doi,
-    pmid,
-    openAlexId,
-    link,
-    openAccess,
-    score: Number(a.score || item.score || 0),
-    verification: null,
-    verifying: false
+    sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",authors,journal:journal||"Jurnal/sumber tidak tersedia",
+    year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
+    doi,pmid,pmcid,openAlexId,link:safeUrl(link),accessLinks:uniqueAccessLinks(accessLinks),
+    abstract:a.abstractText||a.abstract||"",
+    openAccess:source==="doaj"||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
+    score:Number(a.score||item.score||0),verification:null,verifying:false,fullTextChecking:false,fullTextChecked:false,accessNote:""
   };
 }
 
@@ -1270,6 +935,7 @@ function articleKeys(article) {
     keys.push("pmid:" + article.pmid);
   }
 
+  if(article.pmcid)keys.push("pmcid:"+article.pmcid.toLowerCase());
   if (article.openAlexId) {
     keys.push("openalex:" + article.openAlexId.toLowerCase());
   }
@@ -1295,7 +961,9 @@ function mergeArticle(existing, incoming) {
     "doi",
     "pmid",
     "openAlexId",
-    "link"
+    "pmcid",
+    "link",
+    "abstract"
   ];
 
   for (const field of fields) {
@@ -1333,9 +1001,8 @@ function mergeArticle(existing, incoming) {
     existing.title = incoming.title;
   }
 
-  existing.openAccess =
-    existing.openAccess || incoming.openAccess;
-
+  existing.openAccess=existing.openAccess||incoming.openAccess;
+  existing.accessLinks=uniqueAccessLinks([...(existing.accessLinks||[]),...(incoming.accessLinks||[])]);
   existing.score = Math.max(
     existing.score || 0,
     incoming.score || 0
@@ -1584,13 +1251,8 @@ async function verifyDOI(article) {
         ? message["container-title"][0]
         : message["container-title"] || "";
 
-      article.verification = {
-        type: "success",
-        message:
-          "DOI ditemukan di Crossref. Metadata registrasi tersedia." +
-          (title ? "\nJudul registrasi: " + title : "") +
-          (journal ? "\nPublikasi: " + journal : "")
-      };
+      const titleMatches=title&&normalizeTitle(title)===normalizeTitle(article.title);
+      article.verification={type:titleMatches?"success":"warning",message:(titleMatches?"DOI terdaftar di Crossref dan judul cocok.":"DOI terdaftar di Crossref, tetapi judul tidak cocok persis. Periksa kemungkinan DOI salah tempel atau perbedaan metadata.")+(title?"\nJudul di Crossref: "+title:"")+(journal?"\nJurnal di Crossref: "+journal:"")};
     }
 
   } catch (error) {
@@ -1618,6 +1280,30 @@ async function verifyDOI(article) {
     article.verifying = false;
     render();
   }
+}
+
+async function checkFullText(article){
+  if(article.fullTextChecking)return;
+  const q=article.pmid?"EXT_ID:"+article.pmid:(article.doi&&validDOI(article.doi)?"DOI:"+article.doi:'TITLE:"'+String(article.title||"").replace(/["\\]/g," ").trim()+'"');
+  if(!q||q==='TITLE:""'){article.accessNote="Identitas artikel belum cukup untuk pencarian full text.";article.fullTextChecked=true;render();return;}
+  article.fullTextChecking=true;article.accessNote="Memeriksa metadata full text di Europe PMC...";render();
+  try{
+    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:"5"});
+    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
+    const rows=asArray(d?.resultList?.result);
+    const match=rows.find(x=>(article.pmid&&String(x?.pmid||"")===String(article.pmid))||(article.doi&&normalizeDOI(x?.doi||"").toLowerCase()===article.doi.toLowerCase()))
+      ||rows.find(x=>normalizeTitle(x?.title||"")===normalizeTitle(article.title)&&(!yearOf(article.year)||!yearOf(x?.pubYear)||yearOf(article.year)===yearOf(x?.pubYear)));
+    if(!match)article.accessNote="Europe PMC tidak menemukan rekaman yang cocok persis. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali DOI/PMID dan situs penerbit.";
+    else{
+      if(!article.pmcid&&match.pmcid)article.pmcid=String(match.pmcid).replace(/^PMC/i,"");
+      const found=europePMCOpenLinks(match);
+      article.accessLinks=uniqueAccessLinks([...(article.accessLinks||[]),...found]);
+      article.accessNote=found.length
+        ?"Europe PMC mencantumkan "+found.length+" tautan full text yang ditandai bebas diakses. Ini berdasarkan metadata sumber, bukan uji koneksi langsung dari perangkat pengguna."
+        :"Rekaman ditemukan di Europe PMC, tetapi tidak ada tautan full text gratis yang tercantum pada metadata ini.";
+    }
+  }catch(e){article.accessNote="Pemeriksaan Europe PMC gagal: "+String(e?.message||e);}
+  finally{article.fullTextChecking=false;article.fullTextChecked=true;render();}
 }
 
 /* =========================================
@@ -1711,104 +1397,22 @@ function renderArticle(article) {
     );
   }
 
-  if (links.childElementCount) {
-    card.appendChild(links);
+  if(article.pmcid)addLink(links,"https://pmc.ncbi.nlm.nih.gov/articles/PMC"+encodeURIComponent(article.pmcid)+"/","Buka rekaman PMC");
+  if(links.childElementCount)card.appendChild(links);
+  const accessPanel=el("div","access-panel");
+  accessPanel.appendChild(el("div","access-heading","Akses full text / PDF"));
+  if(article.accessLinks?.length){
+    const holder=el("div","access-links");
+    article.accessLinks.forEach(x=>addLink(holder,x.url,x.label+(x.provider?" · "+x.provider:"")));
+    accessPanel.appendChild(holder);
+  }else{
+    accessPanel.appendChild(el("p","access-note",article.openAccess?"Sumber menandai artikel open access, tetapi URL full text/PDF spesifik belum ditemukan.":"Belum ada tautan full text gratis yang terdeteksi dari metadata."));
   }
-
-  const record = getScreeningRecord(article);
-  const screening = el("div");
-  screening.appendChild(el("p", "screening-help", "Keputusan screening"));
-
-  const decisionActions = el("div", "screening-actions");
-
-  [
-    ["include", "Include", "include"],
-    ["maybe", "Maybe", "maybe"],
-    ["exclude", "Exclude", "exclude"]
-  ].forEach(([value, label, className]) => {
-    const button = el(
-      "button",
-      className + (record.decision === value ? " selected" : ""),
-      label
-    );
-    button.type = "button";
-    button.setAttribute("aria-pressed", String(record.decision === value));
-    button.addEventListener("click", () => {
-      updateScreeningRecord(article, "decision", value);
-      render();
-    });
-    decisionActions.appendChild(button);
-  });
-
-  screening.appendChild(decisionActions);
-
-  const note = document.createElement("textarea");
-  note.className = "screening-note";
-  note.rows = 2;
-  note.maxLength = 2000;
-  note.placeholder = "Alasan keputusan / catatan reviewer...";
-  note.value = record.note || "";
-  note.setAttribute("aria-label", "Catatan screening");
-  note.addEventListener("change", () => {
-    updateScreeningRecord(article, "note", note.value.trim());
-  });
-  screening.appendChild(note);
-
-  const matrix = document.createElement("details");
-  matrix.className = "matrix-editor";
-
-  const matrixSummary = document.createElement("summary");
-  matrixSummary.textContent = "Ekstraksi ke literature matrix";
-  matrix.appendChild(matrixSummary);
-
-  const matrixHelp = el(
-    "p",
-    "screening-help",
-    "Isi berdasarkan artikel asli. Jika hanya metadata atau abstrak yang tersedia, tandai informasi yang belum dapat dipastikan."
-  );
-  matrix.appendChild(matrixHelp);
-
-  const matrixGrid = el("div", "matrix-grid");
-
-  const matrixFields = [
-    ["design", "Desain penelitian", "Contoh: kohort, cross-sectional, RCT", false],
-    ["population", "Populasi / karakteristik subjek", "Contoh: pasien dewasa dengan hipertensi", false],
-    ["sample", "Jumlah sampel", "Contoh: n = 250", false],
-    ["intervention", "Intervensi / paparan", "Intervensi atau faktor paparan", false],
-    ["comparator", "Pembanding", "Kelompok kontrol atau pembanding", false],
-    ["outcomes", "Outcome", "Outcome primer dan sekunder", true],
-    ["findings", "Hasil utama", "Tuliskan hasil yang dilaporkan penulis", true],
-    ["limitations", "Keterbatasan penelitian", "Keterbatasan yang dilaporkan atau ditemukan reviewer", true]
-  ];
-
-  matrixFields.forEach(([field, label, placeholder, multiline]) => {
-    const wrapper = document.createElement("label");
-    wrapper.textContent = label;
-
-    const input = document.createElement(multiline ? "textarea" : "input");
-    input.value = record[field] || "";
-    input.placeholder = placeholder;
-    input.maxLength = 3000;
-
-    if (multiline) input.rows = 3;
-
-    input.addEventListener("change", () => {
-      updateScreeningRecord(article, field, input.value.trim());
-    });
-
-    wrapper.appendChild(input);
-
-    if (["outcomes", "findings", "limitations"].includes(field)) {
-      wrapper.className = "matrix-wide";
-    }
-
-    matrixGrid.appendChild(wrapper);
-  });
-
-  matrix.appendChild(matrixGrid);
-  screening.appendChild(matrix);
-  card.appendChild(screening);
-
+  const check=el("button","secondary small",article.fullTextChecking?"Memeriksa akses...":(article.fullTextChecked?"Periksa ulang full text":"Cari full text gratis"));
+  check.type="button";check.disabled=article.fullTextChecking;check.addEventListener("click",()=>checkFullText(article));accessPanel.appendChild(check);
+  if(article.accessNote)accessPanel.appendChild(el("p","access-note",article.accessNote));
+  accessPanel.appendChild(el("p","access-note","Tautan berasal dari metadata database. Status ini belum menjamin situs penerbit selalu aktif dari semua jaringan."));
+  card.appendChild(accessPanel);
   if (article.verification) {
     card.appendChild(
       el(
@@ -1924,7 +1528,6 @@ function renderResults() {
   }
 
   resultsBox.appendChild(section);
-  updateScreeningPanel();
 }
 
 function render() {
@@ -2125,6 +1728,63 @@ async function load(isNew) {
   await runSources(pending, id);
 }
 
+function journalKey(j){
+  const issn=(j.issns||[]).map(x=>String(x).toUpperCase().replace(/[^0-9X]/g,"")).sort()[0];
+  return issn?"issn:"+issn:"title:"+normalizeTitle(j.title);
+}
+function mergeJournal(a,b){
+  a.sources=[...new Set([...(a.sources||[]),...(b.sources||[])])];a.issns=[...new Set([...(a.issns||[]),...(b.issns||[])])];
+  for(const k of ["publisher","homepage","doajUrl","crossrefUrl","worksCount"])if(!a[k]&&b[k])a[k]=b[k];
+}
+function mapCrossrefJournal(x){
+  return {title:x?.title||"Nama jurnal tidak tersedia",issns:asArray(x?.ISSN),publisher:x?.publisher||"",worksCount:x?.["works-count"]||0,sources:["Crossref"],crossrefUrl:x?.ISSN?.[0]?"https://api.crossref.org/journals/"+encodeURIComponent(x.ISSN[0]):"",homepage:""};
+}
+function mapDOAJJournal(x){
+  const b=x?.bibjson||{},issns=[b.pissn,b.eissn].filter(Boolean),links=asArray(b.link),home=links.find(y=>/home|website|journal/i.test(String(y?.type||"")));
+  return {title:b.title||"Nama jurnal tidak tersedia",issns,publisher:typeof b.publisher==="string"?b.publisher:(b.publisher?.name||""),sources:["DOAJ"],doajUrl:issns[0]?"https://doaj.org/toc/"+encodeURIComponent(issns[0]):"",homepage:safeUrl(home?.url||""),worksCount:0};
+}
+function renderJournals(items,errors){
+  resultsBox.replaceChildren();const section=el("section","source-panel"),head=el("div","source-heading");
+  head.appendChild(el("h2","","Hasil pencarian jurnal"));head.appendChild(el("span","count",items.length+" jurnal ditemukan"));section.appendChild(head);
+  if(errors.length)section.appendChild(el("div","notice","Sebagian direktori gagal diakses: "+errors.join("; ")));
+  if(!items.length)section.appendChild(el("p","empty","Tidak ditemukan rekaman jurnal yang cocok. Coba nama lebih spesifik atau ISSN."));
+  items.forEach(j=>{
+    const card=el("article","journal-result"),badges=el("div");j.sources.forEach(s=>badges.appendChild(el("span","source-badge",s)));
+    card.appendChild(badges);card.appendChild(el("h3","",j.title));
+    const meta=[j.issns.length?"ISSN: "+j.issns.join(" · "):"",j.publisher?"Penerbit: "+j.publisher:"",j.worksCount?"Rekaman karya di Crossref: "+j.worksCount:""].filter(Boolean).join("\n");
+    card.appendChild(el("div","journal-meta",meta||"Metadata tambahan tidak tersedia."));
+    const links=el("div","journal-links");
+    if(j.homepage)addLink(links,j.homepage,"Situs jurnal dari metadata DOAJ");
+    else addLink(links,"https://www.google.com/search?q="+encodeURIComponent('"'+j.title+'" official journal website'),"Cari situs resmi jurnal");
+    if(j.doajUrl)addLink(links,j.doajUrl,"Lihat rekaman DOAJ");
+    if(j.crossrefUrl)addLink(links,j.crossrefUrl,"Lihat metadata Crossref");
+    card.appendChild(links);
+    card.appendChild(el("p","access-note","Crossref adalah registrasi metadata DOI, bukan akreditasi mutu. DOAJ adalah direktori jurnal open access; tetap periksa kebijakan editorial dan penerbit."));
+    section.appendChild(card);
+  });
+  resultsBox.appendChild(section);
+}
+async function searchJournals(){
+  const q=queryInput.value.trim();if(!q){statusBox.textContent="Masukkan nama jurnal atau ISSN.";queryInput.focus();return;}
+  requestId++;const id=requestId;state=null;journalResults=[];resultsBox.replaceChildren();filterNotice.replaceChildren();moreButton.classList.add("hidden");searchButton.disabled=true;statusBox.textContent="Mencari metadata jurnal di Crossref dan DOAJ...";
+  const cu="https://api.crossref.org/journals?query="+encodeURIComponent(q)+"&rows=10",du="https://doaj.org/api/search/journals/"+encodeURIComponent(q)+"?page=1&pageSize=10";
+  const [cr,dr]=await Promise.allSettled([fetchJSON(cu,REQUEST_TIMEOUT_MS,"Crossref Journals"),fetchJSON(du,REQUEST_TIMEOUT_MS,"DOAJ Journals")]);
+  if(id!==requestId)return;const m=new Map(),errors=[];
+  if(cr.status==="fulfilled")(cr.value?.message?.items||[]).forEach(x=>{const j=mapCrossrefJournal(x),k=journalKey(j);if(!m.has(k))m.set(k,j);else mergeJournal(m.get(k),j);});
+  else errors.push("Crossref: "+String(cr.reason?.message||cr.reason));
+  if(dr.status==="fulfilled")(dr.value?.results||[]).forEach(x=>{const j=mapDOAJJournal(x),k=journalKey(j);if(!m.has(k))m.set(k,j);else mergeJournal(m.get(k),j);});
+  else errors.push("DOAJ: "+String(dr.reason?.message||dr.reason));
+  journalResults=[...m.values()].sort((a,b)=>a.title.localeCompare(b.title));renderJournals(journalResults,errors);
+  statusBox.textContent=journalResults.length?"Menemukan "+journalResults.length+" jurnal dari "+(2-errors.length)+" direktori yang berhasil diakses.":"Pencarian jurnal selesai, tetapi tidak ditemukan hasil. "+errors.join(" ");searchButton.disabled=false;
+}
+function syncSearchMode(){
+  const journals=searchModeSelect.value==="journals";
+  sourceField.classList.toggle("hidden",journals);form.querySelector("details").classList.toggle("hidden",journals);
+  queryInput.placeholder=journals?"Masukkan nama jurnal atau ISSN, misalnya Clinical Nutrition":"Contoh: diabetes mellitus, hypertension, DOI, PMID, atau judul artikel";
+  searchButton.textContent=journals?"Cari jurnal":"Cari artikel";
+}
+searchModeSelect.addEventListener("change",syncSearchMode);syncSearchMode();
+
 /* =========================================
    EVENT LISTENERS
 ========================================= */
@@ -2140,17 +1800,13 @@ form.addEventListener("submit", event => {
     return;
   }
 
-  load(true);
+  if(searchModeSelect.value==="journals")searchJournals();
+  else load(true);
 });
 
 moreButton.addEventListener("click", () => {
   load(false);
 });
-
-document.getElementById("exportScreening").addEventListener(
-  "click",
-  exportScreeningCSV
-);
 
 </script>
 
