@@ -308,6 +308,115 @@
 
     .hidden { display: none !important; }
 
+    .screening-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin: 18px 0;
+    }
+
+    .screening-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .screening-stat {
+      background: #f2f6f4;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      min-width: 95px;
+    }
+
+    .screening-stat strong {
+      display: block;
+      font-size: 20px;
+      color: var(--dark);
+    }
+
+    .screening-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .screening-actions button {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .screening-actions button.selected {
+      outline: 2px solid var(--dark);
+      outline-offset: 1px;
+    }
+
+    button.include { background: #176b42; }
+    button.maybe { background: #8a5a12; }
+    button.exclude { background: #9b3428; }
+
+    .screening-note,
+    .matrix-grid input,
+    .matrix-grid textarea {
+      width: 100%;
+      border: 1px solid #b9cbc2;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font: inherit;
+      background: white;
+      color: var(--text);
+    }
+
+    .screening-note { margin-top: 9px; min-height: 64px; }
+
+    .matrix-editor {
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .matrix-editor summary {
+      cursor: pointer;
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .matrix-grid label {
+      display: block;
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--muted);
+    }
+
+    .matrix-grid input,
+    .matrix-grid textarea { margin-top: 4px; }
+
+    .matrix-grid textarea { min-height: 68px; resize: vertical; }
+
+    .matrix-wide { grid-column: 1 / -1; }
+
+    .screening-help {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 8px 0 0;
+    }
+
+    @media(max-width: 520px) {
+      .matrix-grid { grid-template-columns: 1fr; }
+      .matrix-wide { grid-column: auto; }
+    }
+
     @media(max-width: 700px) {
       .search-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -451,6 +560,16 @@
 
   <div id="results" aria-live="polite"></div>
 
+  <section id="screeningPanel" class="screening-panel hidden" aria-labelledby="screeningTitle">
+    <div class="source-heading">
+      <h2 id="screeningTitle">Literature screening</h2>
+      <button id="exportScreening" type="button" class="secondary small">Ekspor CSV</button>
+    </div>
+    <p class="muted">Catatan screening dan ekstraksi disimpan hanya di browser ini. Data tidak dikirim ke server.</p>
+    <div id="screeningSummary" class="screening-summary"></div>
+    <p class="screening-help">Status Include, Maybe, atau Exclude adalah keputusan reviewer, bukan penilaian otomatis dari aplikasi.</p>
+  </section>
+
   <div class="pagination">
     <button id="moreButton" type="button" class="hidden">
       Muat hasil berikutnya
@@ -502,6 +621,171 @@ const controls = {
 
 let state = null;
 let requestId = 0;
+
+const SCREENING_STORAGE_KEY = "researchmate_screening_v1";
+let screeningRecords = loadScreeningRecords();
+
+function loadScreeningRecords() {
+  try {
+    const raw = localStorage.getItem(SCREENING_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveScreeningRecords() {
+  try {
+    localStorage.setItem(
+      SCREENING_STORAGE_KEY,
+      JSON.stringify(screeningRecords)
+    );
+    return true;
+  } catch (error) {
+    statusBox.textContent =
+      "Tidak dapat menyimpan catatan di browser. Penyimpanan mungkin penuh atau dinonaktifkan.";
+    return false;
+  }
+}
+
+function screeningKey(article) {
+  if (article.doi && validDOI(article.doi)) {
+    return "doi:" + article.doi.toLowerCase();
+  }
+  if (article.pmid) return "pmid:" + article.pmid;
+  if (article.openAlexId) return "openalex:" + article.openAlexId.toLowerCase();
+
+  const title = normalizeTitle(article.title);
+  const year = yearOf(article.year);
+  return "titleyear:" + title + ":" + (year || "unknown");
+}
+
+function getScreeningRecord(article) {
+  const key = screeningKey(article);
+  if (!screeningRecords[key]) {
+    screeningRecords[key] = {
+      decision: "",
+      note: "",
+      design: "",
+      population: "",
+      sample: "",
+      intervention: "",
+      comparator: "",
+      outcomes: "",
+      findings: "",
+      limitations: "",
+      updatedAt: ""
+    };
+  }
+  return screeningRecords[key];
+}
+
+function updateScreeningRecord(article, field, value) {
+  const record = getScreeningRecord(article);
+  record[field] = value;
+  record.updatedAt = new Date().toISOString();
+  saveScreeningRecords();
+  updateScreeningPanel();
+}
+
+function updateScreeningPanel() {
+  const panel = document.getElementById("screeningPanel");
+  const summary = document.getElementById("screeningSummary");
+  if (!panel || !summary) return;
+
+  panel.classList.toggle("hidden", !state);
+  if (!state) return;
+
+  const currentKeys = new Set(state.articles.map(screeningKey));
+  const currentRecords = [...currentKeys]
+    .map(key => screeningRecords[key])
+    .filter(Boolean);
+
+  const counts = {
+    include: currentRecords.filter(r => r.decision === "include").length,
+    maybe: currentRecords.filter(r => r.decision === "maybe").length,
+    exclude: currentRecords.filter(r => r.decision === "exclude").length,
+    undecided: currentRecords.filter(r => !r.decision).length
+  };
+
+  summary.replaceChildren();
+
+  [
+    ["Include", counts.include],
+    ["Maybe", counts.maybe],
+    ["Exclude", counts.exclude],
+    ["Belum dinilai", counts.undecided]
+  ].forEach(([label, count]) => {
+    const stat = el("div", "screening-stat");
+    stat.appendChild(el("strong", "", String(count)));
+    stat.appendChild(el("span", "count", label));
+    summary.appendChild(stat);
+  });
+}
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[=+@-]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function exportScreeningCSV() {
+  if (!state) return;
+
+  const headers = [
+    "Decision", "Title", "Authors", "Year", "Journal",
+    "DOI", "PMID", "Sources", "Screening note",
+    "Study design", "Population", "Sample size",
+    "Intervention or exposure", "Comparator",
+    "Outcomes", "Main findings", "Limitations"
+  ];
+
+  const rows = [headers];
+
+  state.articles.forEach(article => {
+    const record = getScreeningRecord(article);
+    rows.push([
+      record.decision,
+      article.title,
+      article.authors,
+      article.year,
+      article.journal,
+      article.doi,
+      article.pmid,
+      article.sources.map(sourceName).join(" + "),
+      record.note,
+      record.design,
+      record.population,
+      record.sample,
+      record.intervention,
+      record.comparator,
+      record.outcomes,
+      record.findings,
+      record.limitations
+    ]);
+  });
+
+  const csv = "\uFEFF" + rows
+    .map(row => row.map(csvCell).join(","))
+    .join("\r\n");
+
+  const blob = new Blob([csv], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "researchmate-screening-" +
+    new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 /* =========================================
    UTILITAS
@@ -1431,6 +1715,100 @@ function renderArticle(article) {
     card.appendChild(links);
   }
 
+  const record = getScreeningRecord(article);
+  const screening = el("div");
+  screening.appendChild(el("p", "screening-help", "Keputusan screening"));
+
+  const decisionActions = el("div", "screening-actions");
+
+  [
+    ["include", "Include", "include"],
+    ["maybe", "Maybe", "maybe"],
+    ["exclude", "Exclude", "exclude"]
+  ].forEach(([value, label, className]) => {
+    const button = el(
+      "button",
+      className + (record.decision === value ? " selected" : ""),
+      label
+    );
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(record.decision === value));
+    button.addEventListener("click", () => {
+      updateScreeningRecord(article, "decision", value);
+      render();
+    });
+    decisionActions.appendChild(button);
+  });
+
+  screening.appendChild(decisionActions);
+
+  const note = document.createElement("textarea");
+  note.className = "screening-note";
+  note.rows = 2;
+  note.maxLength = 2000;
+  note.placeholder = "Alasan keputusan / catatan reviewer...";
+  note.value = record.note || "";
+  note.setAttribute("aria-label", "Catatan screening");
+  note.addEventListener("change", () => {
+    updateScreeningRecord(article, "note", note.value.trim());
+  });
+  screening.appendChild(note);
+
+  const matrix = document.createElement("details");
+  matrix.className = "matrix-editor";
+
+  const matrixSummary = document.createElement("summary");
+  matrixSummary.textContent = "Ekstraksi ke literature matrix";
+  matrix.appendChild(matrixSummary);
+
+  const matrixHelp = el(
+    "p",
+    "screening-help",
+    "Isi berdasarkan artikel asli. Jika hanya metadata atau abstrak yang tersedia, tandai informasi yang belum dapat dipastikan."
+  );
+  matrix.appendChild(matrixHelp);
+
+  const matrixGrid = el("div", "matrix-grid");
+
+  const matrixFields = [
+    ["design", "Desain penelitian", "Contoh: kohort, cross-sectional, RCT", false],
+    ["population", "Populasi / karakteristik subjek", "Contoh: pasien dewasa dengan hipertensi", false],
+    ["sample", "Jumlah sampel", "Contoh: n = 250", false],
+    ["intervention", "Intervensi / paparan", "Intervensi atau faktor paparan", false],
+    ["comparator", "Pembanding", "Kelompok kontrol atau pembanding", false],
+    ["outcomes", "Outcome", "Outcome primer dan sekunder", true],
+    ["findings", "Hasil utama", "Tuliskan hasil yang dilaporkan penulis", true],
+    ["limitations", "Keterbatasan penelitian", "Keterbatasan yang dilaporkan atau ditemukan reviewer", true]
+  ];
+
+  matrixFields.forEach(([field, label, placeholder, multiline]) => {
+    const wrapper = document.createElement("label");
+    wrapper.textContent = label;
+
+    const input = document.createElement(multiline ? "textarea" : "input");
+    input.value = record[field] || "";
+    input.placeholder = placeholder;
+    input.maxLength = 3000;
+
+    if (multiline) input.rows = 3;
+
+    input.addEventListener("change", () => {
+      updateScreeningRecord(article, field, input.value.trim());
+    });
+
+    wrapper.appendChild(input);
+
+    if (["outcomes", "findings", "limitations"].includes(field)) {
+      wrapper.className = "matrix-wide";
+    }
+
+    matrixGrid.appendChild(wrapper);
+  });
+
+  matrix.appendChild(matrixGrid);
+  screening.appendChild(matrix);
+  card.appendChild(screening);
+
   if (article.verification) {
     card.appendChild(
       el(
@@ -1546,6 +1924,7 @@ function renderResults() {
   }
 
   resultsBox.appendChild(section);
+  updateScreeningPanel();
 }
 
 function render() {
@@ -1767,6 +2146,11 @@ form.addEventListener("submit", event => {
 moreButton.addEventListener("click", () => {
   load(false);
 });
+
+document.getElementById("exportScreening").addEventListener(
+  "click",
+  exportScreeningCSV
+);
 
 </script>
 
