@@ -1,4 +1,3 @@
- 
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,167 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="ResearchMate AI - Multidisciplinary scientific literature discovery using OpenAlex and PubMed.">
 <title>ResearchMate AI | Literature Search</title>
-
 <style>
-:root {
-  --primary: #176b55;
-  --dark: #103f35;
-  --bg: #f4f7f6;
-  --card: #ffffff;
-  --text: #172b27;
-  --muted: #64736e;
-  --border: #dce6e1;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Arial, sans-serif;
-}
-header {
-  background: var(--dark);
-  color: white;
-  padding: 28px 20px;
-}
-.container {
-  width: min(960px, 92%);
-  margin: auto;
-}
-.brand {
-  font-size: 26px;
-  font-weight: bold;
-}
-.brand span { color: #91ddba; }
-header p {
-  color: #d1e5dc;
-  line-height: 1.6;
-  margin-bottom: 0;
-}
-main { padding: 30px 0 60px; }
-.card {
-  background: var(--card);
-  padding: 24px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  margin-bottom: 20px;
-}
-h2 { margin-top: 0; }
-.search-row {
-  display: flex;
-  gap: 10px;
-}
-input, select {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid #b9cbc2;
-  border-radius: 8px;
-  font-size: 16px;
-  background: white;
-  color: var(--text);
-}
-input { flex: 1; }
-select { width: 100%; margin-bottom: 12px; }
-button {
-  padding: 14px 20px;
-  border: none;
-  border-radius: 8px;
-  background: var(--primary);
-  color: white;
-  font-size: 15px;
-  font-weight: bold;
-  cursor: pointer;
-}
-button:disabled {
-  opacity: .6;
-  cursor: wait;
-}
-.note, .muted {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-#status {
-  margin: 18px 0;
-  color: var(--muted);
-  line-height: 1.6;
-}
-.result {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 14px;
-}
-.result h3 {
-  margin: 10px 0 12px;
-  font-size: 18px;
-  line-height: 1.5;
-}
-.result h3 a {
-  color: var(--primary);
-  text-decoration: none;
-}
-.result h3 a:hover { text-decoration: underline; }
-.meta {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.7;
-  white-space: pre-line;
-}
-.source {
-  display: inline-block;
-  padding: 5px 9px;
-  border-radius: 20px;
-  background: #e6f3ed;
-  color: #176b55;
-  font-size: 11px;
-  font-weight: bold;
-}
-.doi, .record-link {
-  display: inline-block;
-  margin: 10px 12px 0 0;
-  color: var(--primary);
-  font-size: 13px;
-  text-decoration: none;
-}
-.doi:hover, .record-link:hover { text-decoration: underline; }
-.empty {
-  background: white;
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  padding: 24px;
-  color: var(--muted);
-  text-align: center;
-}
-footer {
-  text-align: center;
-  color: var(--muted);
-  padding: 20px;
-  font-size: 12px;
-  line-height: 1.7;
-}
-@media(max-width:560px) {
-  .search-row { flex-direction: column; }
-  button { width: 100%; }
-  .card { padding: 18px; }
-}
+:root { --primary:#176b55; --dark:#103f35; --bg:#f4f7f6; --card:#fff; --text:#172b27; --muted:#64736e; --border:#dce6e1; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Arial,sans-serif; }
+header { background:var(--dark); color:#fff; padding:28px 20px; }
+.container { width:min(960px,92%); margin:auto; }
+.brand { font-size:26px; font-weight:bold; }
+.brand span { color:#91ddba; }
+header p { color:#d1e5dc; line-height:1.6; margin-bottom:0; }
+main { padding:30px 0 60px; }
+.card { background:var(--card); padding:24px; border-radius:14px; border:1px solid var(--border); margin-bottom:20px; }
+h2 { margin-top:0; }
+.search-row { display:flex; gap:10px; }
+input,select { min-width:0; padding:14px; border:1px solid #b9cbc2; border-radius:8px; font-size:16px; background:#fff; color:var(--text); }
+input { flex:1; }
+select { width:100%; margin-bottom:12px; }
+button { padding:14px 20px; border:0; border-radius:8px; background:var(--primary); color:#fff; font-size:15px; font-weight:bold; cursor:pointer; }
+button:disabled { opacity:.6; cursor:wait; }
+.note,.muted { color:var(--muted); font-size:13px; line-height:1.6; }
+#status { margin:18px 0; color:var(--muted); line-height:1.6; }
+.result { background:#fff; border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:14px; }
+.result h3 { margin:10px 0 12px; font-size:18px; line-height:1.5; }
+.result h3 a { color:var(--primary); text-decoration:none; }
+.result h3 a:hover,.doi:hover,.record-link:hover { text-decoration:underline; }
+.meta { color:var(--muted); font-size:13px; line-height:1.7; white-space:pre-line; }
+.source { display:inline-block; padding:5px 9px; border-radius:20px; background:#e6f3ed; color:#176b55; font-size:11px; font-weight:bold; }
+.doi,.record-link { display:inline-block; margin:10px 12px 0 0; color:var(--primary); font-size:13px; text-decoration:none; }
+footer { text-align:center; color:var(--muted); padding:20px; font-size:12px; line-height:1.7; }
+@media(max-width:560px) { .search-row { flex-direction:column; } button { width:100%; } .card { padding:18px; } }
 </style>
 </head>
-
 <body>
-<header>
-  <div class="container">
-    <div class="brand">ResearchMate <span>AI</span> 🔬</div>
-    <p>Multidisciplinary, evidence-based scientific literature discovery.</p>
-  </div>
-</header>
-
+<header><div class="container"><div class="brand">ResearchMate <span>AI</span> 🔬</div><p>Multidisciplinary, evidence-based scientific literature discovery.</p></div></header>
 <main class="container">
   <section class="card">
     <h2>Scientific Literature Search</h2>
     <p>Discover scientific publications across multiple research disciplines.</p>
-
     <form id="searchForm">
       <label for="sourceSelect"><strong>Choose database</strong></label>
       <select id="sourceSelect">
@@ -174,44 +49,19 @@ footer {
         <option value="openalex">OpenAlex — Multidisciplinary</option>
         <option value="pubmed">PubMed — Biomedical literature</option>
       </select>
-
       <div class="search-row">
-        <input
-          id="query"
-          type="search"
-          placeholder="Example: hypertension, artificial intelligence, education..."
-          required
-          maxlength="200"
-          aria-label="Research keywords"
-        >
+        <input id="query" type="search" placeholder="Example: hypertension, artificial intelligence, education..." required maxlength="200" aria-label="Research keywords">
         <button id="searchButton" type="submit">Search Articles</button>
       </div>
     </form>
-
-    <p class="note">
-      OpenAlex indexes multidisciplinary scholarly works.
-      PubMed specializes in biomedical and life sciences literature.
-      Database indexing and metadata availability do not establish
-      the scientific quality of a publication.
-    </p>
+    <p class="note">OpenAlex indexes multidisciplinary scholarly works. PubMed specializes in biomedical and life sciences literature. Database indexing and metadata availability do not establish the scientific quality of a publication.</p>
   </section>
-
   <section>
-    <div id="status" role="status" aria-live="polite">
-      Enter a research topic to begin.
-    </div>
+    <div id="status" role="status" aria-live="polite">Enter a research topic to begin.</div>
     <div id="results"></div>
   </section>
 </main>
-
-<footer>
-  ResearchMate AI · Open-source research initiative by Iqbal Ibrahim
-  <br>
-  Data sources: OpenAlex and NCBI PubMed
-  <br>
-  For research discovery and education. Always critically appraise original publications.
-</footer>
-
+<footer>ResearchMate AI · Open-source research initiative by Iqbal Ibrahim<br>Data sources: OpenAlex and NCBI PubMed<br>For research discovery and education. Always critically appraise original publications.</footer>
 <script>
 const form = document.getElementById("searchForm");
 const queryInput = document.getElementById("query");
@@ -219,12 +69,8 @@ const sourceSelect = document.getElementById("sourceSelect");
 const button = document.getElementById("searchButton");
 const statusBox = document.getElementById("status");
 const resultsBox = document.getElementById("results");
-
-const PUBMED_BASE =
-  "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
-
-const OPENALEX_WORKER =
-  "https://researchmate-api.baliemmm.workers.dev/";
+const PUBMED_BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
+const OPENALEX_WORKER = "https://researchmate-api.baliemmm.workers.dev/";
 
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -232,344 +78,144 @@ function makeElement(tag, className, text) {
   if (text !== undefined) element.textContent = text;
   return element;
 }
-
 function safeLink(url) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:") return parsed.href;
-  } catch (error) {}
+  try { const parsed = new URL(url); if (parsed.protocol === "https:") return parsed.href; }
+  catch (error) {}
   return "";
 }
-
 function normalizeDOI(value) {
   if (!value) return "";
-  return String(value)
-    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
-    .trim();
+  return String(value).replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").trim();
 }
-
 function getPubMedAuthors(authors) {
-  if (!Array.isArray(authors) || authors.length === 0) {
-    return "Author information unavailable";
-  }
-
-  const names = authors.slice(0, 3).map(author => author.name);
-  let result = names.join(", ");
-
+  if (!Array.isArray(authors) || authors.length === 0) return "Author information unavailable";
+  let result = authors.slice(0, 3).map(author => author.name).filter(Boolean).join(", ");
+  if (!result) result = "Author information unavailable";
   if (authors.length > 3) result += " et al.";
   return result;
 }
-
 function getPubMedDOI(articleIds) {
   if (!Array.isArray(articleIds)) return "";
   const item = articleIds.find(id => id.idtype === "doi");
   return item ? normalizeDOI(item.value) : "";
 }
-
 function normalizePubMed(article) {
   const doi = getPubMedDOI(article.articleids);
-
   return {
-    source: "PubMed",
-    title: article.title || "Title unavailable",
-    authors: getPubMedAuthors(article.authors),
-    journal: article.fulljournalname || article.source || "Journal unavailable",
-    year: article.pubdate || "Date unavailable",
-    doi: doi,
-    pmid: article.uid || "",
-    link: article.uid
-      ? "https://pubmed.ncbi.nlm.nih.gov/" +
-        encodeURIComponent(article.uid) + "/"
-      : "",
-    recordId: article.uid || ""
+    source:"PubMed", title:article.title || "Title unavailable",
+    authors:getPubMedAuthors(article.authors),
+    journal:article.fulljournalname || article.source || "Journal unavailable",
+    year:article.pubdate || "Date unavailable", doi,
+    pmid:article.uid || "",
+    link:article.uid ? "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(article.uid) + "/" : "",
+    recordId:article.uid || ""
   };
 }
-
 function normalizeOpenAlex(work) {
-  const authorships = Array.isArray(work.authorships)
-    ? work.authorships
-    : [];
-
-  const authorNames = authorships
-    .slice(0, 3)
-    .map(item => item.author?.display_name)
-    .filter(Boolean);
-
-  let authors = authorNames.length
-    ? authorNames.join(", ")
-    : "Author information unavailable";
-
+  const authorships = Array.isArray(work.authorships) ? work.authorships : [];
+  const authorNames = authorships.slice(0, 3).map(item => item.author?.display_name).filter(Boolean);
+  let authors = authorNames.length ? authorNames.join(", ") : "Author information unavailable";
   if (authorships.length > 3) authors += " et al.";
-
   const doi = normalizeDOI(work.doi);
-
-  const journal =
-    work.primary_location?.source?.display_name ||
-    work.best_oa_location?.source?.display_name ||
-    "Journal or source unavailable";
-
-  const link =
-    safeLink(doi ? "https://doi.org/" + doi : "") ||
-    safeLink(work.primary_location?.landing_page_url) ||
-    safeLink(work.id);
-
-  const pmid = work.ids?.pmid
-    ? work.ids.pmid.split("/").pop()
-    : "";
-
-  return {
-    source: "OpenAlex",
-    title: work.title || work.display_name || "Title unavailable",
-    authors: authors,
-    journal: journal,
-    year: work.publication_year || "Year unavailable",
-    doi: doi,
-    pmid: pmid,
-    link: link,
-    recordId: work.id || ""
-  };
+  const journal = work.primary_location?.source?.display_name || work.best_oa_location?.source?.display_name || "Journal or source unavailable";
+  const link = safeLink(doi ? "https://doi.org/" + encodeURI(doi) : "") || safeLink(work.primary_location?.landing_page_url) || safeLink(work.id);
+  const pmid = work.ids?.pmid ? work.ids.pmid.split("/").pop() : "";
+  return { source:"OpenAlex", title:work.title || work.display_name || "Title unavailable", authors, journal, year:work.publication_year || "Year unavailable", doi, pmid, link, recordId:work.id || "" };
 }
-
 async function searchOpenAlex(query) {
-  const params = new URLSearchParams({
-    search: query,
-    "per-page": "10"
-  });
-
-  const response = await fetch(
-    OPENALEX_WORKER + "?" + params.toString()
-  );
-
-  if (!response.ok) {
-    throw new Error("OpenAlex request failed (" + response.status + ").");
-  }
-
+  const params = new URLSearchParams({ search:query, "per-page":"10" });
+  const response = await fetch(OPENALEX_WORKER + "?" + params.toString());
+  if (!response.ok) throw new Error("OpenAlex request failed (" + response.status + ").");
   const data = await response.json();
-  const works = data.results || [];
-
-  return works.map(normalizeOpenAlex);
+  if (!Array.isArray(data.results)) throw new Error("OpenAlex response has an unexpected format.");
+  return data.results.map(normalizeOpenAlex);
 }
-
 async function searchPubMed(query) {
-  const params = new URLSearchParams({
-    db: "pubmed",
-    term: query,
-    retmax: "10",
-    retmode: "json",
-    tool: "ResearchMateAI"
-  });
-
-  const response = await fetch(
-    PUBMED_BASE + "esearch.fcgi?" + params.toString()
-  );
-
-  if (!response.ok) {
-    throw new Error("PubMed search request failed.");
-  }
-
+  const params = new URLSearchParams({ db:"pubmed", term:query, retmax:"10", retmode:"json", tool:"ResearchMateAI" });
+  const response = await fetch(PUBMED_BASE + "esearch.fcgi?" + params.toString());
+  if (!response.ok) throw new Error("PubMed search request failed (" + response.status + ").");
   const data = await response.json();
   const ids = data.esearchresult?.idlist || [];
-
   if (ids.length === 0) return [];
-
-  const summaryParams = new URLSearchParams({
-    db: "pubmed",
-    id: ids.join(","),
-    retmode: "json",
-    tool: "ResearchMateAI"
-  });
-
-  const summaryResponse = await fetch(
-    PUBMED_BASE + "esummary.fcgi?" + summaryParams.toString()
-  );
-
-  if (!summaryResponse.ok) {
-    throw new Error("Could not retrieve PubMed article details.");
-  }
-
+  const summaryParams = new URLSearchParams({ db:"pubmed", id:ids.join(","), retmode:"json", tool:"ResearchMateAI" });
+  const summaryResponse = await fetch(PUBMED_BASE + "esummary.fcgi?" + summaryParams.toString());
+  if (!summaryResponse.ok) throw new Error("Could not retrieve PubMed article details (" + summaryResponse.status + ").");
   const summary = await summaryResponse.json();
   const records = summary.result || {};
-
-  return ids
-    .map(id => records[id])
-    .filter(Boolean)
-    .map(article => normalizePubMed({
-      ...article,
-      uid: article.uid || ids.find(id => records[id] === article)
-    }));
+  return ids.map(id => {
+    const article = records[id];
+    return article ? normalizePubMed({ ...article, uid:article.uid || id }) : null;
+  }).filter(Boolean);
 }
-
 function displayArticle(article) {
   const card = makeElement("article", "result");
-
   card.appendChild(makeElement("span", "source", article.source));
-
   const title = makeElement("h3");
-  const link = makeElement(
-    "a",
-    "",
-    article.title || "Title unavailable"
-  );
-
+  const link = makeElement("a", "", article.title || "Title unavailable");
   const destination = safeLink(article.link);
-
-  if (destination) {
-    link.href = destination;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-  }
-
+  if (destination) { link.href = destination; link.target = "_blank"; link.rel = "noopener noreferrer"; }
   title.appendChild(link);
-
-  const metadata = makeElement(
-    "div",
-    "meta",
-    article.authors + "\n" +
-    article.journal + "\n" +
-    "Publication year/date: " + article.year
-  );
-
+  const metadata = makeElement("div", "meta", article.authors + "\n" + article.journal + "\nPublication year/date: " + article.year);
   card.appendChild(title);
   card.appendChild(metadata);
-
   if (article.doi) {
     const doiLink = makeElement("a", "doi", "DOI: " + article.doi);
-    doiLink.href = "https://doi.org/" + encodeURIComponent(article.doi);
-    doiLink.target = "_blank";
-    doiLink.rel = "noopener noreferrer";
-    card.appendChild(doiLink);
+    doiLink.href = "https://doi.org/" + encodeURI(article.doi);
+    doiLink.target = "_blank"; doiLink.rel = "noopener noreferrer"; card.appendChild(doiLink);
   }
-
   if (article.pmid) {
-    const pmidLink = makeElement(
-      "a",
-      "record-link",
-      "PMID: " + article.pmid
-    );
-    pmidLink.href =
-      "https://pubmed.ncbi.nlm.nih.gov/" +
-      encodeURIComponent(article.pmid) + "/";
-    pmidLink.target = "_blank";
-    pmidLink.rel = "noopener noreferrer";
-    card.appendChild(pmidLink);
+    const pmidLink = makeElement("a", "record-link", "PMID: " + article.pmid);
+    pmidLink.href = "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(article.pmid) + "/";
+    pmidLink.target = "_blank"; pmidLink.rel = "noopener noreferrer"; card.appendChild(pmidLink);
   }
-
   if (article.recordId && article.source === "OpenAlex") {
-    const recordLink = makeElement(
-      "a",
-      "record-link",
-      "OpenAlex record"
-    );
-    recordLink.href = safeLink(article.recordId);
-    recordLink.target = "_blank";
-    recordLink.rel = "noopener noreferrer";
-    card.appendChild(recordLink);
+    const recordLink = makeElement("a", "record-link", "OpenAlex record");
+    recordLink.href = safeLink(article.recordId); recordLink.target = "_blank"; recordLink.rel = "noopener noreferrer"; card.appendChild(recordLink);
   }
-
   return card;
 }
-
 function deduplicateArticles(articles) {
   const seen = new Set();
-
   return articles.filter(article => {
-    const key = article.doi
-      ? "doi:" + article.doi.toLowerCase()
-      : article.pmid
-        ? "pmid:" + article.pmid
-        : article.source + ":" + article.recordId;
-
+    const doi = normalizeDOI(article.doi).toLowerCase();
+    const key = doi ? "doi:" + doi : article.pmid ? "pmid:" + article.pmid : article.source + ":" + (article.recordId || article.title);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 }
-
 form.addEventListener("submit", async function(event) {
   event.preventDefault();
-
   const query = queryInput.value.trim();
   const selectedSource = sourceSelect.value;
-
   if (!query) return;
-
   resultsBox.replaceChildren();
   statusBox.textContent = "Searching scientific databases...";
   button.disabled = true;
   button.textContent = "Searching...";
-
   const tasks = [];
-
-  if (selectedSource === "all" || selectedSource === "openalex") {
-    tasks.push({
-      name: "OpenAlex",
-      promise: searchOpenAlex(query)
-    });
-  }
-
-  if (selectedSource === "all" || selectedSource === "pubmed") {
-    tasks.push({
-      name: "PubMed",
-      promise: searchPubMed(query)
-    });
-  }
-
+  if (selectedSource === "all" || selectedSource === "openalex") tasks.push({ name:"OpenAlex", promise:searchOpenAlex(query) });
+  if (selectedSource === "all" || selectedSource === "pubmed") tasks.push({ name:"PubMed", promise:searchPubMed(query) });
   try {
-    const settled = await Promise.allSettled(
-      tasks.map(task => task.promise)
-    );
-
+    const settled = await Promise.allSettled(tasks.map(task => task.promise));
     let articles = [];
     const errors = [];
     const successfulSources = [];
-
     settled.forEach((result, index) => {
-      if (result.status === "fulfilled") {
-        articles = articles.concat(result.value);
-        successfulSources.push(tasks[index].name);
-      } else {
-        errors.push(tasks[index].name);
-        console.error(tasks[index].name, result.reason);
-      }
+      if (result.status === "fulfilled") { articles = articles.concat(result.value); successfulSources.push(tasks[index].name); }
+      else { errors.push(tasks[index].name); console.error(tasks[index].name, result.reason); }
     });
-
     articles = deduplicateArticles(articles);
-
     if (articles.length === 0) {
-      if (errors.length === tasks.length) {
-        statusBox.textContent =
-          "Unable to retrieve results from the selected database(s). Please try again later.";
-      } else {
-        statusBox.textContent =
-          "No articles found. Try different keywords.";
-      }
-
-      if (errors.length > 0) {
-        statusBox.textContent +=
-          " Unavailable source(s): " + errors.join(", ") + ".";
-      }
-
+      statusBox.textContent = errors.length === tasks.length ? "Unable to retrieve results from the selected database(s). Please try again later." : "No articles found. Try different keywords.";
+      if (errors.length > 0) statusBox.textContent += " Unavailable source(s): " + errors.join(", ") + ".";
       return;
     }
-
-    statusBox.textContent =
-      "Found " + articles.length +
-      " unique article records. Successful source(s): " +
-      successfulSources.join(", ") + ".";
-
-    if (errors.length > 0) {
-      statusBox.textContent +=
-        " Some sources could not be reached: " +
-        errors.join(", ") + ".";
-    }
-
-    articles.forEach(article => {
-      resultsBox.appendChild(displayArticle(article));
-    });
-
+    statusBox.textContent = "Found " + articles.length + " unique article records. Successful source(s): " + successfulSources.join(", ") + ".";
+    if (errors.length > 0) statusBox.textContent += " Some sources could not be reached: " + errors.join(", ") + ".";
+    articles.forEach(article => resultsBox.appendChild(displayArticle(article)));
   } catch (error) {
-    statusBox.textContent =
-      "An unexpected error occurred. Please try again.";
+    statusBox.textContent = "An unexpected error occurred. Please try again.";
     console.error(error);
   } finally {
     button.disabled = false;
