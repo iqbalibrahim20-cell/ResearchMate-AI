@@ -1549,7 +1549,12 @@ function renderResults() {
   header.appendChild(actions);
   section.appendChild(header);
 
-  const currentPage = state.pages[state.displayPage - 1] || [];
+  // Before page 1 is complete, show the currently available unique records
+  // while the slower databases are still responding.
+  const currentPage = state.pages[state.displayPage - 1] ||
+    (state.displayPage === 1
+      ? sortArticleList(state.pendingArticles).slice(0, DISPLAY_PAGE_SIZE)
+      : []);
   const sourceCounts = state.sources.map(source => {
     const item = state.bySource[source];
     return sourceName(source) + ": " + item.resultCount + " rekaman dimuat";
@@ -1780,6 +1785,8 @@ async function ensureDisplayPage(targetPage, id) {
   if (!state || id !== requestId) return;
 
   state.pagingBusy = true;
+  statusBox.textContent =
+    "Mengumpulkan hingga 20 artikel unik untuk halaman " + targetPage + "...";
   updateMore();
 
   try {
