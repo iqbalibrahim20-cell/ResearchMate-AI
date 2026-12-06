@@ -1,69 +1,255 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="ResearchMate AI - Multidisciplinary scientific literature discovery and reference metadata verification.">
-<title>ResearchMate AI | Literature Search</title>
-<style>
-:root{--primary:#176b55;--dark:#103f35;--bg:#f4f7f6;--card:#fff;--text:#172b27;--muted:#64736e;--border:#dce6e1;--warning:#fff8e9;--danger:#fff0ef}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;line-height:1.55}header{background:var(--dark);color:#fff;padding:26px 20px}.container{width:min(960px,92%);margin:auto}.brand{font-size:26px;font-weight:bold}.brand span{color:#91ddba}header p{color:#d1e5dc;margin:5px 0 0}main{padding:28px 0 55px}.card,.result{background:var(--card);border:1px solid var(--border);border-radius:14px}.card{padding:24px;margin-bottom:20px}h2{margin:0 0 8px}label{font-weight:bold;font-size:14px}input,select{width:100%;min-width:0;padding:11px 12px;border:1px solid #b9cbc2;border-radius:8px;font-size:15px;background:#fff;color:var(--text)}input[type=checkbox]{width:auto;accent-color:var(--primary)}.field{display:flex;flex-direction:column;gap:6px}.search-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.search-grid .wide{grid-column:span 2}.search-row{display:flex;gap:10px}.search-row input{flex:1}button{padding:12px 18px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-size:14px;font-weight:bold;cursor:pointer}button:hover{background:#115843}button:disabled{opacity:.6;cursor:wait}.check-field{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:14px}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}.toolbar .field{min-width:180px}.note,.muted{color:var(--muted);font-size:13px;line-height:1.6}#status{margin:18px 0;color:var(--muted)}.source-error{color:#8a3c18}.result{padding:19px;margin-bottom:13px}.result h3{margin:10px 0;font-size:18px;line-height:1.45}.result h3 a,.doi,.record-link{color:var(--primary);text-decoration:none}.result h3 a:hover,.doi:hover,.record-link:hover{text-decoration:underline}.meta{color:var(--muted);font-size:13px;line-height:1.7;white-space:pre-line}.source{display:inline-block;padding:4px 9px;border-radius:20px;background:#e6f3ed;color:var(--primary);font-size:11px;font-weight:bold}.links{display:flex;gap:14px;flex-wrap:wrap}.links a{margin-top:9px;font-size:13px}.verification{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:9px;font-size:13px;background:#f4f7f6}.verification.success{background:#edf7f0;border-color:#b9ddc5}.verification.warning{background:var(--warning);border-color:#ead8a9}.verification.danger{background:var(--danger);border-color:#ecc2bf}.verify-button{padding:8px 11px;font-size:12px;margin-top:8px}.pagination{display:flex;justify-content:center;margin:20px 0}.skeleton{height:125px;margin-bottom:12px;border-radius:12px;background:linear-gradient(90deg,#e8eeeb 25%,#f6f8f7 50%,#e8eeeb 75%);background-size:200% 100%;animation:shimmer 1.2s infinite}@keyframes shimmer{to{background-position:-200% 0}}footer{text-align:center;color:var(--muted);padding:20px;font-size:12px;line-height:1.7}
-@media(max-width:700px){.search-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.search-grid .wide{grid-column:span 2}}
-@media(max-width:520px){.search-row{flex-direction:column}.search-row button{width:100%}.card{padding:18px}.search-grid{grid-template-columns:1fr}.search-grid .wide{grid-column:auto}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Temukan dan verifikasi publikasi ilmiah dari OpenAlex dan PubMed dengan ResearchMate AI.">
+  <meta name="theme-color" content="#103f35">
+  <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
+  <style>
+    :root{--green:#176b55;--dark:#103f35;--bg:#f4f7f6;--card:#fff;--text:#172b27;--muted:#64736e;--border:#dce6e1;--error:#9b3428;--shadow:0 8px 24px #103f3510}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}header{background:var(--dark);color:white;padding:28px 20px}.container{width:min(1000px,92%);margin:auto}.brand{font-size:27px;font-weight:750}.brand span{color:#91ddba}header p{margin:5px 0 0;color:#d1e5dc}main{padding:30px 0 56px}.card,.source-panel,.result{background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow)}.card{padding:24px;margin-bottom:20px}h1,h2,h3,p{margin-top:0}h2{font-size:22px;margin-bottom:6px}.muted,.note{color:var(--muted)}.note{font-size:13px;margin:16px 0 0}.field label{display:block;font-weight:650;font-size:14px;margin-bottom:5px}input,select{width:100%;min-width:0;padding:11px 12px;border:1px solid #b9cbc2;border-radius:8px;background:#fff;color:var(--text);font:inherit}input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid #50a88a;outline-offset:2px}.search-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.wide{grid-column:span 2}.search-row{display:flex;gap:10px;margin-top:12px}.search-row input{flex:1}button{padding:11px 17px;border:0;border-radius:8px;background:var(--green);color:white;font:inherit;font-weight:700;cursor:pointer}button:hover{background:#115843}button:disabled{opacity:.6;cursor:wait}.check-field{display:flex;align-items:center;gap:8px;font-size:14px}.check-field input{width:auto}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0}.toolbar p{margin:0;color:var(--muted)}#status{margin:16px 0;color:var(--muted)}.source-panel{padding:18px;margin:18px 0}.source-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px}.source-heading h2{font-size:19px;margin:0}.count{font-size:13px;color:var(--muted)}.result{padding:17px;margin:12px 0;box-shadow:none}.result h3{font-size:17px;line-height:1.4;margin:8px 0}.result h3 a,.record-link{color:var(--green);text-decoration:none}.result h3 a:hover,.record-link:hover{text-decoration:underline}.source-badge{display:inline-block;padding:3px 9px;border-radius:20px;background:#e6f3ed;color:var(--green);font-size:12px;font-weight:700}.meta{font-size:13px;color:var(--muted);white-space:pre-line}.links{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px}.empty,.source-error{color:var(--muted);font-size:14px;padding:8px 0}.source-error{color:var(--error)}.pagination{text-align:center;margin:20px 0}footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}.hidden{display:none!important}
+    @media(max-width:700px){.search-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:span 2}}
+    @media(max-width:520px){.card{padding:18px}.search-row{flex-direction:column}.search-row button{width:100%}.search-grid{grid-template-columns:1fr}.wide{grid-column:auto}.source-heading{align-items:flex-start;flex-direction:column}}
+  </style>
 </head>
 <body>
-<header><div class="container"><div class="brand">ResearchMate <span>AI</span> 🔬</div><p>Multidisciplinary, evidence-based scientific literature discovery.</p></div></header>
-<main class="container">
-<section class="card">
-<h2>Scientific Literature Search</h2><p>Search scholarly publications and verify reference metadata.</p>
-<form id="searchForm">
-<div class="field"><label for="sourceSelect">Database</label><select id="sourceSelect"><option value="all">All databases (OpenAlex + PubMed)</option><option value="openalex">OpenAlex — Multidisciplinary</option><option value="pubmed">PubMed — Biomedical</option></select></div>
-<div class="search-row" style="margin-top:12px"><input id="query" type="search" placeholder="Example: hypertension, artificial intelligence, education..." required maxlength="200" aria-label="Research keywords"><button id="searchButton" type="submit">Search Articles</button></div>
-<details style="margin-top:16px"><summary style="cursor:pointer;font-weight:bold">Advanced search options</summary>
-<div class="search-grid">
-<div class="field"><label for="yearFrom">Year from</label><input id="yearFrom" type="number" min="1900" max="2100" placeholder="2010"></div>
-<div class="field"><label for="yearTo">Year to</label><input id="yearTo" type="number" min="1900" max="2100" placeholder="Current year"></div>
-<div class="field"><label for="pubType">Publication type</label><select id="pubType"><option value="">Any type</option><option value="journal-article">Journal article</option><option value="review">Review</option><option value="book-chapter">Book chapter</option><option value="preprint">Preprint</option><option value="clinical-trial">Clinical trial</option></select></div>
-<div class="field"><label for="resultLimit">Maximum results</label><select id="resultLimit"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select></div>
-<div class="field wide"><label for="sortSelect">Sort results</label><select id="sortSelect"><option value="relevance">Relevance</option><option value="year-desc">Newest first</option><option value="year-asc">Oldest first</option></select></div>
-<label class="check-field"><input id="exactPhrase" type="checkbox"> Search exact phrase</label>
-<label class="check-field"><input id="openAccess" type="checkbox"> Open access only</label>
-</div></details>
-</form>
-<p class="note">Results are retrieved through the ResearchMate API Worker. Database indexing and metadata availability do not establish scientific quality; always critically appraise original publications.</p>
-</section>
-<section><div id="status" role="status" aria-live="polite">Enter a research topic to begin.</div><div id="sourceErrors" aria-live="polite"></div><div id="results"></div><div class="pagination"><button id="moreButton" type="button" hidden>Load 10 more</button></div></section>
-</main>
-<footer>ResearchMate AI · Open-source research initiative by Iqbal Ibrahim<br>Data sources: OpenAlex, NCBI PubMed and Crossref<br>For research discovery and education; not a substitute for expert review.</footer>
-<script>
-"use strict";
-const WORKER_URL="https://researchmate-api.baliemmm.workers.dev/";
-const PAGE_SIZE=10,CACHE_TTL=10*60*1000,CACHE_PREFIX="researchmate-search-v2:";
-const form=document.getElementById("searchForm"),queryInput=document.getElementById("query"),sourceSelect=document.getElementById("sourceSelect"),searchButton=document.getElementById("searchButton"),statusBox=document.getElementById("status"),resultsBox=document.getElementById("results"),sourceErrors=document.getElementById("sourceErrors"),moreButton=document.getElementById("moreButton");
-const controls={yearFrom:document.getElementById("yearFrom"),yearTo:document.getElementById("yearTo"),pubType:document.getElementById("pubType"),resultLimit:document.getElementById("resultLimit"),sort:document.getElementById("sortSelect"),exact:document.getElementById("exactPhrase"),openAccess:document.getElementById("openAccess")};
-let searchState=null;
-function makeElement(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el}
-function safeLink(value){try{const url=new URL(value);return url.protocol==="https:"?url.href:""}catch{return ""}}
-function normalizeDOI(value){return String(value||"").trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,"").replace(/^doi:\s*/i,"").replace(/[.,;]+$/,"").toLowerCase()}
-function normalizedPMID(value){return String(value||"").replace(/^(https?:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/)?/i,"").replace(/\/$/,"").trim()}
-function extractYear(value){const match=String(value||"").match(/\b(19|20)\d{2}\b/);return match?Number(match[0]):null}
-function cacheRead(key){try{const item=JSON.parse(localStorage.getItem(CACHE_PREFIX+key));if(item&&Date.now()-item.time<CACHE_TTL)return item.value;localStorage.removeItem(CACHE_PREFIX+key)}catch{}return null}
-function cacheWrite(key,value){try{localStorage.setItem(CACHE_PREFIX+key,JSON.stringify({time:Date.now(),value}))}catch{/* Storage may be disabled or full. */}}
-function buildSearchParams(source,state,page){const p=new URLSearchParams({source,search:state.query,"per-page":String(PAGE_SIZE),page:String(page),sort:state.sort});if(state.cursor[source])p.set("cursor",state.cursor[source]);if(state.yearFrom)p.set("from-year",state.yearFrom);if(state.yearTo)p.set("to-year",state.yearTo);if(state.pubType)p.set("type",state.pubType);if(state.openAccess)p.set("open-access","true");if(state.exact)p.set("exact","true");return p}
-function cacheKey(source,state,page){return JSON.stringify([source,state.query,state.yearFrom,state.yearTo,state.pubType,state.openAccess,state.exact,page,state.cursor[source]||""])}
-async function workerJSON(params){const response=await fetch(WORKER_URL+"?"+params.toString(),{headers:{Accept:"application/json"}});if(!response.ok)throw new Error("Worker mengembalikan HTTP "+response.status);let data;try{data=await response.json()}catch{throw new Error("Worker mengembalikan JSON yang tidak valid")};if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("Format respons Worker tidak valid");if(data.error)throw new Error(String(data.error));return data}
-function mapArticle(item,source){const article=item.article&&typeof item.article==="object"?item.article:item;const authors=Array.isArray(article.authors)?article.authors.map(a=>typeof a==="string"?a:a?.name||[a?.given,a?.family].filter(Boolean).join(" ")).filter(Boolean).join(", "):Array.isArray(article.authorships)?article.authorships.map(a=>a?.author?.display_name).filter(Boolean).join(", "):typeof article.authors==="string"?article.authors:"Author information unavailable";let doi=article.doi||article.DOI||"";if(Array.isArray(article.articleids)){const record=article.articleids.find(id=>id?.idtype==="doi");doi=doi||record?.value||""}const pmid=normalizedPMID(article.pmid||article.uid||article.ids?.pmid||"");const year=article.year||article.publication_year||article.pubdate||article.publication_date||"Year unavailable";const journal=article.journal||article.fulljournalname||article.source||article.primary_location?.source?.display_name||article.best_oa_location?.source?.display_name||"Journal or source unavailable";return {source,title:article.title||article.display_name||"Title unavailable",authors:authors||"Author information unavailable",journal,year,doi:normalizeDOI(doi),pmid,link:safeLink(article.url||article.link||article.primary_location?.landing_page_url)||(pmid?"https://pubmed.ncbi.nlm.nih.gov/"+encodeURIComponent(pmid)+"/":doi?"https://doi.org/"+encodeURI(normalizeDOI(doi)):safeLink(article.id)),recordId:article.id||article.recordId||"",openAccess:article.is_oa===true||article.open_access===true,score:Number(article.score)||0}}
-function validateAndNormalize(data,source){if(!Array.isArray(data.results))throw new Error(source+" response is missing an array named results");const results=data.results.filter(item=>item&&typeof item==="object"&&!Array.isArray(item)).map(item=>mapArticle(item,source));return {results,nextCursor:data.meta?.next_cursor||data.next_cursor||null,total:Number(data.meta?.count??data.count)||null,hasMore:data.has_more===true||Boolean(data.meta?.next_cursor||data.next_cursor)}}
-async function searchSource(source,state,page){const key=cacheKey(source,state,page),cached=cacheRead(key);if(cached)return cached;const params=buildSearchParams(source,state,page);const data=await workerJSON(params);const normalized=validateAndNormalize(data,source);cacheWrite(key,normalized);return normalized}
-function deduplicate(articles){const map=new Map();for(const article of articles){const doi=normalizeDOI(article.doi),pmid=normalizedPMID(article.pmid),title=String(article.title||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim(),year=extractYear(article.year);const keys=[doi&&"doi:"+doi,pmid&&"pmid:"+pmid,title&&"title:"+title+":"+(year||"")].filter(Boolean);const existingKey=keys.find(key=>map.has(key));if(existingKey){const old=map.get(existingKey);map.set(existingKey,{...old,doi:old.doi||article.doi,pmid:old.pmid||article.pmid,link:old.link||article.link,openAccess:old.openAccess||article.openAccess});for(const key of keys)if(!map.has(key))map.set(key,map.get(existingKey));continue}const id=keys[0]||"record:"+(article.recordId||Math.random());map.set(id,article);for(const key of keys)if(!map.has(key))map.set(key,article)}return [...new Set(map.values())]}
-function sortArticles(articles,sort){return [...articles].sort((a,b)=>{const ay=extractYear(a.year)||0,by=extractYear(b.year)||0;if(sort==="year-desc")return by-ay;if(sort==="year-asc")return ay-by;return (b.score||0)-(a.score||0)})}
-function skeletons(){resultsBox.replaceChildren(...Array.from({length:3},()=>makeElement("div","skeleton")))}
-function displayArticle(article){const card=makeElement("article","result");card.appendChild(makeElement("span","source",article.source+(article.openAccess?" · Open access":"")));const heading=makeElement("h3"),titleLink=makeElement("a","",article.title);const target=safeLink(article.link);if(target){titleLink.href=target;titleLink.target="_blank";titleLink.rel="noopener noreferrer"}heading.appendChild(titleLink);card.appendChild(heading);card.appendChild(makeElement("div","meta",article.authors+"\n"+article.journal+"\nPublication year/date: "+article.year));const links=makeElement("div","links");if(article.doi){const doiLink=makeElement("a","doi","DOI: "+article.doi);doiLink.href="https://doi.org/"+encodeURI(article.doi);doiLink.target="_blank";doiLink.rel="noopener noreferrer";links.appendChild(doiLink);const verify=makeElement("button","verify-button","Verify with Crossref");verify.type="button";verify.addEventListener("click",()=>verifyDOI(article,card,verify));links.appendChild(verify)}if(article.pmid){const pmidLink=makeElement("a","record-link","PMID: "+article.pmid);pmidLink.href="https://pubmed.ncbi.nlm.nih.gov/"+encodeURIComponent(article.pmid)+"/";pmidLink.target="_blank";pmidLink.rel="noopener noreferrer";links.appendChild(pmidLink)}if(links.childElementCount)card.appendChild(links);return card}
-async function verifyDOI(article,card,button){button.disabled=true;button.textContent="Checking Crossref…";let panel=card.querySelector(".verification");if(!panel){panel=makeElement("div","verification","Retrieving Crossref metadata…");card.appendChild(panel)}try{const params=new URLSearchParams({"verify-doi":normalizeDOI(article.doi)});const data=await workerJSON(params);if(data.ok===false||!data.message||typeof data.message!=="object"||!data.message.DOI)throw new Error("Worker Crossref response has an unexpected format");const message=data.message,title=Array.isArray(message.title)?message.title[0]:"",same=title&&article.title.toLowerCase().trim()===title.toLowerCase().trim();panel.className="verification "+(same?"success":"warning");panel.textContent=(same?"Crossref DOI and title match.":"DOI found in Crossref; review title and metadata manually.")+" Crossref title: "+(title||"Unavailable")+" · DOI: "+message.DOI+". Metadata verification does not evaluate research quality.";button.textContent="Verify again"}catch(error){panel.className="verification warning";panel.textContent="Crossref verification failed: "+error.message;button.textContent="Retry verification"}finally{button.disabled=false}}
-function stateFromForm(){const from=controls.yearFrom.value.trim(),to=controls.yearTo.value.trim();if(from&&to&&Number(from)>Number(to))throw new Error("Year from must not be later than year to.");return {query:queryInput.value.trim(),source:sourceSelect.value,yearFrom:from,yearTo:to,pubType:controls.pubType.value,limit:Number(controls.resultLimit.value),sort:controls.sort.value,exact:controls.exact.checked,openAccess:controls.openAccess.checked,cursor:{openalex:null,pubmed:null},page:{openalex:0,pubmed:0},articles:[],successful:new Set(),failed:{},more:false}}
-async function loadPage(isNewSearch){if(isNewSearch){try{searchState=stateFromForm()}catch(error){statusBox.textContent=error.message;return}resultsBox.replaceChildren();sourceErrors.replaceChildren();moreButton.hidden=true}const state=searchState;if(!state)return;searchButton.disabled=true;moreButton.disabled=true;if(isNewSearch)skeletons();statusBox.textContent=isNewSearch?"Searching OpenAlex and PubMed through the API Worker…":"Loading 10 more records…";const sources=state.source==="all"?["openalex","pubmed"]:[state.source];const outcomes=await Promise.allSettled(sources.map(source=>searchSource(source,state,state.page[source])));let newArticles=[];outcomes.forEach((outcome,index)=>{const source=sources[index];if(outcome.status==="fulfilled"){state.successful.add(source);delete state.failed[source];const result=outcome.value;newArticles.push(...result.results);state.cursor[source]=result.nextCursor;state.page[source]++;if(result.hasMore||result.results.length===PAGE_SIZE)state.more=true}else{state.failed[source]=outcome.reason?.message||"Request failed";console.error(source,outcome.reason)}});state.articles=deduplicate([...state.articles,...newArticles]);const ordered=sortArticles(state.articles,state.sort).slice(0,state.limit);resultsBox.replaceChildren(...ordered.map(displayArticle));sourceErrors.replaceChildren();for(const [source,message] of Object.entries(state.failed)){const error=makeElement("div","note source-error",source+" failed: "+message);sourceErrors.appendChild(error)}const completed=state.successful.size>0;if(!completed){statusBox.textContent="Search failed for all selected sources. Check the Worker configuration or connection, then try again."}else if(!state.articles.length){statusBox.textContent="No results found. Try different keywords or filters."}else{const shown=ordered.length,available=state.articles.length;statusBox.textContent="Showing "+shown+" result"+(shown===1?"":"s")+" from "+[...state.successful].join(" and ")+(available>shown?" (limited by your maximum-results setting)":"")+"."}moreButton.hidden=!(state.more&&state.articles.length<state.limit);searchButton.disabled=false;moreButton.disabled=false}
-form.addEventListener("submit",event=>{event.preventDefault();if(!queryInput.value.trim()){statusBox.textContent="Enter a research topic to begin.";queryInput.focus();return}loadPage(true)});moreButton.addEventListener("click",()=>{searchState.more=false;loadPage(false)});
-</script>
+  <header><div class="container"><div class="brand">ResearchMate <span>AI</span> 🔬</div><p>Pencarian literatur ilmiah lintas disiplin berbasis sumber yang dapat ditelusuri.</p></div></header>
+  <main class="container">
+    <section class="card" aria-labelledby="searchTitle">
+      <h2 id="searchTitle">Cari publikasi ilmiah</h2>
+      <p class="muted">Hasil OpenAlex dan PubMed ditampilkan terpisah. Pencarian “Semua sumber” menampilkan hingga <strong>25 hasil dari setiap sumber</strong> pada tiap pemuatan.</p>
+      <form id="searchForm">
+        <div class="field"><label for="sourceSelect">Sumber data</label><select id="sourceSelect"><option value="all">Semua sumber (OpenAlex + PubMed)</option><option value="openalex">OpenAlex — multidisiplin</option><option value="pubmed">PubMed — biomedis</option></select></div>
+        <div class="search-row"><input id="query" type="search" placeholder="Contoh: hipertensi, kecerdasan buatan, pendidikan…" required maxlength="200" aria-label="Kata kunci penelitian"><button id="searchButton" type="submit">Cari publikasi</button></div>
+        <details style="margin-top:16px"><summary style="cursor:pointer;font-weight:650">Filter pencarian</summary>
+          <div class="search-grid">
+            <div class="field"><label for="yearFrom">Tahun mulai</label><input id="yearFrom" type="number" min="1900" max="2100" placeholder="2010"></div>
+            <div class="field"><label for="yearTo">Tahun akhir</label><input id="yearTo" type="number" min="1900" max="2100" placeholder="Tahun ini"></div>
+            <div class="field"><label for="pubType">Jenis publikasi</label><select id="pubType"><option value="">Semua jenis</option><option value="journal-article">Artikel jurnal</option><option value="review">Review</option><option value="book-chapter">Bab buku</option><option value="preprint">Preprint</option><option value="clinical-trial">Uji klinis</option></select></div>
+            <div class="field"><label for="sortSelect">Urutkan</label><select id="sortSelect"><option value="relevance">Relevansi</option><option value="year-desc">Terbaru</option><option value="year-asc">Terlama</option></select></div>
+            <label class="check-field"><input id="exactPhrase" type="checkbox"> Frasa persis</label>
+            <label class="check-field"><input id="openAccess" type="checkbox"> Akses terbuka saja</label>
+          </div>
+        </details>
+      </form>
+      <p class="note">Data indeks dan metadata tidak otomatis membuktikan kualitas ilmiah. Tinjau artikel asli dan lakukan penilaian kritis.</p>
+    </section>
+    <div id="status" role="status" aria-live="polite">Masukkan topik penelitian untuk memulai.</div>
+    <div id="results" aria-live="polite"></div>
+    <div class="pagination"><button id="moreButton" type="button" class="hidden">Muat 25 hasil berikutnya dari sumber yang tersedia</button></div>
+  </main>
+  <footer>ResearchMate AI · Inisiatif riset sumber terbuka oleh Iqbal Ibrahim<br>Sumber data: OpenAlex, NCBI PubMed, dan Crossref<br>Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.</footer>
+  <script>
+    "use strict";
+    const WORKER_URL = "https://researchmate-api.baliemmm.workers.dev/";
+    const PAGE_SIZE = 25;
+    const form = document.getElementById("searchForm");
+    const queryInput = document.getElementById("query");
+    const sourceSelect = document.getElementById("sourceSelect");
+    const searchButton = document.getElementById("searchButton");
+    const moreButton = document.getElementById("moreButton");
+    const statusBox = document.getElementById("status");
+    const resultsBox = document.getElementById("results");
+    const controls = {
+      yearFrom: document.getElementById("yearFrom"), yearTo: document.getElementById("yearTo"),
+      pubType: document.getElementById("pubType"), sort: document.getElementById("sortSelect"),
+      exact: document.getElementById("exactPhrase"), openAccess: document.getElementById("openAccess")
+    };
+    let state = null;
+    let requestId = 0;
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    function safeUrl(value) {
+      try { const url = new URL(value); return url.protocol === "https:" ? url.href : ""; }
+      catch { return ""; }
+    }
+    function yearOf(value) {
+      const match = String(value || "").match(/\b(?:19|20)\d{2}\b/);
+      return match ? Number(match[0]) : 0;
+    }
+    function searchParams(source, sourceState) {
+      const params = new URLSearchParams({ source, search: state.query, "per-page": String(PAGE_SIZE), page: String(sourceState.page), sort: state.sort });
+      if (sourceState.cursor) params.set("cursor", sourceState.cursor);
+      if (state.yearFrom) params.set("from-year", state.yearFrom);
+      if (state.yearTo) params.set("to-year", state.yearTo);
+      if (state.pubType) params.set("type", state.pubType);
+      if (state.openAccess) params.set("open-access", "true");
+      if (state.exact) params.set("exact", "true");
+      return params;
+    }
+    async function fetchSource(source, sourceState, id) {
+      const response = await fetch(WORKER_URL + "?" + searchParams(source, sourceState), { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Worker mengembalikan HTTP " + response.status);
+      const data = await response.json();
+      if (id !== requestId) return null;
+      if (!data || typeof data !== "object" || !Array.isArray(data.results)) throw new Error("Format respons sumber tidak valid (results tidak ditemukan).");
+      return data;
+    }
+    function mapArticle(item, source) {
+      const article = item.article && typeof item.article === "object" ? item.article : item;
+      const authors = Array.isArray(article.authors)
+        ? article.authors.map(author => typeof author === "string" ? author : author?.name || [author?.given, author?.family].filter(Boolean).join(" ")).filter(Boolean).join(", ")
+        : (typeof article.authors === "string" ? article.authors : "Informasi penulis tidak tersedia");
+      const doiRecord = Array.isArray(article.articleids) ? article.articleids.find(id => id?.idtype === "doi") : null;
+      const doi = String(article.doi || article.DOI || doiRecord?.value || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "").trim();
+      const pmid = String(article.pmid || article.uid || article.ids?.pmid || "").replace(/\/$/, "");
+      const landing = safeUrl(article.url || article.link || article.primary_location?.landing_page_url || article.best_oa_location?.landing_page_url);
+      const link = landing || (pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(pmid) + "/" : doi ? "https://doi.org/" + encodeURIComponent(doi) : "");
+      return {
+        source, title: article.title || article.display_name || "Judul tidak tersedia", authors,
+        journal: article.journal || article.fulljournalname || article.source || article.primary_location?.source?.display_name || article.best_oa_location?.source?.display_name || "Jurnal/sumber tidak tersedia",
+        year: article.year || article.publication_year || article.pubdate || article.publication_date || "Tahun tidak tersedia",
+        doi, pmid, link, openAccess: article.is_oa === true || article.is_open_access === true || article.open_access === true,
+        score: Number(article.score || item.score || 0), id: article.id || article.recordId || doi || pmid || article.title
+      };
+    }
+    function articleKey(article) {
+      return (article.doi && "doi:" + article.doi.toLowerCase()) || (article.pmid && "pmid:" + article.pmid) || (article.title + ":" + article.year).toLowerCase();
+    }
+    function sortArticles(articles) {
+      return [...articles].sort((a, b) => {
+        if (state.sort === "year-desc") return yearOf(b.year) - yearOf(a.year);
+        if (state.sort === "year-asc") return yearOf(a.year) - yearOf(b.year);
+        return b.score - a.score;
+      });
+    }
+    function addExternalLink(parent, href, text) {
+      const url = safeUrl(href);
+      if (!url) return;
+      const link = el("a", "record-link", text);
+      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      parent.appendChild(link);
+    }
+    function renderArticle(article) {
+      const card = el("article", "result");
+      card.appendChild(el("span", "source-badge", article.source === "pubmed" ? "PubMed" : "OpenAlex" + (article.openAccess ? " · Akses terbuka" : "")));
+      const heading = el("h3");
+      if (article.link) addExternalLink(heading, article.link, article.title);
+      else heading.textContent = article.title;
+      card.appendChild(heading);
+      card.appendChild(el("div", "meta", article.authors + "\n" + article.journal + " · " + article.year + (article.pmid ? "\nPMID: " + article.pmid : "")));
+      const links = el("div", "links");
+      if (article.doi) addExternalLink(links, "https://doi.org/" + encodeURIComponent(article.doi), "DOI: " + article.doi);
+      if (article.pmid) addExternalLink(links, "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(article.pmid) + "/", "Buka rekaman PubMed");
+      if (links.childElementCount) card.appendChild(links);
+      return card;
+    }
+    function createSection(source) {
+      const section = el("section", "source-panel");
+      section.id = "source-" + source;
+      section.setAttribute("aria-label", source === "pubmed" ? "Hasil PubMed" : "Hasil OpenAlex");
+      const heading = el("div", "source-heading");
+      heading.appendChild(el("h2", "", source === "pubmed" ? "PubMed" : "OpenAlex"));
+      heading.appendChild(el("span", "count", "Menunggu hasil…"));
+      section.appendChild(heading);
+      section.appendChild(el("div", "source-items"));
+      return section;
+    }
+    function render() {
+      resultsBox.replaceChildren();
+      const sources = state.sources;
+      for (const source of sources) {
+        const section = createSection(source);
+        const sourceState = state.bySource[source];
+        const count = section.querySelector(".count");
+        const items = section.querySelector(".source-items");
+        if (sourceState.error) {
+          count.textContent = "Gagal dimuat";
+          items.appendChild(el("p", "source-error", sourceState.error));
+        } else if (!sourceState.loaded) {
+          count.textContent = "Memuat…";
+          items.appendChild(el("p", "empty", "Sedang mengambil publikasi…"));
+        } else {
+          const ordered = sortArticles(sourceState.articles).slice(0, sourceState.articles.length);
+          count.textContent = ordered.length + " hasil" + (sourceState.total != null ? " · " + sourceState.total + " cocok" : "");
+          if (!ordered.length) items.appendChild(el("p", "empty", "Tidak ada hasil dari sumber ini untuk kata kunci/filter tersebut."));
+          ordered.forEach(article => items.appendChild(renderArticle(article)));
+        }
+        resultsBox.appendChild(section);
+      }
+    }
+    function readForm() {
+      const yearFrom = controls.yearFrom.value.trim(), yearTo = controls.yearTo.value.trim();
+      if (yearFrom && yearTo && Number(yearFrom) > Number(yearTo)) throw new Error("Tahun mulai tidak boleh lebih besar daripada tahun akhir.");
+      return {
+        query: queryInput.value.trim(), sources: sourceSelect.value === "all" ? ["openalex", "pubmed"] : [sourceSelect.value],
+        yearFrom, yearTo, pubType: controls.pubType.value, sort: controls.sort.value,
+        exact: controls.exact.checked, openAccess: controls.openAccess.checked,
+        bySource: {}
+      };
+    }
+    function updateMoreButton() {
+      const canLoadMore = state && state.sources.some(source => {
+        const item = state.bySource[source];
+        return item.loaded && !item.error && item.hasMore;
+      });
+      moreButton.classList.toggle("hidden", !canLoadMore);
+    }
+    async function load(isNewSearch) {
+      if (isNewSearch) {
+        try { state = readForm(); }
+        catch (error) { statusBox.textContent = error.message; return; }
+        requestId++;
+        for (const source of state.sources) state.bySource[source] = { articles: [], page: 1, cursor: "", total: null, hasMore: false, loaded: false, error: "" };
+        resultsBox.replaceChildren();
+        moreButton.classList.add("hidden");
+      }
+      if (!state) return;
+      const id = requestId;
+      searchButton.disabled = true;
+      moreButton.disabled = true;
+      if (isNewSearch) statusBox.textContent = "Mencari hingga 25 publikasi per sumber…";
+      else statusBox.textContent = "Memuat 25 hasil berikutnya dari sumber yang tersedia…";
+      render();
+      const pending = state.sources.filter(source => !state.bySource[source].error && (!state.bySource[source].loaded || state.bySource[source].hasMore));
+      const outcomes = await Promise.allSettled(pending.map(source => fetchSource(source, state.bySource[source], id)));
+      if (id !== requestId) return;
+      outcomes.forEach((outcome, index) => {
+        const source = pending[index], item = state.bySource[source];
+        if (outcome.status === "rejected") { item.error = outcome.reason?.message || "Permintaan gagal."; item.loaded = true; return; }
+        const data = outcome.value;
+        if (!data) return;
+        const raw = data.results.map(result => mapArticle(result, source));
+        const seen = new Set(item.articles.map(articleKey));
+        for (const article of raw) {
+          const key = articleKey(article);
+          if (!seen.has(key)) { seen.add(key); item.articles.push(article); }
+        }
+        const meta = data.meta || {};
+        item.total = Number.isFinite(Number(meta.count ?? data.count)) ? Number(meta.count ?? data.count) : null;
+        item.cursor = meta.next_cursor || data.next_cursor || "";
+        item.hasMore = data.has_more === true || meta.has_more === true || Boolean(item.cursor) || raw.length === PAGE_SIZE;
+        item.loaded = true;
+        item.page++;
+      });
+      render();
+      updateMoreButton();
+      const successes = state.sources.filter(source => !state.bySource[source].error && state.bySource[source].loaded);
+      const failures = state.sources.filter(source => state.bySource[source].error);
+      const totalShown = successes.reduce((sum, source) => sum + state.bySource[source].articles.length, 0);
+      if (!successes.length) statusBox.textContent = "Pencarian gagal pada semua sumber. Periksa koneksi atau konfigurasi API Worker, lalu coba lagi.";
+      else statusBox.textContent = "Menampilkan " + totalShown + " publikasi (maksimal 25 per sumber pada pemuatan ini)." + (failures.length ? " Tidak berhasil memuat: " + failures.map(source => source === "pubmed" ? "PubMed" : "OpenAlex").join(", ") + "." : "");
+      searchButton.disabled = false;
+      moreButton.disabled = false;
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!queryInput.value.trim()) { statusBox.textContent = "Masukkan topik penelitian terlebih dahulu."; queryInput.focus(); return; }
+      load(true);
+    });
+    moreButton.addEventListener("click", () => {
+      for (const source of state.sources) {
+        const item = state.bySource[source];
+        if (item.hasMore && !item.error) item.loaded = false;
+      }
+      load(false);
+    });
+  </script>
 </body>
 </html>
