@@ -546,9 +546,16 @@ function europePMCOpenLinks(record){
   }).filter(Boolean));
 }
 function openAlexAccessLinks(record){
-  const locations=[record?.best_oa_location,record?.primary_location,...asArray(record?.locations)].filter(Boolean),links=[];
+  // Never treat the primary publisher page as free unless OpenAlex marks
+  // that location as open access. Prefer best_oa_location and explicitly OA
+  // repository locations.
+  const locations=[
+    record?.best_oa_location,
+    ...asArray(record?.locations),
+    record?.primary_location
+  ].filter(loc=>loc && loc.is_oa===true);
+  const links=[];
   locations.forEach(loc=>{
-    if(loc.is_oa===false)return;
     const pdf=safeUrl(loc.pdf_url||""),page=safeUrl(loc.landing_page_url||"");
     if(pdf)links.push({url:pdf,kind:"pdf",label:"Unduh PDF",provider:loc.source?.display_name||"OpenAlex"});
     if(page&&page!==pdf)links.push({url:page,kind:"fulltext",label:"Buka full text",provider:loc.source?.display_name||"OpenAlex"});
@@ -905,9 +912,13 @@ function mapArticle(item,source){
   if(source==="europepmc")accessLinks=europePMCOpenLinks(a);
   if(source==="openalex")accessLinks=openAlexAccessLinks(a);
   if(source==="doaj")accessLinks=asArray(a.link).map(x=>{
-    const url=safeUrl(x?.url||"");if(!url)return null;
-    const pdf=String(x?.type||"").toLowerCase().includes("pdf")||/\.pdf(?:$|[?#])/i.test(url);
-    return {url,kind:pdf?"pdf":"fulltext",label:pdf?"Unduh PDF":"Buka laman artikel",provider:"DOAJ / penerbit"};
+    const url=safeUrl(x?.url||"");
+    const type=String(x?.type||"").toLowerCase();
+    // DOAJ can include links that point to a journal homepage or related page.
+    // Keep only links explicitly labelled as article full text or PDF.
+    if(!url||!(type.includes("fulltext")||type.includes("full-text")||type.includes("pdf")))return null;
+    const pdf=type.includes("pdf")||/\.pdf(?:$|[?#])/i.test(url);
+    return {url,kind:pdf?"pdf":"fulltext",label:pdf?"Unduh PDF":"Buka full text",provider:"DOAJ / penerbit"};
   }).filter(Boolean);
   const journal=typeof a.journal==="string"?a.journal:(a.journal?.title||a.journal?.name||a.journalTitle||a.fulljournalname||a.source||a.primary_location?.source?.display_name||a.best_oa_location?.source?.display_name||"");
   return {
