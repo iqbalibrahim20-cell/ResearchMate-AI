@@ -1630,37 +1630,61 @@ function updateMore() {
 
   if (!state) {
     moreButton.classList.add("hidden");
-    moreButton.disabled = false;
+    moreButton.disabled = true;
     return;
   }
 
-  state.pages.forEach((page, index) => {
-    const pageNumber = index + 1;
+  const addPageButton = (pageNumber, isBuilt) => {
     const active = pageNumber === state.displayPage;
-    const button = el("button", "page-button" + (active ? " active" : ""), String(pageNumber));
+    const button = el(
+      "button",
+      "page-button" + (active ? " active" : ""),
+      String(pageNumber)
+    );
     button.type = "button";
-    button.setAttribute("aria-label", "Halaman " + pageNumber);
+    button.setAttribute("aria-label", "Buka halaman " + pageNumber);
     if (active) button.setAttribute("aria-current", "page");
-    button.addEventListener("click", () => {
-      state.displayPage = pageNumber;
-      render();
-      updateMore();
-      updateStatus();
-      window.scrollTo({ top: resultsBox.offsetTop - 20, behavior: "smooth" });
+
+    const busy = state.pagingBusy ||
+      state.sources.some(source => state.bySource[source].loading);
+    button.disabled = busy && !isBuilt;
+
+    button.addEventListener("click", async () => {
+      if (!state || state.pagingBusy) return;
+
+      if (isBuilt) {
+        state.displayPage = pageNumber;
+        render();
+        updateStatus();
+        updateMore();
+      } else {
+        await ensureDisplayPage(pageNumber, requestId);
+      }
+
+      if (state) {
+        window.scrollTo({ top: resultsBox.offsetTop - 20, behavior: "smooth" });
+      }
     });
+
     pageNumbers.appendChild(button);
+  };
+
+  state.pages.forEach((page, index) => {
+    addPageButton(index + 1, true);
   });
 
-  const nextPageExists = state.pages.length > state.displayPage;
-  const canCreateNext = state.pendingArticles.length > 0 || sourcesCanContinue();
-  const canGoNext = nextPageExists || canCreateNext;
+  // Show the next page number immediately. Clicking it fetches only enough
+  // additional source batches to fill that page with up to 20 unique records.
+  const nextPageAvailable =
+    state.pendingArticles.length > 0 || sourcesCanContinue();
 
-  moreButton.classList.toggle("hidden", !canGoNext);
-  moreButton.disabled = state.pagingBusy ||
-    state.sources.some(source => state.bySource[source].loading);
-  moreButton.textContent = nextPageExists
-    ? "Halaman berikutnya →"
-    : "Muat halaman " + (state.displayPage + 1) + " →";
+  if (nextPageAvailable) {
+    addPageButton(state.pages.length + 1, false);
+  }
+
+  // Numbered buttons are the primary pagination control.
+  moreButton.classList.add("hidden");
+  moreButton.disabled = true;
 }
 
 function updateStatus() {
