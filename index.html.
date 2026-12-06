@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResearchMate AI | Scientific Literature Search</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7fb;
+  color: #172033;
+}
+header {
+  background: #10243e;
+  color: white;
+  padding: 28px 20px;
+  text-align: center;
+}
+header h1 { margin: 0 0 10px; }
+header p { margin: 0; color: #c9d8e9; }
+main {
+  max-width: 900px;
+  margin: 35px auto;
+  padding: 0 18px;
+}
+.search-box {
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 3px 14px #0000000d;
+}
+input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #ccd5e0;
+  border-radius: 8px;
+  font-size: 16px;
+}
+button {
+  margin-top: 12px;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 8px;
+  background: #1769aa;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+button:disabled { opacity: .6; cursor: wait; }
+#status { margin: 18px 0; color: #526176; }
+.result {
+  background: white;
+  padding: 20px;
+  margin: 14px 0;
+  border-radius: 10px;
+  border-left: 4px solid #1769aa;
+}
+.result h3 { margin-top: 0; line-height: 1.4; }
+.meta { color: #59677a; font-size: 14px; line-height: 1.7; }
+a { color: #1769aa; }
+footer {
+  text-align: center;
+  padding: 30px 15px;
+  color: #667085;
+  font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ResearchMate AI</h1>
+  <p>Evidence-based scientific literature discovery</p>
+</header>
+
+<main>
+  <section class="search-box">
+    <h2>Search Scientific Literature</h2>
+    <p>Find scientific articles indexed in PubMed.</p>
+    <input id="query" type="text"
+      placeholder="Example: hypertension, diabetes, pneumonia">
+    <button id="searchButton" onclick="searchPubMed()">
+      Search Articles
+    </button>
+    <div id="status" aria-live="polite"></div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+</main>
+
+<footer>
+  ResearchMate AI — Early Development Version<br>
+  Always verify scientific evidence using the original publication.
+</footer>
+
+<script>
+const API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
+
+async function searchPubMed() {
+  const query = document.getElementById("query").value.trim();
+  const status = document.getElementById("status");
+  const results = document.getElementById("results");
+  const button = document.getElementById("searchButton");
+
+  if (!query) {
+    status.textContent = "Please enter a search keyword.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Searching PubMed...";
+  results.innerHTML = "";
+
+  try {
+    const searchURL = API + "esearch.fcgi?db=pubmed&retmode=json&retmax=10&term=" + encodeURIComponent(query);
+    const searchResponse = await fetch(searchURL);
+    if (!searchResponse.ok) throw new Error("PubMed search request failed.");
+
+    const searchData = await searchResponse.json();
+    const ids = searchData.esearchresult.idlist;
+
+    if (!ids || ids.length === 0) {
+      status.textContent = "No articles found. Try another keyword.";
+      return;
+    }
+
+    const summaryURL = API + "esummary.fcgi?db=pubmed&retmode=json&id=" + ids.join(",");
+    const summaryResponse = await fetch(summaryURL);
+    if (!summaryResponse.ok) throw new Error("Could not retrieve article details.");
+
+    const summaryData = await summaryResponse.json();
+
+    ids.forEach(id => {
+      const article = summaryData.result[id];
+      if (!article) return;
+
+      const title = article.title || "Title unavailable";
+      const authors = (article.authors || [])
+        .map(author => author.name)
+        .filter(Boolean)
+        .join(", ");
+
+      const journal = article.fulljournalname || article.source || "Journal unavailable";
+      const year = article.pubdate || "Publication date unavailable";
+
+      const doiRecord = (article.articleids || [])
+        .find(item => item.idtype === "doi");
+      const doi = doiRecord ? doiRecord.value : "";
+
+      const card = document.createElement("article");
+      card.className = "result";
+
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      card.appendChild(heading);
+
+      const metadata = document.createElement("p");
+      metadata.className = "meta";
+      metadata.textContent =
+        "Authors: " + (authors || "Not available") +
+        "\nJournal: " + journal +
+        "\nPublication: " + year +
+        "\nPMID: " + id;
+      metadata.style.whiteSpace = "pre-line";
+      card.appendChild(metadata);
+
+      if (doi) {
+        const doiLink = document.createElement("a");
+        doiLink.href = "https://doi.org/" + encodeURIComponent(doi);
+        doiLink.target = "_blank";
+        doiLink.rel = "noopener noreferrer";
+        doiLink.textContent = "Open DOI";
+        card.appendChild(doiLink);
+        card.appendChild(document.createTextNode(" | "));
+      }
+
+      const pubmedLink = document.createElement("a");
+      pubmedLink.href = "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(id) + "/";
+      pubmedLink.target = "_blank";
+      pubmedLink.rel = "noopener noreferrer";
+      pubmedLink.textContent = "View original article on PubMed";
+      card.appendChild(pubmedLink);
+
+      results.appendChild(card);
+    });
+
+    status.textContent = "Found " + ids.length + " PubMed records.";
+  } catch (error) {
+    status.textContent = "Unable to retrieve articles. Please try again later.";
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById("query").addEventListener("keydown", event => {
+  if (event.key === "Enter") searchPubMed();
+});
+</script>
+
+</body>
+</html>
