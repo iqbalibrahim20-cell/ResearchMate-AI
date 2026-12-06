@@ -438,7 +438,7 @@
             <label for="sortSelect">Urutkan</label>
             <select id="sortSelect">
               <option value="year-desc" selected>Terbaru</option>
-              <option value="relevance">Relevansi</option>
+              <option value="relevance">Perkiraan relevansi</option>
               <option value="year-asc">Terlama</option>
             </select>
           </div>
@@ -498,7 +498,7 @@ const WORKER_URL =
 
 const WORKER_PAGE_SIZE = 10;
 const MAX_PAGES_PER_SOURCE = 5;
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 15000;
 const DOI_TIMEOUT_MS = 20000;
 
 const form = document.getElementById("searchForm");
@@ -535,6 +535,17 @@ function safeUrl(value) {
   } catch {
     return "";
   }
+}
+
+// Utility pembuat elemen DOM. Gunakan textContent, bukan innerHTML,
+// agar teks dari API tidak pernah diperlakukan sebagai HTML.
+function el(tag, className = "", text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) {
+    node.textContent = String(text);
+  }
+  return node;
 }
 
 function asArray(v){return Array.isArray(v)?v:(v?[v]:[])}
@@ -951,16 +962,38 @@ function articleKeys(article) {
     keys.push("pmid:" + article.pmid);
   }
 
-  if(article.pmcid)keys.push("pmcid:"+article.pmcid.toLowerCase());
+  if (article.pmcid) {
+    keys.push("pmcid:" + article.pmcid.toLowerCase());
+  }
+
   if (article.openAlexId) {
     keys.push("openalex:" + article.openAlexId.toLowerCase());
   }
 
+  // Fallback deduplikasi harus lebih spesifik daripada judul + tahun saja.
+  // Judul dan tahun yang sama belum tentu berarti artikel yang sama.
   const normalized = normalizeTitle(article.title);
   const year = yearOf(article.year);
+  const authors = normalizeTitle(article.authors);
+  const journal = normalizeTitle(article.journal);
+  const hasAuthors =
+    authors &&
+    !authors.includes("informasi penulis tidak tersedia");
+  const hasJournal =
+    journal &&
+    !journal.includes("jurnal sumber tidak tersedia");
 
   if (normalized.length >= 12 && year) {
-    keys.push("titleyear:" + normalized + ":" + year);
+    if (hasAuthors) {
+      const firstAuthor = authors.split(" ").slice(0, 4).join(" ");
+      keys.push(
+        "titleyearauthor:" + normalized + ":" + year + ":" + firstAuthor
+      );
+    } else if (hasJournal) {
+      keys.push(
+        "titleyearjournal:" + normalized + ":" + year + ":" + journal
+      );
+    }
   }
 
   return keys;
@@ -1574,9 +1607,10 @@ function renderResults() {
   });
 
   if (!uniqueCount) {
-    const loading = state.sources.some(
-      source => state.bySource[source].loading
-    );
+    const loading = state.sources.some(source => {
+      const item = state.bySource[source];
+      return item.loading || (!item.loaded && !item.error);
+    });
 
     const message = loading
       ? "Sedang mengambil publikasi..."
@@ -1676,6 +1710,20 @@ function updateStatus() {
     return;
   }
 
+  const pending = state.sources.filter(source => {
+    const item = state.bySource[source];
+    return item.loading || (!item.loaded && !item.error);
+  });
+
+  if (pending.length) {
+    statusBox.textContent = total
+      ? "Menampilkan " + total + " artikel sementara. Masih menunggu: " +
+        pending.map(sourceName).join(", ") + "."
+      : "Sedang mengambil publikasi dari " +
+        pending.map(sourceName).join(", ") + "...";
+    return;
+  }
+
   const finished = state.sources.every(source => {
     const item = state.bySource[source];
 
@@ -1699,11 +1747,23 @@ function updateStatus() {
 ========================================= */
 
 async function runSources(sources, id) {
-  await Promise.allSettled(
-    sources.map(source =>
-      loadSourcePage(source, id)
-    )
-  );
+  // Setiap sumber bekerja paralel. Begitu satu sumber selesai, tampilkan
+  // hasilnya tanpa menunggu database lain yang mungkin lebih lambat.
+  const tasks = sources.map(async source => {
+    try {
+      await loadSourcePage(source, id);
+    } catch {
+      // loadSourcePage sudah menyimpan pesan kegagalan pada state sumber.
+    }
+
+    if (id !== requestId) return;
+
+    render();
+    updateStatus();
+    updateMore();
+  });
+
+  await Promise.allSettled(tasks);
 
   if (id !== requestId) return;
 
@@ -1790,9 +1850,12 @@ async function load(isNew) {
     ? "Sedang mencari publikasi dari database..."
     : "Sedang memuat hasil berikutnya...";
 
+  // Mulai request terlebih dahulu agar state tiap sumber langsung menjadi
+  // loading, kemudian tampilkan indikatornya tanpa menunda request.
+  const loadingTask = runSources(pending, id);
   render();
 
-  await runSources(pending, id);
+  await loadingTask;
 }
 
 function journalKey(j){
@@ -1848,6 +1911,7 @@ function syncSearchMode(){
   const journals=searchModeSelect.value==="journals";
   sourceField.classList.toggle("hidden",journals);form.querySelector("details").classList.toggle("hidden",journals);
   queryInput.placeholder=journals?"Masukkan nama jurnal atau ISSN, misalnya Clinical Nutrition":"Contoh: diabetes mellitus, hypertension, DOI, PMID, atau judul artikel";
+  queryInput.setAttribute("aria-label", journals ? "Nama jurnal atau ISSN" : "Kata kunci penelitian");
   searchButton.textContent=journals?"Cari jurnal":"Cari artikel";
 }
 searchModeSelect.addEventListener("change",syncSearchMode);syncSearchMode();
