@@ -1215,7 +1215,7 @@ async function loadSourcePage(source, id) {
     item.partitioned = meta.partitioned === true;
     item.page++;
 
-    if (raw.length === 0) {
+    if (raw.length === 0 && !nextCursor) {
       item.hasMore = false;
     }
 
@@ -1247,7 +1247,7 @@ function sortArticleList(articles) {
     } else if (state.sort === "year-asc") {
       const yearA = yearOf(a.year) || Infinity;
       const yearB = yearOf(b.year) || Infinity;
-      primary = yearA - yearB;
+      primary = yearA === yearB ? 0 : yearA - yearB;
     } else {
       // Skor relevansi antar-database tidak sepenuhnya sebanding.
       primary = (b.score || 0) - (a.score || 0);
