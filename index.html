@@ -635,6 +635,7 @@ function createSourceState() {
     cursorSeen: new Set(),
     total: null,
     resultCount: 0,
+    filteredCount: 0,
     hasMore: true,
     loaded: false,
     loading: false,
@@ -776,9 +777,24 @@ function showFilterLimitations() {
     );
   }
 
-  if (state.sources.includes("doaj") &&
-      (state.yearFrom || state.yearTo || state.pubType || state.exact)) {
-    messages.push("DOAJ menerapkan filter tahun melalui metadata bibjson.year. Filter jenis publikasi dan frasa persis belum diterapkan secara khusus pada sumber ini; periksa metadata setiap artikel.");
+  if (state.sources.includes("doaj")) {
+    if (state.yearFrom || state.yearTo) {
+      messages.push("DOAJ memfilter tahun melalui bibjson.year; ResearchMate memeriksa ulang tahun pada setiap rekaman sebelum menampilkannya.");
+    }
+    if (state.exact) {
+      messages.push("Frasa persis DOAJ diperiksa lokal pada judul dan abstrak metadata. Rekaman tanpa abstrak hanya lolos bila frasa ditemukan pada judul.");
+    }
+    if (state.pubType && state.pubType !== "journal-article") {
+      messages.push("DOAJ tidak disertakan untuk filter jenis publikasi ini karena metadata artikel DOAJ tidak menyediakan klasifikasi yang setara dengan kategori yang dipilih. Hasilnya dikesampingkan agar tidak salah dikategorikan.");
+    } else if (state.pubType === "journal-article") {
+      messages.push("DOAJ dapat digunakan untuk kategori artikel jurnal karena indeks ini berisi rekaman artikel jurnal; metadata DOAJ tidak membedakan subjenis seperti review atau uji klinis.");
+    }
+  }
+
+  if (state.sources.length > 1 && state.sort === "relevance") {
+    messages.push("Urutan relevansi gabungan merupakan perkiraan: skor antar-database tidak setara, dan hanya rekaman yang sudah dimuat yang ikut dibandingkan.");
+  } else if (state.sources.length > 1 && (state.sort === "year-desc" || state.sort === "year-asc")) {
+    messages.push("Urutan tahun gabungan berlaku pada rekaman yang sudah dimuat. Hasil dari halaman database yang belum diambil belum ikut dibandingkan.");
   }
   if (state.openAccess) {
     messages.push("Filter ini mengikuti definisi masing-masing database. PubMed memakai subset Free full text, yang tidak otomatis berarti artikel memiliki lisensi open-access untuk penggunaan ulang; status tautan juga tetap perlu diperiksa.");
@@ -946,6 +962,35 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   return term + " AND bibjson.year:[" + from + " TO " + to + "]";
 }
 
+function matchesDOAJMetadataFilters(row) {
+  const article = row?.bibjson || {};
+  const year = yearOf(article.year);
+  const from = Number(state.yearFrom || MIN_PUBLICATION_YEAR);
+  const to = Number(state.yearTo || CURRENT_UTC_YEAR);
+
+  // DOAJ's query is server-filtered too, but validate the returned metadata
+  // so records with missing or out-of-range years cannot slip into results.
+  if (!year || year < from || year > to) return false;
+
+  if (state.exact) {
+    const phrase = normalizeTitle(state.query);
+    if (!phrase) return false;
+
+    const phraseWithBoundaries = " " + phrase + " ";
+    const title = " " + normalizeTitle(article.title || "") + " ";
+    const abstract = " " + normalizeTitle(article.abstract || "") + " ";
+
+    if (
+      !title.includes(phraseWithBoundaries) &&
+      !abstract.includes(phraseWithBoundaries)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 async function fetchPage(source,item,id){
   if(source==="openalex"||source==="pubmed"){
     const params=buildParams(source,item),timeoutMs=source==="pubmed"?PUBMED_REQUEST_TIMEOUT_MS:REQUEST_TIMEOUT_MS,data=await fetchJSON(WORKER_URL+"?"+params.toString(),timeoutMs,"");
@@ -974,6 +1019,14 @@ async function fetchPage(source,item,id){
     return {results:rows,count:total,meta:{count:total,next_cursor:nextCursor,has_more:Boolean(nextCursor&&nextCursor!==cursorMark&&rows.length)}};
   }
   if(source==="doaj"){
+    if (state.pubType && state.pubType !== "journal-article") {
+      return {
+        results: [],
+        count: 0,
+        meta: { count: 0, has_more: false }
+      };
+    }
+
     const page=item.page+1;
     const q=buildDOAJQuery(state.query,state.yearFrom,state.yearTo);
     const url="https://doaj.org/api/search/articles/"+encodeURIComponent(q)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
@@ -1143,6 +1196,11 @@ function mergeArticle(existing, incoming) {
 
 function addUniqueArticles(raw, source) {
   for (const row of raw) {
+    if (source === "doaj" && !matchesDOAJMetadataFilters(row)) {
+      state.bySource.doaj.filteredCount += 1;
+      continue;
+    }
+
     const article = mapArticle(row, source);
     const keys = articleKeys(article);
 
@@ -1641,7 +1699,10 @@ function renderResults() {
       : []);
   const sourceCounts = state.sources.map(source => {
     const item = state.bySource[source];
-    return sourceName(source) + ": " + item.resultCount + " rekaman dimuat";
+    const filteredNote = item.filteredCount
+      ? " · " + item.filteredCount + " tidak lolos filter metadata"
+      : "";
+    return sourceName(source) + ": " + item.resultCount + " rekaman dimuat" + filteredNote;
   });
 
   section.appendChild(el(
