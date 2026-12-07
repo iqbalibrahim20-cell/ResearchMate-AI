@@ -998,7 +998,7 @@ async function fetchPage(source,item,id){
     const cursorMark=item.cursor||"*";
     const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
-      p.set("sort","P_PDATE_D:"+(state.sort==="year-desc"?"desc":"asc"));
+      p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
     const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
     if(id!==requestId)return null;
