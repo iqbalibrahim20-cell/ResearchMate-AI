@@ -1024,7 +1024,7 @@ async function fetchPage(source,item,id){
     url.searchParams.set("page",String(page));
     url.searchParams.set("pageSize",String(WORKER_PAGE_SIZE));
     if(state.sort==="year-desc"||state.sort==="year-asc"){
-      url.searchParams.set("sort","bibjson.year:"+(state.sort==="year-desc"?"desc":"asc"));
+      url.searchParams.set("sort","bibjson.year.exact:"+(state.sort==="year-desc"?"desc":"asc"));
     }
     const d=await fetchJSON(url.toString(),REQUEST_TIMEOUT_MS,"DOAJ");
     if(id!==requestId)return null;
