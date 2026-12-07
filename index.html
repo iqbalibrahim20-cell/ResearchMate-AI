@@ -637,6 +637,7 @@ function createSourceState() {
     total: null,
     resultCount: 0,
     filteredCount: 0,
+    futureDateCount: 0,
     hasMore: true,
     loaded: false,
     loading: false,
@@ -980,6 +981,37 @@ function matchesDOAJMetadataFilters(row) {
   return true;
 }
 
+async function fetchDOAJPage(page, pageSize, id) {
+  const q = buildDOAJQuery(state.query, state.yearFrom, state.yearTo);
+  const url = new URL(
+    "https://doaj.org/api/search/articles/" + encodeURIComponent(q)
+  );
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("pageSize", String(pageSize));
+
+  // DOAJ sorting by publication year is not requested from the API.
+  // Year-sorted searches collect a bounded candidate window and sort it locally.
+  const data = await fetchJSON(url.toString(), REQUEST_TIMEOUT_MS, "DOAJ");
+  if (id !== requestId || !data) return null;
+
+  const results = asArray(data?.results);
+  const totalValue = data?.total ?? data?.totalResults ?? data?.count;
+  const parsedTotal = Number(totalValue);
+  const count = Number.isFinite(parsedTotal) ? parsedTotal : null;
+  const accessibleTotal = count === null ? null : Math.min(count, 1000);
+
+  return {
+    results,
+    count,
+    meta: {
+      count,
+      has_more: accessibleTotal === null
+        ? results.length >= pageSize
+        : page * pageSize < accessibleTotal && results.length > 0
+    }
+  };
+}
+
 async function fetchPage(source,item,id){
   if(source==="openalex"||source==="pubmed"){
     const params=buildParams(source,item),timeoutMs=source==="pubmed"?PUBMED_REQUEST_TIMEOUT_MS:REQUEST_TIMEOUT_MS,data=await fetchJSON(WORKER_URL+"?"+params.toString(),timeoutMs,"");
@@ -1181,12 +1213,21 @@ function mergeArticle(existing, incoming) {
 
 function addUniqueArticles(raw, source) {
   for (const row of raw) {
+    const article = mapArticle(row, source);
+    const publicationYear = yearOf(article.year);
+
+    // Publication dates later than the current calendar year are invalid
+    // for this search window and must never enter the cross-source merge.
+    if (publicationYear > CURRENT_UTC_YEAR) {
+      state.bySource[source].futureDateCount += 1;
+      continue;
+    }
+
     if (source === "doaj" && !matchesDOAJMetadataFilters(row)) {
       state.bySource.doaj.filteredCount += 1;
       continue;
     }
 
-    const article = mapArticle(row, source);
     const keys = articleKeys(article);
 
     let existing = null;
@@ -1851,6 +1892,20 @@ function renderResults() {
     .map(source => state.bySource[source].limitNote)
     .filter(Boolean);
   limitNotes.forEach(note => section.appendChild(el("p", "notice", note)));
+
+  const futureDateCount = state.sources.reduce(
+    (sum, source) => sum + state.bySource[source].futureDateCount,
+    0
+  );
+  if (futureDateCount > 0) {
+    section.appendChild(el(
+      "p",
+      "notice",
+      futureDateCount + " rekaman dengan tahun publikasi setelah " +
+        CURRENT_UTC_YEAR +
+        " dikeluarkan dari hasil agar tanggal publikasi mendatang tidak tercampur dengan literatur yang sudah terbit."
+    ));
+  }
 
   if (state.sources.includes("pubmed") &&
       state.sort === "relevance" &&
