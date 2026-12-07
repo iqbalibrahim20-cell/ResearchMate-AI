@@ -517,7 +517,9 @@ const WORKER_URL =
 
 const MIN_PUBLICATION_YEAR = 2010;
 const CURRENT_UTC_YEAR = new Date().getUTCFullYear();
-const WORKER_PAGE_SIZE = 10;
+// Fetch enough candidates per source to build the first 20-result year-sorted page
+// without immediately issuing a second, slower round of API requests.
+const WORKER_PAGE_SIZE = 20;
 const DISPLAY_PAGE_SIZE = 20;
 const REQUEST_TIMEOUT_MS = 25000;
 const PUBMED_REQUEST_TIMEOUT_MS = 40000;
@@ -1037,7 +1039,7 @@ async function fetchPage(source,item,id){
   if(source==="europepmc"){
     let q=state.query;
     if(state.exact)q='TITLE_ABS:"'+state.query.replace(/["\\]/g," ").trim()+'"';
-    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+"-01-01 TO "+(state.yearTo||CURRENT_UTC_YEAR)+"-12-31]";
+    if(state.yearFrom||state.yearTo)q+=" AND PUB_YEAR:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+" TO "+(state.yearTo||CURRENT_UTC_YEAR)+"]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
     const europePMCPubTypes = {
       "journal-article": 'PUB_TYPE:"journal article"',
@@ -1047,7 +1049,9 @@ async function fetchPage(source,item,id){
     };
     if(europePMCPubTypes[state.pubType])q+=" AND "+europePMCPubTypes[state.pubType];
     const cursorMark=item.cursor||"*";
-    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
+    // "lite" returns the bibliographic fields rendered in search cards without
+    // the large abstract/affiliation payload carried by "core".
+    const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark,synonym:"false"});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
       p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
