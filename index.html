@@ -909,9 +909,9 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   // Keep normal biomedical terms (including hyphenated terms such as IL-6).
   const term = String(rawQuery || "")
     .normalize("NFKC")
-    .replace(/[*?~\\/]/g, " ")
-    .replace(/\\b(AND|OR|NOT)\\b/gi, word => word.toLowerCase())
-    .replace(/\\s+/g, " ")
+    .replace(/[*?~\/]/g, " ")
+    .replace(/\b(AND|OR|NOT)\b/gi, word => word.toLowerCase())
+    .replace(/\s+/g, " ")
     .trim();
 
   if (!term) {
