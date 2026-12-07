@@ -1287,9 +1287,9 @@ async function loadSourcePage(source, id) {
       !state.pubType &&
       (state.sort === "year-desc" || state.sort === "year-asc")
     ) {
-      // Fetch up to the documented 1,000-record search window. Start requests
-      // 550 ms apart (under DOAJ's 2 requests/second rate limit), but allow
-      // network responses to overlap instead of waiting for each page serially.
+      // Fetch at most 200 candidate records (two 100-row pages) to reduce
+      // the wait before the first year-sorted page can be displayed. Start
+      // the optional second request 550 ms later to avoid a request burst.
       const pageSize = 100;
       const maxPages = 2;
       const maxRecords = pageSize * maxPages;
@@ -1349,7 +1349,7 @@ async function loadSourcePage(source, id) {
       const notes = [];
       if (item.limitReached) {
         notes.push(
-          "DOAJ: untuk mempercepat pencarian, maksimal 200 rekaman kandidat diambil dan diurutkan lokal berdasarkan tahun. Hasil DOAJ setelah batas ini tidak ikut dalam pengurutan."
+          "DOAJ: 200 hasil pertama menurut urutan pencarian DOAJ diambil, lalu diurutkan lokal berdasarkan tahun. Hasil setelah 200 rekaman ini tidak ikut dalam pengurutan gabungan."
         );
       }
       if (failedPages.length) {
