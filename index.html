@@ -1291,7 +1291,7 @@ async function loadSourcePage(source, id) {
       // 550 ms apart (under DOAJ's 2 requests/second rate limit), but allow
       // network responses to overlap instead of waiting for each page serially.
       const pageSize = 100;
-      const maxPages = 10;
+      const maxPages = 2;
       const maxRecords = pageSize * maxPages;
 
       const firstData = await fetchDOAJPage(1, pageSize, id);
@@ -1349,7 +1349,7 @@ async function loadSourcePage(source, id) {
       const notes = [];
       if (item.limitReached) {
         notes.push(
-          "DOAJ: maksimal 1.000 rekaman pertama dari hasil pencarian diambil dan diurutkan lokal berdasarkan tahun. Hasil setelah batas tersebut tidak ikut dibandingkan."
+          "DOAJ: untuk mempercepat pencarian, maksimal 200 rekaman kandidat diambil dan diurutkan lokal berdasarkan tahun. Hasil DOAJ setelah batas ini tidak ikut dalam pengurutan."
         );
       }
       if (failedPages.length) {
@@ -1926,9 +1926,9 @@ function renderResults() {
     section.appendChild(el(
       "p",
       "notice",
-      futureDateCount + " rekaman dengan tahun publikasi setelah " +
+      futureDateCount + " rekaman bertahun publikasi setelah " +
         CURRENT_UTC_YEAR +
-        " dikeluarkan dari hasil agar tanggal publikasi mendatang tidak tercampur dengan literatur yang sudah terbit."
+        " tidak ditampilkan karena tanggal tersebut masih berada di masa mendatang."
     ));
   }
 
