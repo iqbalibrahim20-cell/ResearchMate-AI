@@ -521,8 +521,9 @@ const CURRENT_UTC_YEAR = new Date().getUTCFullYear();
 // without immediately issuing a second, slower round of API requests.
 const WORKER_PAGE_SIZE = 20;
 const DISPLAY_PAGE_SIZE = 20;
-const REQUEST_TIMEOUT_MS = 25000;
-const PUBMED_REQUEST_TIMEOUT_MS = 40000;
+// Bound slow sources so one stalled provider cannot hold a search for over a minute.
+const REQUEST_TIMEOUT_MS = 15000;
+const PUBMED_REQUEST_TIMEOUT_MS = 24000;
 const DOI_TIMEOUT_MS = 20000;
 
 const form = document.getElementById("searchForm");
@@ -925,24 +926,83 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
   }
 }
 
-function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
-  // DOAJ blocks wildcard, regular-expression, fuzzy, and proximity syntax.
-  // Keep normal biomedical terms (including hyphenated terms such as IL-6).
-  const term = String(rawQuery || "")
+const SEARCH_STOP_WORDS = new Set([
+  "yang","yg","berkaitan","terkait","dengan","pada","terhadap","untuk","dari","dan","atau","di","ke","dalam","oleh","sebagai","antara","serta",
+  "the","a","an","and","or","with","in","on","of","for","to","by","from","among","between","related","associated","association","regarding","about","involving"
+]);
+
+const RESEARCH_CONCEPTS = [
+  {
+    id: "hypertension",
+    aliases: ["high blood pressure","tekanan darah tinggi","hypertension","hypertensive","hipertensi","htn"],
+    terms: ["hypertension","hipertensi","hypertensive","HTN","high blood pressure","tekanan darah tinggi"]
+  },
+  {
+    id: "diabetes",
+    aliases: ["type 2 diabetes","type 1 diabetes","diabetes mellitus","diabetes melitus","kencing manis","diabetes","diabetic","t2dm","t1dm"],
+    terms: ["diabetes","diabetes mellitus","diabetes melitus","diabetic","type 2 diabetes","type 1 diabetes","T2DM","T1DM","kencing manis"]
+  }
+];
+
+function normalizeResearchText(value) {
+  return String(value || "")
     .normalize("NFKC")
-    .replace(/[*?~\/]/g, " ")
-    // Preserve uppercase Lucene boolean operators required by DOAJ.
-    // Preserve Lucene operator casing for DOAJ query parsing.
-    .replace(/\b(AND|OR|NOT)\b/gi, word => word.toUpperCase())
+    .toLowerCase()
+    .replace(/[-–—]/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
 
-  if (!term) {
-    throw new Error(
-      "Kata kunci tidak dapat dikirim ke DOAJ setelah karakter pencarian yang tidak didukung dibersihkan. Gunakan kata atau frasa biasa."
-    );
+function escapeRegexText(value) {
+  return String(value).replace(/[.*+?^\$()|[\]\\]/g, "\\$&");
+}
+
+function buildResearchSearchGroups(rawQuery, exact = false) {
+  const original = String(rawQuery || "").trim();
+  if (exact) return [{ id: "exact", terms: [original] }];
+
+  let remaining = " " + normalizeResearchText(original) + " ";
+  const groups = [];
+
+  for (const concept of RESEARCH_CONCEPTS) {
+    let found = false;
+    const aliases = [...concept.aliases].sort((a,b) => b.length - a.length);
+
+    for (const alias of aliases) {
+      const patternText = alias.split(/\s+/).map(escapeRegexText).join("\\s+");
+      const pattern = new RegExp("(^|\\s)" + patternText + "(?=\\s|$)", "g");
+      if (pattern.test(remaining)) {
+        found = true;
+        remaining = remaining.replace(pattern, " ");
+      }
+    }
+
+    if (found) groups.push({ id: concept.id, terms: concept.terms });
   }
 
+  const tokens = [...new Set(
+    remaining
+      .trim()
+      .split(/\s+/)
+      .filter(token => token.length > 1 && !SEARCH_STOP_WORDS.has(token) && !/^\d+$/.test(token))
+  )];
+
+  for (const token of tokens) groups.push({ id: "term", terms: [token] });
+
+  if (!groups.length && original) {
+    groups.push({ id: "fallback", terms: [original] });
+  }
+
+  return groups;
+}
+
+function quoteSearchPhrase(value) {
+  const text = String(value || "").trim().replace(/["\\]/g, " ");
+  return /\s/.test(text) ? '"' + text + '"' : text;
+}
+
+function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   const currentYear = CURRENT_UTC_YEAR;
   const from = Number(yearFrom || MIN_PUBLICATION_YEAR);
   const to = Number(yearTo || currentYear);
@@ -957,11 +1017,29 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
   }
 
-  // Apply the year range locally in matchesDOAJMetadataFilters().
-  // DOAJ's live article index can return HTTP 400 for this field-range query,
-  // even though the general API query syntax documents Lucene ranges.
-  // Keeping the server query to the user's search term isolates that failure.
-  return term;
+  const groups = buildResearchSearchGroups(rawQuery, state.exact);
+  const fieldNames = ["bibjson.title", "bibjson.abstract", "bibjson.keywords"];
+  const clauses = groups.map(group => {
+    const alternatives = group.terms.flatMap(term => {
+      const phrase = quoteSearchPhrase(term);
+      return fieldNames.map(field => field + ":" + phrase);
+    });
+    return "(" + alternatives.join(" OR ") + ")";
+  });
+
+  return clauses.join(" AND ") || String(rawQuery || "").trim();
+}
+
+function buildEuropePMCQuery(rawQuery, exact) {
+  const groups = buildResearchSearchGroups(rawQuery, exact);
+  const clauses = groups.map(group => {
+    const alternatives = group.terms.flatMap(term => {
+      const phrase = quoteSearchPhrase(term);
+      return ["TITLE:" + phrase, "ABSTRACT:" + phrase];
+    });
+    return "(" + alternatives.join(" OR ") + ")";
+  });
+  return clauses.join(" AND ") || String(rawQuery || "").trim();
 }
 
 function matchesDOAJMetadataFilters(row) {
@@ -1037,8 +1115,12 @@ async function fetchPage(source,item,id){
     return data;
   }
   if(source==="europepmc"){
-    let q=state.query;
-    if(state.exact)q='TITLE_ABS:"'+state.query.replace(/["\\]/g," ").trim()+'"';
+    const normalizedDOI=normalizeDOI(state.query);
+    const isDOIQuery=validDOI(normalizedDOI);
+    const isPMIDQuery=/^\\d{6,9}$/.test(state.query.trim());
+    let q=isDOIQuery
+      ? "DOI:"+normalizedDOI
+      : (isPMIDQuery ? "EXT_ID:"+state.query.trim() : buildEuropePMCQuery(state.query,state.exact));
     if(state.yearFrom||state.yearTo)q+=" AND PUB_YEAR:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+" TO "+(state.yearTo||CURRENT_UTC_YEAR)+"]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
     const europePMCPubTypes = {
@@ -1049,8 +1131,7 @@ async function fetchPage(source,item,id){
     };
     if(europePMCPubTypes[state.pubType])q+=" AND "+europePMCPubTypes[state.pubType];
     const cursorMark=item.cursor||"*";
-    // "lite" returns the bibliographic fields rendered in search cards without
-    // the large abstract/affiliation payload carried by "core".
+    // Search bibliographic title/abstract fields, not arbitrary full-text sections.
     const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
       p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
@@ -1114,6 +1195,7 @@ function mapArticle(item,source){
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
     doi,pmid,pmcid,openAlexId,link:safeUrl(link),accessLinks:uniqueAccessLinks(accessLinks),
     abstract:a.abstractText||a.abstract||"",
+    publicationType:source==="openalex"?(a.type||""):source==="pubmed"?asArray(a.pubtype).join(", "):source==="europepmc"?asArray(a.pubTypeList).map(x=>x?.name||x).filter(Boolean).join(", "):"",
     openAccess:source==="doaj"||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
     score:Number(a.score||item.score||0),verification:null,verifying:false,fullTextChecking:false,fullTextChecked:false,accessNote:""
   };
@@ -1697,6 +1779,17 @@ function renderArticle(article) {
     badges.appendChild(
       el("span", "source-badge", "OA / full text gratis")
     );
+  }
+
+  if (article.publicationType) {
+    const typeText = String(article.publicationType)
+      .replace(/book-chapter/gi, "Bab buku")
+      .replace(/^book$/i, "Buku")
+      .replace(/^article$/i, "Artikel")
+      .replace(/^review$/i, "Review")
+      .replace(/^preprint$/i, "Preprint")
+      .replace(/^conference-paper$/i, "Makalah konferensi");
+    badges.appendChild(el("span", "source-badge", "Jenis: " + typeText));
   }
 
   card.appendChild(badges);
