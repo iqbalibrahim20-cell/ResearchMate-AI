@@ -624,6 +624,7 @@ function createSourceState() {
     seen: new Set(),
     page: 0,
     cursor: "",
+    cursorSeen: new Set(),
     total: null,
     resultCount: 0,
     hasMore: true,
@@ -747,12 +748,14 @@ function showFilterLimitations() {
     );
   }
 
-  if (
-    state.sources.includes("pubmed") &&
-    ["journal-article", "book-chapter"].includes(state.pubType)
-  ) {
+  if (state.sources.includes("pubmed") && state.pubType) {
     messages.push(
-      "Filter jenis publikasi ini belum diterapkan oleh Worker PubMed. Hasil PubMed mungkin mencakup tipe lain."
+      "PubMed memakai tag jenis publikasi untuk filter ini. Sebagian rekaman baru mungkin belum selesai diindeks atau diberi tag, sehingga hasil dapat belum lengkap."
+    );
+  }
+  if (state.sources.includes("pubmed") && state.pubType === "book-chapter") {
+    messages.push(
+      "Filter book chapter di PubMed mengacu pada rekaman Bookshelf yang dapat dicari dengan pmcbookchapter; cakupannya tidak identik dengan seluruh bab buku dari semua penerbit."
     );
   }
 
@@ -772,8 +775,11 @@ function showFilterLimitations() {
   if (state.sources.includes("doaj") && state.openAccess) {
     messages.push("DOAJ berisi jurnal yang memenuhi kriteria open access, tetapi tidak menjamin setiap artikel memiliki PDF atau full text yang aktif. Periksa tautan artikel satu per satu.");
   }
-  if (state.sources.includes("europepmc") && state.pubType) {
-    messages.push("Filter jenis publikasi belum diterapkan identik pada Europe PMC; periksa tipe publikasi di rekaman sumber.");
+  if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
+    messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");
+  }
+  if (state.sources.includes("europepmc") && state.pubType && state.pubType !== "book-chapter") {
+    messages.push("Europe PMC menerapkan filter publication type dari metadata sumber; penamaan kategori dapat berbeda antar-penerbit dan tidak selalu lengkap.");
   }
   if (messages.length) {
     const box = el("div", "notice");
@@ -897,8 +903,15 @@ async function fetchPage(source,item,id){
   if(source==="europepmc"){
     let q=state.query;
     if(state.exact)q='TITLE_ABS:"'+state.query.replace(/["\\]/g," ").trim()+'"';
-    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||"1900")+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
+    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||"1800")+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
+    const europePMCPubTypes = {
+      "journal-article": 'PUB_TYPE:"journal article"',
+      review: "PUB_TYPE:review",
+      preprint: '(PUB_TYPE:preprint OR SRC:PPR)',
+      "clinical-trial": 'PUB_TYPE:"clinical trial"'
+    };
+    if(europePMCPubTypes[state.pubType])q+=" AND "+europePMCPubTypes[state.pubType];
     if(state.sort==="year-desc")q+=" sort_date:y";
     const cursorMark=item.cursor||"*";
     const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
@@ -1122,6 +1135,11 @@ async function loadSourcePage(source, id) {
   item.error = "";
 
   try {
+    const requestedCursor =
+      source === "openalex" || source === "europepmc"
+        ? (item.cursor || "*")
+        : "";
+
     const data = await fetchPage(source, item, id);
 
     if (id !== requestId || !data) return;
@@ -1160,17 +1178,23 @@ async function loadSourcePage(source, id) {
           : null;
 
     if (source === "openalex" || source === "europepmc") {
-      if (explicitMore === true && !nextCursor) {
-        throw new Error(
-          sourceName(source) + " menyatakan masih ada halaman berikutnya, tetapi cursor tidak tersedia."
-        );
-      }
+      const repeatedCursor = Boolean(nextCursor) &&
+        (nextCursor === requestedCursor || item.cursorSeen.has(nextCursor));
+      item.cursorSeen.add(requestedCursor);
 
-      item.cursor = nextCursor;
-      item.hasMore =
-        explicitMore !== null
-          ? explicitMore
-          : Boolean(nextCursor);
+      if (explicitMore === true && (!nextCursor || repeatedCursor)) {
+        item.hasMore = false;
+        item.limitNote =
+          sourceName(source) +
+          " mengembalikan cursor yang kosong atau berulang. Pagination dihentikan agar hasil tidak berulang.";
+        item.cursor = "";
+      } else {
+        item.cursor = nextCursor;
+        item.hasMore =
+          explicitMore !== null
+            ? explicitMore
+            : Boolean(nextCursor && !repeatedCursor);
+      }
     } else {
       item.hasMore =
         explicitMore !== null
