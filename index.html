@@ -13,7 +13,7 @@
       --green: #176b55;
       --dark: #103f35;
       --bg: #f4f7f6;
-      --card: #ffffff;
+      --card: #ffffff;\n      --surface: #ffffff;
       --text: #172b27;
       --muted: #64736e;
       --border: #dce6e1;
@@ -609,7 +609,7 @@ function doiUrl(value) {
 
 function yearOf(value) {
   const match = String(value || "")
-    .match(/\b(?:19|20)\d{2}\b/);
+    .match(/\b(?:18|19|20)\d{2}\b/);
 
   return match ? Number(match[0]) : 0;
 }
@@ -767,7 +767,10 @@ function showFilterLimitations() {
 
   if (state.sources.includes("doaj") &&
       (state.yearFrom || state.yearTo || state.pubType || state.exact)) {
-    messages.push("Sebagian filter tahun, tipe publikasi, dan frasa persis belum diterapkan ke DOAJ. Periksa tahun dan tipe artikel pada rekaman aslinya.");
+    messages.push("Filter tahun, jenis publikasi, dan frasa persis belum diterapkan secara penuh pada DOAJ. Periksa metadata setiap artikel.");
+  }
+  if (state.sources.includes("doaj") && state.openAccess) {
+    messages.push("DOAJ berisi jurnal yang memenuhi kriteria open access, tetapi tidak menjamin setiap artikel memiliki PDF atau full text yang aktif. Periksa tautan artikel satu per satu.");
   }
   if (state.sources.includes("europepmc") && state.pubType) {
     messages.push("Filter jenis publikasi belum diterapkan identik pada Europe PMC; periksa tipe publikasi di rekaman sumber.");
@@ -864,7 +867,7 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
         "HTTP " + response.status;
 
       throw new Error(
-        requestLabel + ": " + message
+        requestLabel ? requestLabel + ": " + message : message
       );
     }
 
@@ -886,7 +889,7 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
 
 async function fetchPage(source,item,id){
   if(source==="openalex"||source==="pubmed"){
-    const params=buildParams(source,item),data=await fetchJSON(WORKER_URL+"?"+params.toString(),REQUEST_TIMEOUT_MS,sourceName(source));
+    const params=buildParams(source,item),data=await fetchJSON(WORKER_URL+"?"+params.toString(),REQUEST_TIMEOUT_MS,"");
     if(id!==requestId)return null;
     if(!data||!Array.isArray(data.results))throw new Error("Format respons "+sourceName(source)+" tidak valid.");
     return data;
@@ -1205,18 +1208,19 @@ async function loadSourcePage(source, id) {
 
 function sortArticleList(articles) {
   return [...articles].sort((a, b) => {
+    let primary = 0;
     if (state.sort === "year-desc") {
-      return yearOf(b.year) - yearOf(a.year);
-    }
-
-    if (state.sort === "year-asc") {
+      primary = yearOf(b.year) - yearOf(a.year);
+    } else if (state.sort === "year-asc") {
       const yearA = yearOf(a.year) || Infinity;
       const yearB = yearOf(b.year) || Infinity;
-      return yearA - yearB;
+      primary = yearA - yearB;
+    } else {
+      // Skor relevansi antar-database tidak sepenuhnya sebanding.
+      primary = (b.score || 0) - (a.score || 0);
     }
-
-    // Skor relevansi antar-database tidak sepenuhnya sebanding.
-    return (b.score || 0) - (a.score || 0);
+    if (primary !== 0) return primary;
+    return normalizeTitle(a.title).localeCompare(normalizeTitle(b.title), "id");
   });
 }
 
@@ -1491,7 +1495,7 @@ function renderArticle(article) {
   if(article.pmcid)addLink(links,"https://pmc.ncbi.nlm.nih.gov/articles/PMC"+encodeURIComponent(article.pmcid)+"/","Buka rekaman PMC");
   if(links.childElementCount)card.appendChild(links);
   const accessPanel=el("div","access-panel");
-  accessPanel.appendChild(el("div","access-heading","Akses full text / PDF dan status tautan"));
+  accessPanel.appendChild(el("div","access-heading","Status akses tautan, full text, dan PDF"));
   const accessItems=[...(article.accessLinks||[])];
   if(article.link&&!accessItems.some(x=>x.url===article.link)){
     accessItems.push({url:article.link,label:"Buka halaman rekaman / artikel",provider:"Sumber publikasi"});
@@ -1501,7 +1505,7 @@ function renderArticle(article) {
     accessItems.forEach(x=>{
       const line=el("div","link-check-row");
       addLink(line,x.url,x.label+(x.provider?" · "+x.provider:""));
-      const checkLink=el("button","secondary small",x.checking?"Memeriksa...":"Periksa link");
+      const checkLink=el("button","secondary small",x.checking?"Memeriksa...":"Periksa status akses");
       checkLink.type="button";checkLink.disabled=!!x.checking;
       checkLink.addEventListener("click",()=>checkAccessLink(article,x));
       line.appendChild(checkLink);
@@ -1517,7 +1521,7 @@ function renderArticle(article) {
   const check=el("button","secondary small",article.fullTextChecking?"Mencari full text...":(article.fullTextChecked?"Cari ulang full text gratis":"Cari full text gratis"));
   check.type="button";check.disabled=article.fullTextChecking;check.addEventListener("click",()=>checkFullText(article));accessPanel.appendChild(check);
   if(article.accessNote)accessPanel.appendChild(el("p","access-note",article.accessNote));
-  accessPanel.appendChild(el("p","access-note","Pemeriksaan menguji respons server dan header HTTP, bukan mengunduh atau membaca seluruh isi PDF. Status dapat berbeda saat dibuka melalui browser karena pembatasan otomatis, login, atau jaringan."));
+  accessPanel.appendChild(el("p","access-note","Status akses hanya menunjukkan respons server dan header HTTP. Pemeriksaan ini tidak mengunduh atau membaca seluruh PDF, dan tidak membuktikan artikel gratis atau dapat dibaca tanpa login."));
   card.appendChild(accessPanel);
   if (article.verification) {
     card.appendChild(
@@ -1687,9 +1691,16 @@ function updateMore() {
     addPageButton(state.pages.length + 1, false);
   }
 
-  // Numbered buttons are the primary pagination control.
-  moreButton.classList.add("hidden");
-  moreButton.disabled = true;
+  // Keep a visible next-page action as a convenient alternative to the number.
+  const canGoNext =
+    state.pages.length > state.displayPage ||
+    state.pendingArticles.length > 0 ||
+    sourcesCanContinue();
+  const busy = state.pagingBusy ||
+    state.sources.some(source => state.bySource[source].loading);
+  moreButton.classList.toggle("hidden", !canGoNext);
+  moreButton.disabled = busy;
+  moreButton.textContent = "Halaman " + (state.displayPage + 1) + " berikutnya →";
 }
 
 function updateStatus() {
