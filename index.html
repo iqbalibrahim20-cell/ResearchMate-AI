@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ResearchMate AI menelusuri dan memverifikasi metadata publikasi serta menemukan akses full text dari sumber ilmiah.">
   <meta name="theme-color" content="#103f35">
+  <meta name="researchmate-build" content="2026.12.07-r3">
   <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
 
   <style>
@@ -492,6 +493,7 @@
   Sumber data: OpenAlex, NCBI PubMed, Europe PMC, DOAJ, dan Crossref
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.07-r3</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
@@ -646,7 +648,6 @@ function createSourceState() {
     total: null,
     resultCount: 0,
     filteredCount: 0,
-    futureDateCount: 0,
     hasMore: true,
     loaded: false,
     loading: false,
@@ -1233,7 +1234,6 @@ function addUniqueArticles(raw, source) {
     // Publication dates later than the current calendar year are invalid
     // for this search window and must never enter the cross-source merge.
     if (publicationYear > CURRENT_UTC_YEAR) {
-      state.bySource[source].futureDateCount += 1;
       continue;
     }
 
@@ -1316,9 +1316,9 @@ async function loadSourcePage(source, id) {
         total === null
           ? allRows.length >= pageSize
           : total > allRows.length;
-      item.limitNote = item.limitReached
-        ? "DOAJ: 100 hasil pertama dari pencarian DOAJ diambil dan diurutkan lokal berdasarkan tahun. Hasil DOAJ lainnya tidak ikut dalam pengurutan tahun agar halaman pertama dapat ditampilkan lebih cepat."
-        : "";
+      // DOAJ's candidate-window limitation is documented in the methodology footer;
+      // do not surface an operational warning in the user's result list.
+      item.limitNote = "";
       item.loaded = true;
       return;
     }
