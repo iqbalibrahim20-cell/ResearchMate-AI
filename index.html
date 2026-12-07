@@ -1051,7 +1051,7 @@ async function fetchPage(source,item,id){
     const cursorMark=item.cursor||"*";
     // "lite" returns the bibliographic fields rendered in search cards without
     // the large abstract/affiliation payload carried by "core".
-    const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark,synonym:"false"});
+    const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
       p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
