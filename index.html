@@ -1287,62 +1287,82 @@ async function loadSourcePage(source, id) {
       !state.pubType &&
       (state.sort === "year-desc" || state.sort === "year-asc")
     ) {
-      // DOAJ only guarantees a limited page window. Fetch it in 100-row
-      // batches (the documented maximum), then sort the complete candidate
-      // window locally so it can safely participate in the year merge.
-      const allRows = [];
-      let total = null;
-      let pagesFetched = 0;
+      // Fetch up to the documented 1,000-record search window. Start requests
+      // 550 ms apart (under DOAJ's 2 requests/second rate limit), but allow
+      // network responses to overlap instead of waiting for each page serially.
       const pageSize = 100;
       const maxPages = 10;
       const maxRecords = pageSize * maxPages;
 
-      for (let page = 1; page <= maxPages; page++) {
+      const firstData = await fetchDOAJPage(1, pageSize, id);
+      if (id !== requestId || !firstData) return;
+
+      const allRows = asArray(firstData.results);
+      const total = firstData.count;
+      const plannedPages = total === null
+        ? (allRows.length < pageSize ? 1 : maxPages)
+        : Math.min(maxPages, Math.max(1, Math.ceil(Math.min(total, maxRecords) / pageSize)));
+
+      const pageTasks = [];
+      for (let page = 2; page <= plannedPages; page++) {
+        // Space request starts to respect DOAJ's published rate limit.
+        await new Promise(resolve => setTimeout(resolve, 550));
         if (id !== requestId) return;
-        if (page > 1) {
-          // Add a small delay between requests to avoid sending a burst to DOAJ.
-          await new Promise(resolve => setTimeout(resolve, 550));
-        }
 
-        const data = await fetchDOAJPage(page, pageSize, id);
-        if (id !== requestId || !data) return;
-
-        const rows = asArray(data.results);
-        if (total === null && data.count !== null) total = data.count;
-
-        allRows.push(...rows);
-        pagesFetched = page;
-
-        if (
-          rows.length === 0 ||
-          rows.length < pageSize ||
-          allRows.length >= maxRecords ||
-          (total !== null && allRows.length >= total)
-        ) {
-          break;
-        }
+        pageTasks.push(
+          fetchDOAJPage(page, pageSize, id).then(data => ({
+            page,
+            data
+          }))
+        );
       }
 
+      // Keep usable pages if an individual later page fails. The UI will
+      // disclose the incomplete DOAJ window instead of discarding all results.
+      const pageSettled = await Promise.allSettled(pageTasks);
       if (id !== requestId) return;
+
+      const failedPages = [];
+      for (let index = 0; index < pageSettled.length; index++) {
+        const result = pageSettled[index];
+        const expectedPage = index + 2;
+
+        if (result.status === "fulfilled" && result.value?.data) {
+          allRows.push(...asArray(result.value.data.results));
+        } else {
+          failedPages.push(expectedPage);
+        }
+      }
 
       item.resultCount += allRows.length;
       addUniqueArticles(allRows, source);
       item.mergeBuffer.sort(compareYearArticles);
 
       item.total = total;
-      item.page = pagesFetched;
+      item.page = plannedPages;
       item.hasMore = false;
       item.limitReached =
-        allRows.length >= maxRecords &&
-        total !== null &&
-        total > allRows.length;
-      item.limitNote = item.limitReached
-        ? "DOAJ: API membatasi hasil pencarian pada 1.000 rekaman per kata kunci. Sebanyak 1.000 rekaman yang dapat diakses telah diurutkan lokal berdasarkan tahun."
-        : "";
+        total === null
+          ? plannedPages === maxPages && allRows.length >= maxRecords
+          : total > maxRecords;
+      
+      const notes = [];
+      if (item.limitReached) {
+        notes.push(
+          "DOAJ: maksimal 1.000 rekaman pertama dari hasil pencarian diambil dan diurutkan lokal berdasarkan tahun. Hasil setelah batas tersebut tidak ikut dibandingkan."
+        );
+      }
+      if (failedPages.length) {
+        notes.push(
+          "DOAJ: halaman " + failedPages.join(", ") +
+          " gagal dimuat. Pengurutan lokal hanya mencakup halaman DOAJ yang berhasil diambil."
+        );
+      }
+      item.limitNote = notes.join(" ");
+
       item.loaded = true;
       return;
     }
-
     const requestedCursor =
       source === "openalex" || source === "europepmc" || source === "pubmed"
         ? (item.cursor || "*")
