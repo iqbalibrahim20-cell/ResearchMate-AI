@@ -13,7 +13,8 @@
       --green: #176b55;
       --dark: #103f35;
       --bg: #f4f7f6;
-      --card: #ffffff;\n      --surface: #ffffff;
+      --card: #ffffff;
+      --surface: #ffffff;
       --text: #172b27;
       --muted: #64736e;
       --border: #dce6e1;
@@ -504,7 +505,7 @@ const WORKER_URL =
 
 const WORKER_PAGE_SIZE = 10;
 const DISPLAY_PAGE_SIZE = 20;
-const REQUEST_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = 25000;
 const DOI_TIMEOUT_MS = 20000;
 
 const form = document.getElementById("searchForm");
@@ -810,7 +811,7 @@ function buildParams(source, item) {
     sort: state.sort
   });
 
-  if (source === "openalex" && item.cursor) {
+  if ((source === "openalex" || source === "pubmed") && item.cursor) {
     params.set("cursor", item.cursor);
   }
 
@@ -977,7 +978,7 @@ function mapArticle(item,source){
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
     doi,pmid,pmcid,openAlexId,link:safeUrl(link),accessLinks:uniqueAccessLinks(accessLinks),
     abstract:a.abstractText||a.abstract||"",
-    openAccess:source==="doaj"||(source==="pubmed"&&state.openAccess)||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
+    openAccess:source==="doaj"||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
     score:Number(a.score||item.score||0),verification:null,verifying:false,fullTextChecking:false,fullTextChecked:false,accessNote:""
   };
 }
@@ -1143,7 +1144,7 @@ async function loadSourcePage(source, id) {
 
   try {
     const requestedCursor =
-      source === "openalex" || source === "europepmc"
+      source === "openalex" || source === "europepmc" || source === "pubmed"
         ? (item.cursor || "*")
         : "";
 
@@ -1184,7 +1185,7 @@ async function loadSourcePage(source, id) {
           ? data.has_more
           : null;
 
-    if (source === "openalex" || source === "europepmc") {
+    if (source === "openalex" || source === "europepmc" || source === "pubmed") {
       const repeatedCursor = Boolean(nextCursor) &&
         (nextCursor === requestedCursor || item.cursorSeen.has(nextCursor));
       item.cursorSeen.add(requestedCursor);
@@ -1211,6 +1212,7 @@ async function loadSourcePage(source, id) {
 
     item.limitReached = meta.limit_reached === true;
     item.limitNote = String(meta.limit_note || "");
+    item.partitioned = meta.partitioned === true;
     item.page++;
 
     if (raw.length === 0) {
@@ -1621,6 +1623,16 @@ function renderResults() {
     .filter(Boolean);
   limitNotes.forEach(note => section.appendChild(el("p", "notice", note)));
 
+  if (state.sources.includes("pubmed") &&
+      state.sort === "relevance" &&
+      state.bySource.pubmed.partitioned) {
+    section.appendChild(el(
+      "p",
+      "access-note",
+      "Untuk query PubMed yang sangat besar, Best Match diurutkan di dalam setiap rentang tanggal agar seluruh rekaman dapat ditelusuri; urutan relevansi global antar-rentang tidak dapat dijamin."
+    ));
+  }
+
   if (currentPage.length) {
     currentPage.forEach(article => section.appendChild(renderArticle(article)));
   } else {
@@ -2009,7 +2021,7 @@ function renderJournals(items,errors){
 }
 async function searchJournals(){
   const q=queryInput.value.trim();if(!q){statusBox.textContent="Masukkan nama jurnal atau ISSN.";queryInput.focus();return;}
-  requestId++;const id=requestId;state=null;journalResults=[];resultsBox.replaceChildren();filterNotice.replaceChildren();moreButton.classList.add("hidden");searchButton.disabled=true;statusBox.textContent="Mencari metadata jurnal di Crossref dan DOAJ...";
+  requestId++;const id=requestId;state=null;journalResults=[];resultsBox.replaceChildren();pageNumbers.replaceChildren();filterNotice.replaceChildren();moreButton.classList.add("hidden");searchButton.disabled=true;statusBox.textContent="Mencari metadata jurnal di Crossref dan DOAJ...";
   const cu="https://api.crossref.org/journals?query="+encodeURIComponent(q)+"&rows=10",du="https://doaj.org/api/search/journals/"+encodeURIComponent(q)+"?page=1&pageSize=10";
   const [cr,dr]=await Promise.allSettled([fetchJSON(cu,REQUEST_TIMEOUT_MS,"Crossref Journals"),fetchJSON(du,REQUEST_TIMEOUT_MS,"DOAJ Journals")]);
   if(id!==requestId)return;const m=new Map(),errors=[];
