@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ResearchMate AI menelusuri dan memverifikasi metadata publikasi serta menemukan akses full text dari sumber ilmiah.">
   <meta name="theme-color" content="#103f35">
-  <meta name="researchmate-build" content="2026.12.07-r4">
+  <meta name="researchmate-build" content="2026.12.07-r5">
   <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
 
   <style>
@@ -493,7 +493,7 @@
   Sumber data: OpenAlex, NCBI PubMed, Europe PMC, DOAJ, dan Crossref
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
-  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.07-r4</small>
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.07-r5</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
@@ -988,7 +988,9 @@ function buildResearchSearchGroups(rawQuery, exact = false) {
       .filter(token => token.length > 1 && !SEARCH_STOP_WORDS.has(token) && !/^\d+$/.test(token))
   )];
 
-  for (const token of tokens) groups.push({ id: "term", terms: [token] });
+  // Keep residual non-concept words together as one phrase, rather than
+  // treating each filler or descriptive word as an independent disease.
+  if (tokens.length) groups.push({ id: "term", terms: [tokens.join(" ")] });
 
   if (!groups.length && original) {
     groups.push({ id: "fallback", terms: [original] });
@@ -1018,7 +1020,9 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   }
 
   const groups = buildResearchSearchGroups(rawQuery, state.exact);
-  const fieldNames = ["bibjson.title", "bibjson.abstract", "bibjson.keywords"];
+  // Use DOAJ fields explicitly documented for article search widgets.
+  // Abstract is not listed as a supported query_field in DOAJ's documented field set.
+  const fieldNames = ["bibjson.title", "bibjson.keywords"];
   const clauses = groups.map(group => {
     const alternatives = group.terms.flatMap(term => {
       const phrase = quoteSearchPhrase(term);
@@ -1518,6 +1522,9 @@ function sortArticleList(articles) {
       primary = (b.score || 0) - (a.score || 0);
     }
     if (primary !== 0) return primary;
+    // For year modes, do not impose a title tie-breaker: upstream sources
+    // return year-sorted pages but do not all sort same-year items by title.
+    if (state.sort === "year-desc" || state.sort === "year-asc") return 0;
     return normalizeTitle(a.title).localeCompare(normalizeTitle(b.title), "id");
   });
 }
@@ -1541,6 +1548,29 @@ function sortedArticles() {
 
 async function buildYearSortedPage(id) {
   const page = [];
+
+  // On the first page, each selected source has already returned its first
+  // year-sorted candidate batch. The top 20 of their union can be chosen
+  // immediately; waiting for a second page from a source whose first batch
+  // was mostly duplicated only adds latency and cannot improve the top 20
+  // when every selected source contributed at least 20 ordered candidates.
+  if (
+    state.pages.length === 0 &&
+    state.pendingArticles.length >= DISPLAY_PAGE_SIZE
+  ) {
+    const firstPageCandidates = sortArticleList(state.pendingArticles)
+      .slice(0, DISPLAY_PAGE_SIZE);
+    const selected = new Set(firstPageCandidates);
+
+    state.pendingArticles = state.pendingArticles.filter(article => !selected.has(article));
+
+    for (const source of state.sources) {
+      const item = state.bySource[source];
+      item.mergeBuffer = item.mergeBuffer.filter(article => !selected.has(article));
+    }
+
+    return firstPageCandidates;
+  }
 
   while (page.length < DISPLAY_PAGE_SIZE) {
     if (!state || id !== requestId) return [];
