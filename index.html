@@ -506,6 +506,7 @@ const WORKER_URL =
 const WORKER_PAGE_SIZE = 10;
 const DISPLAY_PAGE_SIZE = 20;
 const REQUEST_TIMEOUT_MS = 25000;
+const PUBMED_REQUEST_TIMEOUT_MS = 40000;
 const DOI_TIMEOUT_MS = 20000;
 
 const form = document.getElementById("searchForm");
@@ -903,7 +904,7 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
 
 async function fetchPage(source,item,id){
   if(source==="openalex"||source==="pubmed"){
-    const params=buildParams(source,item),data=await fetchJSON(WORKER_URL+"?"+params.toString(),REQUEST_TIMEOUT_MS,"");
+    const params=buildParams(source,item),timeoutMs=source==="pubmed"?PUBMED_REQUEST_TIMEOUT_MS:REQUEST_TIMEOUT_MS,data=await fetchJSON(WORKER_URL+"?"+params.toString(),timeoutMs,"");
     if(id!==requestId)return null;
     if(!data||!Array.isArray(data.results))throw new Error("Format respons "+sourceName(source)+" tidak valid.");
     return data;
