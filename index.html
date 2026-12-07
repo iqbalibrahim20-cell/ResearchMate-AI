@@ -944,9 +944,11 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
   }
 
-  // Use a numeric upper bound; DOAJ rejects '*' wildcard syntax, including
-  // the open-ended form [YEAR TO *].
-  return term + " AND bibjson.year:[" + from + " TO " + to + "]";
+  // Apply the year range locally in matchesDOAJMetadataFilters().
+  // DOAJ's live article index can return HTTP 400 for this field-range query,
+  // even though the general API query syntax documents Lucene ranges.
+  // Keeping the server query to the user's search term isolates that failure.
+  return term;
 }
 
 function matchesDOAJMetadataFilters(row) {
