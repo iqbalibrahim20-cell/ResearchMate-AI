@@ -420,12 +420,13 @@
 
           <div class="field">
             <label for="yearFrom">Tahun mulai</label>
-            <input id="yearFrom" type="number" min="1800" max="2100" placeholder="1800">
+            <input id="yearFrom" type="number" min="2010" max="2100" value="2010" placeholder="2010">
+            <small>Literatur sebelum 1 Januari 2010 tidak ditampilkan.</small>
           </div>
 
           <div class="field">
             <label for="yearTo">Tahun akhir</label>
-            <input id="yearTo" type="number" min="1800" max="2100" placeholder="Tahun ini">
+            <input id="yearTo" type="number" min="2010" max="2100" placeholder="Tahun ini">
           </div>
 
           <div class="field">
@@ -503,6 +504,7 @@
 const WORKER_URL =
   "https://researchmate-api.baliemmm.workers.dev/";
 
+const MIN_PUBLICATION_YEAR = 2010;
 const WORKER_PAGE_SIZE = 10;
 const DISPLAY_PAGE_SIZE = 20;
 const REQUEST_TIMEOUT_MS = 25000;
@@ -660,7 +662,7 @@ function openAlexWorkId(value) {
 ========================================= */
 
 function readForm() {
-  const from = controls.yearFrom.value.trim();
+  const from = controls.yearFrom.value.trim() || String(MIN_PUBLICATION_YEAR);
   const to = controls.yearTo.value.trim();
   const currentYear = new Date().getFullYear();
 
@@ -669,11 +671,11 @@ function readForm() {
 
     if (
       !Number.isInteger(year) ||
-      year < 1800 ||
+      year < MIN_PUBLICATION_YEAR ||
       year > currentYear
     ) {
       throw new Error(
-        "Tahun mulai harus antara 1800 dan " +
+        "Tahun mulai harus antara " + MIN_PUBLICATION_YEAR + " dan " +
         currentYear + "."
       );
     }
@@ -684,11 +686,11 @@ function readForm() {
 
     if (
       !Number.isInteger(year) ||
-      year < 1800 ||
+      year < MIN_PUBLICATION_YEAR ||
       year > currentYear
     ) {
       throw new Error(
-        "Tahun akhir harus antara 1800 dan " +
+        "Tahun akhir harus antara " + MIN_PUBLICATION_YEAR + " dan " +
         currentYear + "."
       );
     }
@@ -772,7 +774,7 @@ function showFilterLimitations() {
 
   if (state.sources.includes("doaj") &&
       (state.yearFrom || state.yearTo || state.pubType || state.exact)) {
-    messages.push("Filter tahun, jenis publikasi, dan frasa persis belum diterapkan secara penuh pada DOAJ. Periksa metadata setiap artikel.");
+    messages.push("DOAJ menerapkan filter tahun melalui metadata bibjson.year. Filter jenis publikasi dan frasa persis belum diterapkan secara khusus pada sumber ini; periksa metadata setiap artikel.");
   }
   if (state.openAccess) {
     messages.push("Filter ini mengikuti definisi masing-masing database. PubMed memakai subset Free full text, yang tidak otomatis berarti artikel memiliki lisensi open-access untuk penggunaan ulang; status tautan juga tetap perlu diperiksa.");
@@ -912,7 +914,7 @@ async function fetchPage(source,item,id){
   if(source==="europepmc"){
     let q=state.query;
     if(state.exact)q='TITLE_ABS:"'+state.query.replace(/["\\]/g," ").trim()+'"';
-    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||"1800")+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
+    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
     const europePMCPubTypes = {
       "journal-article": 'PUB_TYPE:"journal article"',
@@ -930,7 +932,9 @@ async function fetchPage(source,item,id){
     return {results:rows,count:total,meta:{count:total,next_cursor:nextCursor,has_more:Boolean(nextCursor&&nextCursor!==cursorMark&&rows.length)}};
   }
   if(source==="doaj"){
-    const page=item.page+1,url="https://doaj.org/api/search/articles/"+encodeURIComponent(state.query)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
+    const page=item.page+1;let q=state.query;
+    q+=" AND bibjson.year:["+String(state.yearFrom||MIN_PUBLICATION_YEAR)+" TO "+String(state.yearTo||"*")+"]";
+    const url="https://doaj.org/api/search/articles/"+encodeURIComponent(q)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
     const d=await fetchJSON(url,REQUEST_TIMEOUT_MS,"DOAJ");
     if(id!==requestId)return null;
     const rows=asArray(d?.results),total=Number(d?.total||d?.totalResults||0);
