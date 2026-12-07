@@ -918,7 +918,8 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   const term = String(rawQuery || "")
     .normalize("NFKC")
     .replace(/[*?~\/]/g, " ")
-    // Preserve uppercase Lucene boolean operators required by DOAJ.\n    // Lowercasing AND/OR/NOT turns them into ordinary search terms.\n    .replace(/\b(AND|OR|NOT)\b/gi, word => word.toUpperCase())
+    // Preserve uppercase Lucene boolean operators required by DOAJ.
+    // Lowercasing AND/OR/NOT turns them into ordinary search terms.\n    .replace(/\b(AND|OR|NOT)\b/gi, word => word.toUpperCase())
     .replace(/\s+/g, " ")
     .trim();
 
