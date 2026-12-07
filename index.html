@@ -904,6 +904,41 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
   }
 }
 
+function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
+  // DOAJ blocks wildcard, regular-expression, fuzzy, and proximity syntax.
+  // Keep normal biomedical terms (including hyphenated terms such as IL-6).
+  const term = String(rawQuery || "")
+    .normalize("NFKC")
+    .replace(/[*?~\\/]/g, " ")
+    .replace(/\\b(AND|OR|NOT)\\b/gi, word => word.toLowerCase())
+    .replace(/\\s+/g, " ")
+    .trim();
+
+  if (!term) {
+    throw new Error(
+      "Kata kunci tidak dapat dikirim ke DOAJ setelah karakter pencarian yang tidak didukung dibersihkan. Gunakan kata atau frasa biasa."
+    );
+  }
+
+  const currentYear = new Date().getFullYear();
+  const from = Number(yearFrom || MIN_PUBLICATION_YEAR);
+  const to = Number(yearTo || currentYear);
+
+  if (
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    from < MIN_PUBLICATION_YEAR ||
+    to > currentYear ||
+    from > to
+  ) {
+    throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
+  }
+
+  // Use a numeric upper bound; DOAJ rejects '*' wildcard syntax, including
+  // the open-ended form [YEAR TO *].
+  return term + " AND bibjson.year:[" + from + " TO " + to + "]";
+}
+
 async function fetchPage(source,item,id){
   if(source==="openalex"||source==="pubmed"){
     const params=buildParams(source,item),timeoutMs=source==="pubmed"?PUBMED_REQUEST_TIMEOUT_MS:REQUEST_TIMEOUT_MS,data=await fetchJSON(WORKER_URL+"?"+params.toString(),timeoutMs,"");
@@ -932,8 +967,8 @@ async function fetchPage(source,item,id){
     return {results:rows,count:total,meta:{count:total,next_cursor:nextCursor,has_more:Boolean(nextCursor&&nextCursor!==cursorMark&&rows.length)}};
   }
   if(source==="doaj"){
-    const page=item.page+1;let q=state.query;
-    q+=" AND bibjson.year:["+String(state.yearFrom||MIN_PUBLICATION_YEAR)+" TO "+String(state.yearTo||"*")+"]";
+    const page=item.page+1;
+    const q=buildDOAJQuery(state.query,state.yearFrom,state.yearTo);
     const url="https://doaj.org/api/search/articles/"+encodeURIComponent(q)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
     const d=await fetchJSON(url,REQUEST_TIMEOUT_MS,"DOAJ");
     if(id!==requestId)return null;
