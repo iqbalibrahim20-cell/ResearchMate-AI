@@ -633,6 +633,7 @@ function createSourceState() {
     page: 0,
     cursor: "",
     cursorSeen: new Set(),
+    mergeBuffer: [],
     total: null,
     resultCount: 0,
     filteredCount: 0,
@@ -768,19 +769,7 @@ function showFilterLimitations() {
     );
   }
 
-  if (
-    state.sources.includes("pubmed") &&
-    state.sort === "year-asc"
-  ) {
-    messages.push(
-      "PubMed mengambil data berdasarkan urutan publikasi dari database. Hasil yang sudah dimuat akan diurutkan kembali di halaman ini."
-    );
-  }
-
   if (state.sources.includes("doaj")) {
-    if (state.yearFrom || state.yearTo) {
-      messages.push("DOAJ memfilter tahun melalui bibjson.year; ResearchMate memeriksa ulang tahun pada setiap rekaman sebelum menampilkannya.");
-    }
     if (state.exact) {
       messages.push("Frasa persis DOAJ diperiksa lokal pada judul dan abstrak metadata. Rekaman tanpa abstrak hanya lolos bila frasa ditemukan pada judul.");
     }
@@ -791,8 +780,6 @@ function showFilterLimitations() {
 
   if (state.sources.length > 1 && state.sort === "relevance") {
     messages.push("Urutan relevansi gabungan merupakan perkiraan: skor antar-database tidak setara, dan hanya rekaman yang sudah dimuat yang ikut dibandingkan.");
-  } else if (state.sources.length > 1 && (state.sort === "year-desc" || state.sort === "year-asc")) {
-    messages.push("Urutan tahun gabungan berlaku pada rekaman yang sudah dimuat. Hasil dari halaman database yang belum diambil belum ikut dibandingkan.");
   }
   if (state.openAccess) {
     messages.push("Filter ini mengikuti definisi masing-masing database. PubMed memakai subset Free full text, yang tidak otomatis berarti artikel memiliki lisensi open-access untuk penggunaan ulang; status tautan juga tetap perlu diperiksa.");
@@ -1008,9 +995,11 @@ async function fetchPage(source,item,id){
       "clinical-trial": 'PUB_TYPE:"clinical trial"'
     };
     if(europePMCPubTypes[state.pubType])q+=" AND "+europePMCPubTypes[state.pubType];
-    if(state.sort==="year-desc")q+=" sort_date:y";
     const cursorMark=item.cursor||"*";
     const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
+    if(state.sort==="year-desc"||state.sort==="year-asc"){
+      p.set("sort","P_PDATE_D:"+(state.sort==="year-desc"?"desc":"asc"));
+    }
     const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
     if(id!==requestId)return null;
     const rows=asArray(d?.resultList?.result),total=Number(d?.hitCount||0),nextCursor=String(d?.nextCursorMark||"");
@@ -1027,8 +1016,13 @@ async function fetchPage(source,item,id){
 
     const page=item.page+1;
     const q=buildDOAJQuery(state.query,state.yearFrom,state.yearTo);
-    const url="https://doaj.org/api/search/articles/"+encodeURIComponent(q)+"?page="+page+"&pageSize="+WORKER_PAGE_SIZE;
-    const d=await fetchJSON(url,REQUEST_TIMEOUT_MS,"DOAJ");
+    const url=new URL("https://doaj.org/api/search/articles/"+encodeURIComponent(q));
+    url.searchParams.set("page",String(page));
+    url.searchParams.set("pageSize",String(WORKER_PAGE_SIZE));
+    if(state.sort==="year-desc"||state.sort==="year-asc"){
+      url.searchParams.set("sort","bibjson.year:"+(state.sort==="year-desc"?"desc":"asc"));
+    }
+    const d=await fetchJSON(url.toString(),REQUEST_TIMEOUT_MS,"DOAJ");
     if(id!==requestId)return null;
     const rows=asArray(d?.results),total=Number(d?.total||d?.totalResults||0);
     return {results:rows,count:total,meta:{count:total,has_more:total?page*WORKER_PAGE_SIZE<total:rows.length>=WORKER_PAGE_SIZE}};
@@ -1223,6 +1217,7 @@ function addUniqueArticles(raw, source) {
     } else {
       state.articles.push(article);
       state.pendingArticles.push(article);
+      state.bySource[source].mergeBuffer.push(article);
 
       for (const key of keys) {
         state.articleIndex.set(key, article);
@@ -1360,8 +1355,69 @@ function sortArticleList(articles) {
   });
 }
 
+function compareYearArticles(a, b) {
+  const yearA = yearOf(a.year);
+  const yearB = yearOf(b.year);
+
+  if (!yearA && !yearB) return 0;
+  if (!yearA) return 1;
+  if (!yearB) return -1;
+
+  return state.sort === "year-desc"
+    ? yearB - yearA
+    : yearA - yearB;
+}
+
 function sortedArticles() {
   return state ? sortArticleList(state.articles) : [];
+}
+
+async function buildYearSortedPage(id) {
+  const page = [];
+
+  while (page.length < DISPLAY_PAGE_SIZE) {
+    if (!state || id !== requestId) return [];
+
+    const sourcesNeedingFetch = state.sources.filter(source => {
+      const item = state.bySource[source];
+      return (
+        item.mergeBuffer.length === 0 &&
+        item.hasMore &&
+        !item.error &&
+        !item.loading
+      );
+    });
+
+    if (sourcesNeedingFetch.length) {
+      await runSources(sourcesNeedingFetch, id);
+      if (!state || id !== requestId) return [];
+      continue;
+    }
+
+    const candidates = state.sources
+      .map(source => ({
+        source,
+        item: state.bySource[source],
+        article: state.bySource[source].mergeBuffer[0]
+      }))
+      .filter(candidate => Boolean(candidate.article));
+
+    if (!candidates.length) break;
+
+    let best = candidates[0];
+    for (let i = 1; i < candidates.length; i++) {
+      if (compareYearArticles(candidates[i].article, best.article) < 0) {
+        best = candidates[i];
+      }
+    }
+
+    best.item.mergeBuffer.shift();
+    const pendingIndex = state.pendingArticles.indexOf(best.article);
+    if (pendingIndex >= 0) state.pendingArticles.splice(pendingIndex, 1);
+    page.push(best.article);
+  }
+
+  return page;
 }
 
 /* =========================================
@@ -1692,7 +1748,7 @@ function renderResults() {
   // Before page 1 is complete, show the currently available unique records
   // while the slower databases are still responding.
   const currentPage = state.pages[state.displayPage - 1] ||
-    (state.displayPage === 1
+    (state.displayPage === 1 && state.sort === "relevance"
       ? sortArticleList(state.pendingArticles).slice(0, DISPLAY_PAGE_SIZE)
       : []);
   const sourceCounts = state.sources.map(source => {
@@ -1712,6 +1768,17 @@ function renderResults() {
   ));
 
   const failures = state.sources.filter(source => state.bySource[source].error);
+  if (
+    failures.length &&
+    (state.sort === "year-desc" || state.sort === "year-asc")
+  ) {
+    section.appendChild(el(
+      "p",
+      "notice",
+      "Pengurutan tahun saat ini bersifat parsial karena satu atau lebih sumber gagal dimuat. Coba lagi untuk membangun ulang urutan gabungan dari semua sumber."
+    ));
+  }
+
   failures.forEach(source => {
     const item = state.bySource[source];
     const errorBox = el("div", "notice");
@@ -1742,7 +1809,7 @@ function renderResults() {
   if (currentPage.length) {
     currentPage.forEach(article => section.appendChild(renderArticle(article)));
   } else {
-    const loading = state.sources.some(source => {
+    const loading = state.pagingBusy || state.sources.some(source => {
       const item = state.bySource[source];
       return item.loading || (!item.loaded && !item.error);
     });
@@ -1951,29 +2018,41 @@ async function ensureDisplayPage(targetPage, id) {
 
   try {
     while (state.pages.length < targetPage) {
-      while (
-        state.pendingArticles.length < DISPLAY_PAGE_SIZE &&
-        sourcesCanContinue()
-      ) {
-        const pendingSources = state.sources.filter(source => {
-          const item = state.bySource[source];
-          return !item.error && !item.loading && item.hasMore;
-        });
+      if (id !== requestId || !state) return;
 
-        if (!pendingSources.length) break;
+      let nextArticles = [];
 
-        await runSources(pendingSources, id);
+      if (state.sort === "year-desc" || state.sort === "year-asc") {
+        nextArticles = await buildYearSortedPage(id);
+      } else {
+        while (
+          state.pendingArticles.length < DISPLAY_PAGE_SIZE &&
+          sourcesCanContinue()
+        ) {
+          const pendingSources = state.sources.filter(source => {
+            const item = state.bySource[source];
+            return !item.error && !item.loading && item.hasMore;
+          });
+
+          if (!pendingSources.length) break;
+
+          await runSources(pendingSources, id);
+          if (id !== requestId || !state) return;
+        }
+
         if (id !== requestId || !state) return;
+
+        const sortedPending = sortArticleList(state.pendingArticles);
+        if (sortedPending.length) {
+          nextArticles = sortedPending.slice(0, DISPLAY_PAGE_SIZE);
+          const used = new Set(nextArticles);
+          state.pendingArticles = state.pendingArticles.filter(article => !used.has(article));
+        }
       }
 
       if (id !== requestId || !state) return;
+      if (!nextArticles.length) break;
 
-      const sortedPending = sortArticleList(state.pendingArticles);
-      if (!sortedPending.length) break;
-
-      const nextArticles = sortedPending.slice(0, DISPLAY_PAGE_SIZE);
-      const used = new Set(nextArticles);
-      state.pendingArticles = state.pendingArticles.filter(article => !used.has(article));
       state.pages.push(nextArticles);
     }
 
@@ -2012,6 +2091,15 @@ async function goToNextPage() {
 
 async function retrySource(source) {
   if (!state) return;
+
+  if (
+    (state.sort === "year-desc" || state.sort === "year-asc") &&
+    state.pages.length > 0
+  ) {
+    searchButton.disabled = false;
+    await load(true);
+    return;
+  }
 
   const item = state.bySource[source];
 
