@@ -420,13 +420,13 @@
 
           <div class="field">
             <label for="yearFrom">Tahun mulai</label>
-            <input id="yearFrom" type="number" min="2010" max="2100" value="2010" placeholder="2010">
+            <input id="yearFrom" type="number" min="2010" value="2010" placeholder="2010">
             <small>Literatur sebelum 1 Januari 2010 tidak ditampilkan.</small>
           </div>
 
           <div class="field">
             <label for="yearTo">Tahun akhir</label>
-            <input id="yearTo" type="number" min="2010" max="2100" placeholder="Tahun ini">
+            <input id="yearTo" type="number" min="2010" placeholder="Tahun ini">
           </div>
 
           <div class="field">
@@ -505,6 +505,7 @@ const WORKER_URL =
   "https://researchmate-api.baliemmm.workers.dev/";
 
 const MIN_PUBLICATION_YEAR = 2010;
+const CURRENT_UTC_YEAR = new Date().getUTCFullYear();
 const WORKER_PAGE_SIZE = 10;
 const DISPLAY_PAGE_SIZE = 20;
 const REQUEST_TIMEOUT_MS = 25000;
@@ -531,6 +532,9 @@ const controls = {
   exact: document.getElementById("exactPhrase"),
   openAccess: document.getElementById("openAccess")
 };
+
+controls.yearFrom.max = String(CURRENT_UTC_YEAR);
+controls.yearTo.max = String(CURRENT_UTC_YEAR);
 
 let state = null;
 let requestId = 0;
@@ -664,7 +668,7 @@ function openAlexWorkId(value) {
 function readForm() {
   const from = controls.yearFrom.value.trim() || String(MIN_PUBLICATION_YEAR);
   const to = controls.yearTo.value.trim();
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_UTC_YEAR;
 
   if (from) {
     const year = Number(from);
@@ -847,11 +851,7 @@ function buildParams(source, item) {
 
 async function fetchJSON(url, timeoutMs, requestLabel) {
   const controller = new AbortController();
-
-  const timer = setTimeout(
-    () => controller.abort(),
-    timeoutMs
-  );
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -862,43 +862,50 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
     });
 
     const rawText = await response.text();
-
-    let data;
+    let data = null;
 
     try {
       data = JSON.parse(rawText);
     } catch {
-      throw new Error(
-        requestLabel
-          ? requestLabel + " mengirim respons yang tidak valid."
-          : "Server mengirim respons yang tidak valid."
-      );
+      // Baca status HTTP terlebih dahulu; error gateway sering berupa HTML/teks.
     }
 
     if (!response.ok) {
-      const message =
+      const detail =
         data?.message ||
         data?.error ||
+        rawText.trim().slice(0, 250) ||
         "HTTP " + response.status;
 
+      const error = new Error(
+        (requestLabel ? requestLabel + " " : "") +
+        "(HTTP " + response.status + "): " + detail
+      );
+
+      error.status = response.status;
+      error.retryAfter = response.headers.get("Retry-After") || "";
+      throw error;
+    }
+
+    if (data === null) {
       throw new Error(
-        requestLabel ? requestLabel + ": " + message : message
+        (requestLabel ? requestLabel + " mengirim" : "Server mengirim") +
+        " respons JSON yang tidak valid."
       );
     }
 
     return data;
-
   } catch (error) {
-    if (error.name === "AbortError") {
-      throw new Error(
-        requestLabel
-          ? requestLabel + " melewati batas waktu permintaan."
-          : "Permintaan ke sumber data melewati batas waktu."
+    if (error?.name === "AbortError") {
+      const timeoutError = new Error(
+        (requestLabel ? requestLabel : "Permintaan") +
+        " melewati batas waktu permintaan."
       );
+      timeoutError.name = "TimeoutError";
+      throw timeoutError;
     }
 
     throw error;
-
   } finally {
     clearTimeout(timer);
   }
@@ -920,7 +927,7 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     );
   }
 
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_UTC_YEAR;
   const from = Number(yearFrom || MIN_PUBLICATION_YEAR);
   const to = Number(yearTo || currentYear);
 
@@ -949,7 +956,7 @@ async function fetchPage(source,item,id){
   if(source==="europepmc"){
     let q=state.query;
     if(state.exact)q='TITLE_ABS:"'+state.query.replace(/["\\]/g," ").trim()+'"';
-    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+"-01-01 TO "+(state.yearTo||new Date().getFullYear())+"-12-31]";
+    if(state.yearFrom||state.yearTo)q+=" AND FIRST_PDATE:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+"-01-01 TO "+(state.yearTo||CURRENT_UTC_YEAR)+"-12-31]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
     const europePMCPubTypes = {
       "journal-article": 'PUB_TYPE:"journal article"',
