@@ -998,16 +998,21 @@ async function fetchDOAJPage(page, pageSize, id) {
   const totalValue = data?.total ?? data?.totalResults ?? data?.count;
   const parsedTotal = Number(totalValue);
   const count = Number.isFinite(parsedTotal) ? parsedTotal : null;
-  const accessibleTotal = count === null ? null : Math.min(count, 1000);
+  const accessibleTotal = count === null ? 1000 : Math.min(count, 1000);
+  const limitReached = count === null
+    ? page * pageSize >= 1000 && results.length > 0
+    : count > 1000;
 
   return {
     results,
     count,
     meta: {
       count,
-      has_more: accessibleTotal === null
-        ? results.length >= pageSize
-        : page * pageSize < accessibleTotal && results.length > 0
+      has_more: page * pageSize < accessibleTotal && results.length >= pageSize,
+      limit_reached: limitReached,
+      limit_note: limitReached
+        ? "DOAJ: maksimal 1.000 rekaman pertama dapat ditelusuri untuk satu query. Pengurutan tahun dilakukan lokal di dalam jendela hasil tersebut."
+        : ""
     }
   };
 }
@@ -1295,7 +1300,7 @@ async function loadSourcePage(source, id) {
       for (let page = 1; page <= maxPages; page++) {
         if (id !== requestId) return;
         if (page > 1) {
-          // DOAJ documents a rate limit of two requests per second.
+          // Add a small delay between requests to avoid sending a burst to DOAJ.
           await new Promise(resolve => setTimeout(resolve, 550));
         }
 
