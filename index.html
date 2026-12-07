@@ -455,7 +455,7 @@
 
           <label class="check-field">
             <input id="openAccess" type="checkbox">
-            Akses terbuka saja
+            Open access / full text gratis saja
           </label>
 
         </div>
@@ -772,8 +772,11 @@ function showFilterLimitations() {
       (state.yearFrom || state.yearTo || state.pubType || state.exact)) {
     messages.push("Filter tahun, jenis publikasi, dan frasa persis belum diterapkan secara penuh pada DOAJ. Periksa metadata setiap artikel.");
   }
+  if (state.openAccess) {
+    messages.push("Filter ini mengikuti definisi masing-masing database. PubMed memakai subset Free full text, yang tidak otomatis berarti artikel memiliki lisensi open-access untuk penggunaan ulang; status tautan juga tetap perlu diperiksa.");
+  }
   if (state.sources.includes("doaj") && state.openAccess) {
-    messages.push("DOAJ berisi jurnal yang memenuhi kriteria open access, tetapi tidak menjamin setiap artikel memiliki PDF atau full text yang aktif. Periksa tautan artikel satu per satu.");
+    messages.push("DOAJ mengindeks jurnal open access, tetapi tautan full text atau PDF setiap artikel tetap dapat tidak tersedia atau tidak aktif.");
   }
   if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
     messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");
@@ -974,7 +977,7 @@ function mapArticle(item,source){
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
     doi,pmid,pmcid,openAlexId,link:safeUrl(link),accessLinks:uniqueAccessLinks(accessLinks),
     abstract:a.abstractText||a.abstract||"",
-    openAccess:source==="doaj"||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
+    openAccess:source==="doaj"||(source==="pubmed"&&state.openAccess)||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
     score:Number(a.score||item.score||0),verification:null,verifying:false,fullTextChecking:false,fullTextChecked:false,accessNote:""
   };
 }
@@ -1446,7 +1449,7 @@ function renderArticle(article) {
 
   if (article.openAccess) {
     badges.appendChild(
-      el("span", "source-badge", "Akses terbuka")
+      el("span", "source-badge", "OA / full text gratis")
     );
   }
 
