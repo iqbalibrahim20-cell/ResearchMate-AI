@@ -919,7 +919,8 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     .normalize("NFKC")
     .replace(/[*?~\/]/g, " ")
     // Preserve uppercase Lucene boolean operators required by DOAJ.
-    // Lowercasing AND/OR/NOT turns them into ordinary search terms.    .replace(/\b(AND|OR|NOT)\b/gi, word => word.toUpperCase())
+    // Preserve Lucene operator casing for DOAJ query parsing.
+    .replace(/\b(AND|OR|NOT)\b/gi, word => word.toUpperCase())
     .replace(/\s+/g, " ")
     .trim();
 
