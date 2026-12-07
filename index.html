@@ -1011,7 +1011,7 @@ async function fetchDOAJPage(page, pageSize, id) {
       has_more: page * pageSize < accessibleTotal && results.length >= pageSize,
       limit_reached: limitReached,
       limit_note: limitReached
-        ? "DOAJ: maksimal 1.000 rekaman pertama dapat ditelusuri untuk satu query. Pengurutan tahun dilakukan lokal di dalam jendela hasil tersebut."
+        ? "DOAJ: API membatasi penelusuran hingga 1.000 rekaman per query pada mode relevansi."
         : ""
     }
   };
@@ -1287,79 +1287,29 @@ async function loadSourcePage(source, id) {
       !state.pubType &&
       (state.sort === "year-desc" || state.sort === "year-asc")
     ) {
-      // Fetch at most 200 candidate records (two 100-row pages) to reduce
-      // the wait before the first year-sorted page can be displayed. Start
-      // the optional second request 550 ms later to avoid a request burst.
+      // Use one 100-record DOAJ request only. Waiting for more pages delayed
+      // the first visible page; this bounded candidate set is sorted locally.
       const pageSize = 100;
-      const maxPages = 2;
-      const maxRecords = pageSize * maxPages;
+      const data = await fetchDOAJPage(1, pageSize, id);
+      if (id !== requestId || !data) return;
 
-      const firstData = await fetchDOAJPage(1, pageSize, id);
-      if (id !== requestId || !firstData) return;
-
-      const allRows = asArray(firstData.results);
-      const total = firstData.count;
-      const plannedPages = total === null
-        ? (allRows.length < pageSize ? 1 : maxPages)
-        : Math.min(maxPages, Math.max(1, Math.ceil(Math.min(total, maxRecords) / pageSize)));
-
-      const pageTasks = [];
-      for (let page = 2; page <= plannedPages; page++) {
-        // Space request starts to respect DOAJ's published rate limit.
-        await new Promise(resolve => setTimeout(resolve, 550));
-        if (id !== requestId) return;
-
-        pageTasks.push(
-          fetchDOAJPage(page, pageSize, id).then(data => ({
-            page,
-            data
-          }))
-        );
-      }
-
-      // Keep usable pages if an individual later page fails. The UI will
-      // disclose the incomplete DOAJ window instead of discarding all results.
-      const pageSettled = await Promise.allSettled(pageTasks);
-      if (id !== requestId) return;
-
-      const failedPages = [];
-      for (let index = 0; index < pageSettled.length; index++) {
-        const result = pageSettled[index];
-        const expectedPage = index + 2;
-
-        if (result.status === "fulfilled" && result.value?.data) {
-          allRows.push(...asArray(result.value.data.results));
-        } else {
-          failedPages.push(expectedPage);
-        }
-      }
+      const allRows = asArray(data.results);
+      const total = data.count;
 
       item.resultCount += allRows.length;
       addUniqueArticles(allRows, source);
       item.mergeBuffer.sort(compareYearArticles);
 
       item.total = total;
-      item.page = plannedPages;
+      item.page = 1;
       item.hasMore = false;
       item.limitReached =
         total === null
-          ? plannedPages === maxPages && allRows.length >= maxRecords
-          : total > maxRecords;
-      
-      const notes = [];
-      if (item.limitReached) {
-        notes.push(
-          "DOAJ: 200 hasil pertama menurut urutan pencarian DOAJ diambil, lalu diurutkan lokal berdasarkan tahun. Hasil setelah 200 rekaman ini tidak ikut dalam pengurutan gabungan."
-        );
-      }
-      if (failedPages.length) {
-        notes.push(
-          "DOAJ: halaman " + failedPages.join(", ") +
-          " gagal dimuat. Pengurutan lokal hanya mencakup halaman DOAJ yang berhasil diambil."
-        );
-      }
-      item.limitNote = notes.join(" ");
-
+          ? allRows.length >= pageSize
+          : total > allRows.length;
+      item.limitNote = item.limitReached
+        ? "DOAJ: 100 hasil pertama dari pencarian DOAJ diambil dan diurutkan lokal berdasarkan tahun. Hasil DOAJ lainnya tidak ikut dalam pengurutan tahun agar halaman pertama dapat ditampilkan lebih cepat."
+        : "";
       item.loaded = true;
       return;
     }
