@@ -784,10 +784,8 @@ function showFilterLimitations() {
     if (state.exact) {
       messages.push("Frasa persis DOAJ diperiksa lokal pada judul dan abstrak metadata. Rekaman tanpa abstrak hanya lolos bila frasa ditemukan pada judul.");
     }
-    if (state.pubType && state.pubType !== "journal-article") {
-      messages.push("DOAJ tidak disertakan untuk filter jenis publikasi ini karena metadata artikel DOAJ tidak menyediakan klasifikasi yang setara dengan kategori yang dipilih. Hasilnya dikesampingkan agar tidak salah dikategorikan.");
-    } else if (state.pubType === "journal-article") {
-      messages.push("DOAJ dapat digunakan untuk kategori artikel jurnal karena indeks ini berisi rekaman artikel jurnal; metadata DOAJ tidak membedakan subjenis seperti review atau uji klinis.");
+    if (state.pubType) {
+      messages.push("DOAJ tidak disertakan ketika filter jenis publikasi dipilih karena metadata artikelnya tidak membedakan kategori seperti artikel jurnal, review, bab buku, preprint, atau uji klinis secara andal. Hasil DOAJ dikesampingkan agar tidak salah dikategorikan.");
     }
   }
 
@@ -1019,7 +1017,7 @@ async function fetchPage(source,item,id){
     return {results:rows,count:total,meta:{count:total,next_cursor:nextCursor,has_more:Boolean(nextCursor&&nextCursor!==cursorMark&&rows.length)}};
   }
   if(source==="doaj"){
-    if (state.pubType && state.pubType !== "journal-article") {
+    if (state.pubType) {
       return {
         results: [],
         count: 0,
