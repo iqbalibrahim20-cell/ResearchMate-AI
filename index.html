@@ -1018,18 +1018,7 @@ async function fetchPage(source,item,id){
       };
     }
 
-    const page=item.page+1;
-    const q=buildDOAJQuery(state.query,state.yearFrom,state.yearTo);
-    const url=new URL("https://doaj.org/api/search/articles/"+encodeURIComponent(q));
-    url.searchParams.set("page",String(page));
-    url.searchParams.set("pageSize",String(WORKER_PAGE_SIZE));
-    if(state.sort==="year-desc"||state.sort==="year-asc"){
-      url.searchParams.set("sort","bibjson.year.exact:"+(state.sort==="year-desc"?"desc":"asc"));
-    }
-    const d=await fetchJSON(url.toString(),REQUEST_TIMEOUT_MS,"DOAJ");
-    if(id!==requestId)return null;
-    const rows=asArray(d?.results),total=Number(d?.total||d?.totalResults||0);
-    return {results:rows,count:total,meta:{count:total,has_more:total?page*WORKER_PAGE_SIZE<total:rows.length>=WORKER_PAGE_SIZE}};
+    return fetchDOAJPage(item.page + 1, WORKER_PAGE_SIZE, id);
   }
   throw new Error("Sumber data tidak dikenal: "+source);
 }
@@ -1247,6 +1236,67 @@ async function loadSourcePage(source, id) {
   item.error = "";
 
   try {
+    if (
+      source === "doaj" &&
+      !state.pubType &&
+      (state.sort === "year-desc" || state.sort === "year-asc")
+    ) {
+      // DOAJ only guarantees a limited page window. Fetch it in 100-row
+      // batches (the documented maximum), then sort the complete candidate
+      // window locally so it can safely participate in the year merge.
+      const allRows = [];
+      let total = null;
+      let pagesFetched = 0;
+      const pageSize = 100;
+      const maxPages = 10;
+      const maxRecords = pageSize * maxPages;
+
+      for (let page = 1; page <= maxPages; page++) {
+        if (id !== requestId) return;
+        if (page > 1) {
+          // DOAJ documents a rate limit of two requests per second.
+          await new Promise(resolve => setTimeout(resolve, 550));
+        }
+
+        const data = await fetchDOAJPage(page, pageSize, id);
+        if (id !== requestId || !data) return;
+
+        const rows = asArray(data.results);
+        if (total === null && data.count !== null) total = data.count;
+
+        allRows.push(...rows);
+        pagesFetched = page;
+
+        if (
+          rows.length === 0 ||
+          rows.length < pageSize ||
+          allRows.length >= maxRecords ||
+          (total !== null && allRows.length >= total)
+        ) {
+          break;
+        }
+      }
+
+      if (id !== requestId) return;
+
+      item.resultCount += allRows.length;
+      addUniqueArticles(allRows, source);
+      item.mergeBuffer.sort(compareYearArticles);
+
+      item.total = total;
+      item.page = pagesFetched;
+      item.hasMore = false;
+      item.limitReached =
+        allRows.length >= maxRecords &&
+        total !== null &&
+        total > allRows.length;
+      item.limitNote = item.limitReached
+        ? "DOAJ: API membatasi hasil pencarian pada 1.000 rekaman per kata kunci. Sebanyak 1.000 rekaman yang dapat diakses telah diurutkan lokal berdasarkan tahun."
+        : "";
+      item.loaded = true;
+      return;
+    }
+
     const requestedCursor =
       source === "openalex" || source === "europepmc" || source === "pubmed"
         ? (item.cursor || "*")
