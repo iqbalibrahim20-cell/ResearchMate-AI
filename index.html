@@ -862,7 +862,9 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
       data = JSON.parse(rawText);
     } catch {
       throw new Error(
-        requestLabel + " mengirim respons yang tidak valid."
+        requestLabel
+          ? requestLabel + " mengirim respons yang tidak valid."
+          : "Server mengirim respons yang tidak valid."
       );
     }
 
@@ -882,7 +884,9 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
   } catch (error) {
     if (error.name === "AbortError") {
       throw new Error(
-        requestLabel + " melewati batas waktu permintaan."
+        requestLabel
+          ? requestLabel + " melewati batas waktu permintaan."
+          : "Permintaan ke sumber data melewati batas waktu."
       );
     }
 
