@@ -492,6 +492,15 @@
   Sumber data: OpenAlex, NCBI PubMed, Europe PMC, DOAJ, dan Crossref
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
+  <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
+    <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
+    <p style="margin-top:8px">
+      Urutan Terbaru dan Terlama disusun secara lokal berdasarkan tahun publikasi dari rekaman yang berhasil diambil dari setiap database. Untuk menjaga waktu respons, pencarian DOAJ menggunakan hingga 100 kandidat awal per kata kunci; rekaman di luar jendela ini mungkin tidak tercakup dalam pengurutan gabungan.
+    </p>
+    <p>
+      Rekaman yang metadata tahun publikasinya melampaui tahun berjalan dikecualikan otomatis agar publikasi yang belum terbit tidak tercampur dengan literatur yang sudah terbit. Periksa halaman sumber asli untuk penelusuran lanjutan dan verifikasi metadata.
+    </p>
+  </details>
 </footer>
 
 <script>
@@ -1863,24 +1872,13 @@ function renderResults() {
     section.appendChild(errorBox);
   });
 
+  // Keep operational metadata-cleaning and DOAJ window details out of the
+  // result list. The methodology disclosure is available in the footer instead.
   const limitNotes = state.sources
+    .filter(source => source !== "doaj")
     .map(source => state.bySource[source].limitNote)
     .filter(Boolean);
-  limitNotes.forEach(note => section.appendChild(el("p", "notice", note)));
-
-  const futureDateCount = state.sources.reduce(
-    (sum, source) => sum + state.bySource[source].futureDateCount,
-    0
-  );
-  if (futureDateCount > 0) {
-    section.appendChild(el(
-      "p",
-      "notice",
-      futureDateCount + " rekaman bertahun publikasi setelah " +
-        CURRENT_UTC_YEAR +
-        " tidak ditampilkan karena tanggal tersebut masih berada di masa mendatang."
-    ));
-  }
+  limitNotes.forEach(note => section.appendChild(el("p", "access-note", note)));
 
   if (state.sources.includes("pubmed") &&
       state.sort === "relevance" &&
