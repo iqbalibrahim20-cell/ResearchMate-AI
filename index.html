@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ResearchMate AI menelusuri dan memverifikasi metadata publikasi serta menemukan akses full text dari sumber ilmiah.">
   <meta name="theme-color" content="#103f35">
-  <meta name="researchmate-build" content="2026.12.08-r8">
+  <meta name="researchmate-build" content="2026.12.08-r9">
   <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
 
   <style>
@@ -507,7 +507,7 @@
   Sumber data: OpenAlex, NCBI PubMed, Europe PMC, DOAJ, dan Crossref
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
-  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.08-r8</small>
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.08-r9</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
@@ -517,7 +517,7 @@
       Urutan Terbaru dan Terlama disusun secara lokal berdasarkan tahun publikasi dari kandidat yang berhasil diambil. Halaman pertama menunggu setiap sumber yang masih memiliki halaman berikutnya mengembalikan sedikitnya 20 rekaman dengan tahun valid, atau sampai sumber tersebut habis atau gagal, sebelum menetapkan 20 hasil teratas. Untuk menjaga waktu respons, pencarian DOAJ menggunakan hingga 100 kandidat awal per kata kunci; rekaman di luar jendela ini mungkin tidak tercakup dalam pengurutan gabungan.
     </p>
     <p>
-      Rekaman yang metadata tahun publikasinya melampaui tahun berjalan dikecualikan otomatis agar publikasi yang belum terbit tidak tercampur dengan literatur yang sudah terbit. Periksa halaman sumber asli untuk penelusuran lanjutan dan verifikasi metadata.
+      Rekaman yang metadata tahun publikasinya melampaui tahun berjalan dikecualikan otomatis agar publikasi yang belum terbit tidak tercampur dengan literatur yang sudah terbit. Deduplikasi memprioritaskan DOI, PMID, PMCID, dan OpenAlex Work ID. Pencocokan berdasarkan judul/tahun hanya memakai penulis atau jurnal sebagai pembeda tambahan dan dibatalkan ketika identifier yang sama-sama tersedia saling bertentangan. Konflik identifier atau judul/tahun ditampilkan sebagai peringatan; rekaman yang identifier-nya mengarah ke beberapa artikel berbeda tidak digabung otomatis. Periksa halaman sumber asli untuk penelusuran lanjutan dan verifikasi metadata.
     </p>
   </details>
 </footer>
@@ -645,15 +645,36 @@ function validDOI(value) {
   );
 }
 
+function normalizePMID(value) {
+  const text = String(value || "")
+    .trim()
+    .replace(/^PMID\s*:\s*/i, "")
+    .replace(/\/+$/, "");
+
+  if (!/^\d{1,10}$/.test(text)) return "";
+
+  const normalized = text.replace(/^0+(?=\d)/, "");
+  return normalized && normalized !== "0" ? normalized : "";
+}
+
+function normalizePMCID(value) {
+  const text = String(value || "")
+    .trim()
+    .replace(/^PMCID\s*:\s*/i, "")
+    .replace(/\/+$/, "")
+    .replace(/^PMC/i, "");
+
+  if (!/^\d+$/.test(text)) return "";
+  return text.replace(/^0+(?=\d)/, "");
+}
+
 function extractPMIDIdentifier(value) {
   const text = String(value || "").trim();
   const explicit = text.match(/^PMID\s*:\s*(\d{1,10})$/i);
   const digits = explicit?.[1] ||
     (/^\d{6,10}$/.test(text) ? text : "");
 
-  // PubMed displays identifiers without leading zeroes.
-  const normalized = String(digits).replace(/^0+/, "");
-  return normalized && normalized !== "0" ? normalized : "";
+  return normalizePMID(digits);
 }
 
 function doiUrl(value) {
@@ -785,7 +806,8 @@ function readForm() {
     pages: [],
     displayPage: 1,
     pagingBusy: false,
-    articleIndex: new Map()
+    articleIndex: new Map(),
+    ambiguousIdentityKeys: new Set()
   };
 }
 
@@ -1429,10 +1451,36 @@ function mapArticle(item,source){
   else if(Array.isArray(a.authorships))authors=a.authorships.map(x=>x?.author?.display_name).filter(Boolean).join(", ")||authors;
   else if(Array.isArray(a.author))authors=a.author.map(x=>x?.name||"").filter(Boolean).join(", ")||authors;
   if(typeof a.authors==="string")authors=a.authors;
-  const doiRec=asArray(a.articleids).find(x=>x?.idtype==="doi"),doajDoi=asArray(a.identifier).find(x=>String(x?.type||"").toLowerCase()==="doi");
-  const doi=normalizeDOI(a.doi||a.DOI||doiRec?.value||doajDoi?.id||doajDoi?.value||"");
-  const pmid=String(a.pmid||a.uid||a.ids?.pmid||"").replace(/\/$/,"");
-  const pmcid=String(a.pmcid||asArray(a.articleids).find(x=>x?.idtype==="pmc")?.value||"").replace(/^PMC/i,"").replace(/\/$/,"");
+  const doiCandidates = [
+    a.doi,
+    a.DOI,
+    ...asArray(a.articleids).filter(x => x?.idtype === "doi").map(x => x?.value),
+    ...asArray(a.identifier)
+      .filter(x => String(x?.type || "").toLowerCase() === "doi")
+      .flatMap(x => [x?.id, x?.value])
+  ];
+  const doi = doiCandidates
+    .map(normalizeDOI)
+    .find(value => validDOI(value)) || "";
+
+  const pmidCandidates = [
+    a.pmid,
+    a.uid,
+    a.ids?.pmid,
+    ...asArray(a.articleids)
+      .filter(x => ["pubmed", "pmid"].includes(String(x?.idtype || "").toLowerCase()))
+      .map(x => x?.value)
+  ];
+  const pmid = pmidCandidates.map(normalizePMID).find(Boolean) || "";
+
+  const pmcidCandidates = [
+    a.pmcid,
+    ...asArray(a.articleids)
+      .filter(x => String(x?.idtype || "").toLowerCase() === "pmc")
+      .map(x => x?.value)
+  ];
+  const pmcid = pmcidCandidates.map(normalizePMCID).find(Boolean) || "";
+
   const openAlexId=openAlexWorkId(a.id||"");
   let landing="";
   if(source==="doaj"&&item?.id)landing="https://doaj.org/article/"+encodeURIComponent(item.id);
@@ -1467,27 +1515,126 @@ function mapArticle(item,source){
    DEDUPLIKASI LINTAS DATABASE
 ========================================= */
 
-function articleKeys(article) {
+const IDENTITY_PROVENANCE_FIELDS = [
+  { field: "doi", label: "DOI", normalize: value => normalizeDOI(value).toLowerCase() },
+  { field: "pmid", label: "PMID", normalize: normalizePMID },
+  { field: "pmcid", label: "PMCID", normalize: normalizePMCID },
+  { field: "openAlexId", label: "OpenAlex Work ID", normalize: value => openAlexWorkId(value).toLowerCase() },
+  { field: "title", label: "Judul", normalize: normalizeTitle },
+  { field: "year", label: "Tahun publikasi", normalize: value => String(yearOf(value) || "") }
+];
+
+function identityFieldConfig(field) {
+  return IDENTITY_PROVENANCE_FIELDS.find(item => item.field === field) || null;
+}
+
+function addIdentityProvenanceValue(article, field, value, sources) {
+  const config = identityFieldConfig(field);
+  if (!config) return;
+
+  const normalized = config.normalize(value);
+  if (!normalized) return;
+
+  if (!article.identityProvenance) article.identityProvenance = {};
+  if (!Array.isArray(article.identityProvenance[field])) {
+    article.identityProvenance[field] = [];
+  }
+
+  const variants = article.identityProvenance[field];
+  let variant = variants.find(item => item.normalized === normalized);
+  const displayValue = field === "doi"
+    ? normalizeDOI(value)
+    : field === "pmid"
+      ? normalizePMID(value)
+      : field === "pmcid"
+        ? normalizePMCID(value)
+        : field === "openAlexId"
+          ? openAlexWorkId(value)
+          : field === "year"
+            ? String(yearOf(value))
+            : String(value || "").trim();
+
+  if (!variant) {
+    variant = { value: displayValue, normalized, sources: [] };
+    variants.push(variant);
+  }
+
+  for (const source of (sources || [])) {
+    if (source && !variant.sources.includes(source)) {
+      variant.sources.push(source);
+    }
+  }
+}
+
+function ensureIdentityProvenance(article) {
+  if (!article.identityProvenance) article.identityProvenance = {};
+
+  for (const config of IDENTITY_PROVENANCE_FIELDS) {
+    if (!Array.isArray(article.identityProvenance[config.field])) {
+      article.identityProvenance[config.field] = [];
+    }
+
+    if (!article.identityProvenance[config.field].length && article[config.field]) {
+      addIdentityProvenanceValue(
+        article,
+        config.field,
+        article[config.field],
+        article.sources || []
+      );
+    }
+  }
+}
+
+function refreshIdentityConflicts(article) {
+  ensureIdentityProvenance(article);
+  const conflicts = [];
+
+  for (const config of IDENTITY_PROVENANCE_FIELDS) {
+    const variants = (article.identityProvenance[config.field] || [])
+      .filter(variant => variant.normalized);
+
+    if (new Set(variants.map(variant => variant.normalized)).size > 1) {
+      conflicts.push({
+        field: config.field,
+        label: config.label,
+        variants: variants.map(variant => ({
+          value: variant.value,
+          sources: [...variant.sources]
+        }))
+      });
+    }
+  }
+
+  article.identityConflicts = conflicts;
+}
+
+function addIdentityCollisionNote(article, note) {
+  if (!Array.isArray(article.identityCollisionNotes)) {
+    article.identityCollisionNotes = [];
+  }
+
+  if (note && !article.identityCollisionNotes.includes(note)) {
+    article.identityCollisionNotes.push(note);
+  }
+}
+
+function articleIdentifierKeys(article) {
   const keys = [];
+  const doi = normalizeDOI(article.doi);
+  const pmid = normalizePMID(article.pmid);
+  const pmcid = normalizePMCID(article.pmcid);
+  const openAlexId = openAlexWorkId(article.openAlexId);
 
-  if (article.doi && validDOI(article.doi)) {
-    keys.push("doi:" + article.doi.toLowerCase());
-  }
+  if (doi && validDOI(doi)) keys.push("doi:" + doi.toLowerCase());
+  if (pmid) keys.push("pmid:" + pmid);
+  if (pmcid) keys.push("pmcid:" + pmcid);
+  if (openAlexId) keys.push("openalex:" + openAlexId.toLowerCase());
 
-  if (article.pmid) {
-    keys.push("pmid:" + article.pmid);
-  }
+  return [...new Set(keys)];
+}
 
-  if (article.pmcid) {
-    keys.push("pmcid:" + article.pmcid.toLowerCase());
-  }
-
-  if (article.openAlexId) {
-    keys.push("openalex:" + article.openAlexId.toLowerCase());
-  }
-
-  // Fallback deduplikasi harus lebih spesifik daripada judul + tahun saja.
-  // Judul dan tahun yang sama belum tentu berarti artikel yang sama.
+function articleFallbackKeys(article) {
+  const keys = [];
   const normalized = normalizeTitle(article.title);
   const year = yearOf(article.year);
   const authors = normalizeTitle(article.authors);
@@ -1499,30 +1646,150 @@ function articleKeys(article) {
     journal &&
     !journal.includes("jurnal sumber tidak tersedia");
 
+  // Title/year alone is never sufficient. Use author identity when available,
+  // otherwise require the journal as an additional discriminator.
   if (normalized.length >= 12 && year) {
     if (hasAuthors) {
       const firstAuthor = authors.split(" ").slice(0, 4).join(" ");
-      keys.push(
-        "titleyearauthor:" + normalized + ":" + year + ":" + firstAuthor
-      );
+      keys.push("titleyearauthor:" + normalized + ":" + year + ":" + firstAuthor);
     } else if (hasJournal) {
-      keys.push(
-        "titleyearjournal:" + normalized + ":" + year + ":" + journal
-      );
+      keys.push("titleyearjournal:" + normalized + ":" + year + ":" + journal);
     }
   }
 
   return keys;
 }
 
+function allNormalizedIdentityValues(article, field) {
+  ensureIdentityProvenance(article);
+  const config = identityFieldConfig(field);
+  if (!config) return new Set();
+
+  const values = new Set(
+    (article.identityProvenance[field] || [])
+      .map(item => item.normalized)
+      .filter(Boolean)
+  );
+
+  const direct = config.normalize(article[field]);
+  if (direct) values.add(direct);
+
+  return values;
+}
+
+function conflictingIdentifierFields(a, b) {
+  const fields = ["doi", "pmid", "pmcid", "openAlexId"];
+  return fields.filter(field => {
+    const left = allNormalizedIdentityValues(a, field);
+    const right = allNormalizedIdentityValues(b, field);
+
+    if (!left.size || !right.size) return false;
+    return [...left].some(value => [...right].some(other => value !== other));
+  });
+}
+
+function indexedMatches(keys) {
+  const matches = new Set();
+
+  for (const key of keys) {
+    if (state.ambiguousIdentityKeys.has(key)) continue;
+    const match = state.articleIndex.get(key);
+    if (match) matches.add(match);
+  }
+
+  return matches;
+}
+
+function markIdentityKeyAmbiguous(key) {
+  const previous = state.articleIndex.get(key);
+  if (previous) {
+    state.articleIndex.delete(key);
+    addIdentityCollisionNote(
+      previous,
+      "Identifier ini juga tercantum pada rekaman berbeda. Pencocokan otomatis melalui identifier tersebut dihentikan."
+    );
+  }
+  state.ambiguousIdentityKeys.add(key);
+}
+
+function registerArticleKeys(article, keys) {
+  ensureIdentityProvenance(article);
+  refreshIdentityConflicts(article);
+
+  const conflictingFields = new Set(
+    (article.identityConflicts || []).map(conflict => conflict.field)
+  );
+
+  for (const key of new Set(keys)) {
+    const separator = key.indexOf(":");
+    const keyType = separator >= 0 ? key.slice(0, separator) : "";
+    const conflictedIdentifierField = ({
+      doi: "doi",
+      pmid: "pmid",
+      pmcid: "pmcid",
+      openalex: "openAlexId"
+    })[keyType];
+
+    const fallbackIsUnreliable =
+      keyType.startsWith("titleyear") &&
+      (conflictingFields.has("title") || conflictingFields.has("year"));
+
+    if (
+      state.ambiguousIdentityKeys.has(key) ||
+      (conflictedIdentifierField && conflictingFields.has(conflictedIdentifierField)) ||
+      fallbackIsUnreliable
+    ) {
+      markIdentityKeyAmbiguous(key);
+      continue;
+    }
+
+    const previous = state.articleIndex.get(key);
+    if (previous && previous !== article) {
+      markIdentityKeyAmbiguous(key);
+      addIdentityCollisionNote(
+        article,
+        "Identifier atau kunci metadata yang sama ditemukan pada lebih dari satu rekaman. Artikel dibiarkan terpisah."
+      );
+      addIdentityCollisionNote(
+        previous,
+        "Identifier atau kunci metadata yang sama ditemukan pada lebih dari satu rekaman. Artikel dibiarkan terpisah."
+      );
+    } else {
+      state.articleIndex.set(key, article);
+    }
+  }
+}
+
+function mergeIdentityProvenance(existing, incoming) {
+  ensureIdentityProvenance(existing);
+  ensureIdentityProvenance(incoming);
+
+  for (const config of IDENTITY_PROVENANCE_FIELDS) {
+    const variants = incoming.identityProvenance[config.field] || [];
+    for (const variant of variants) {
+      addIdentityProvenanceValue(
+        existing,
+        config.field,
+        variant.value,
+        variant.sources
+      );
+    }
+  }
+
+  refreshIdentityConflicts(existing);
+}
+
 function mergeArticle(existing, incoming) {
+  // Preserve all identifier and key metadata variants before filling missing
+  // fields. Conflicting values remain visible instead of silently disappearing.
+  mergeIdentityProvenance(existing, incoming);
+
   for (const source of incoming.sources) {
     if (!existing.sources.includes(source)) {
       existing.sources.push(source);
     }
   }
 
-  // Keep the best (earliest) position for each provider when records merge.
   if (!existing.sourceRanks) existing.sourceRanks = {};
   for (const [source, incomingRank] of Object.entries(incoming.sourceRanks || {})) {
     const rank = Number(incomingRank);
@@ -1534,26 +1801,14 @@ function mergeArticle(existing, incoming) {
         : rank;
   }
 
-  const fields = [
-    "doi",
-    "pmid",
-    "openAlexId",
-    "pmcid",
-    "link",
-    "abstract"
-  ];
-
+  const fields = ["doi", "pmid", "pmcid", "openAlexId", "link", "abstract"];
   for (const field of fields) {
     if (!existing[field] && incoming[field]) {
       existing[field] = incoming[field];
     }
   }
 
-  const textFields = [
-    "authors",
-    "journal"
-  ];
-
+  const textFields = ["authors", "journal"];
   for (const field of textFields) {
     if (
       (
@@ -1567,10 +1822,7 @@ function mergeArticle(existing, incoming) {
     }
   }
 
-  if (
-    (!yearOf(existing.year) && yearOf(incoming.year)) ||
-    !existing.year
-  ) {
+  if (!yearOf(existing.year) && yearOf(incoming.year)) {
     existing.year = incoming.year;
   }
 
@@ -1578,17 +1830,29 @@ function mergeArticle(existing, incoming) {
     existing.title = incoming.title;
   }
 
-  existing.openAccess=existing.openAccess||incoming.openAccess;
-  existing.accessLinks=uniqueAccessLinks([...(existing.accessLinks||[]),...(incoming.accessLinks||[])]);
-  existing.score = Math.max(
-    existing.score || 0,
-    incoming.score || 0
-  );
+  existing.openAccess = existing.openAccess || incoming.openAccess;
+  existing.accessLinks = uniqueAccessLinks([
+    ...(existing.accessLinks || []),
+    ...(incoming.accessLinks || [])
+  ]);
+  existing.score = Math.max(existing.score || 0, incoming.score || 0);
+}
+
+function storeNewArticle(article, keys) {
+  ensureIdentityProvenance(article);
+  refreshIdentityConflicts(article);
+
+  state.articles.push(article);
+  state.pendingArticles.push(article);
+
+  if (state.sort === "year-desc" || state.sort === "year-asc") {
+    state.bySource[article.sources[0]].mergeBuffer.push(article);
+  }
+
+  registerArticleKeys(article, keys);
 }
 
 function addUniqueArticles(raw, source) {
-  // resultCount is incremented before this function, so subtract this batch
-  // to recover each provider's original one-based result position.
   const sourceOffset = Math.max(
     0,
     Number(state.bySource[source].resultCount || 0) - raw.length
@@ -1597,56 +1861,106 @@ function addUniqueArticles(raw, source) {
   for (let index = 0; index < raw.length; index++) {
     const article = mapArticle(raw[index], source);
     article.sourceRanks = { [source]: sourceOffset + index + 1 };
-    const publicationYear = yearOf(article.year);
+    ensureIdentityProvenance(article);
 
-    // Publication dates later than the current calendar year are invalid
-    // for this search window and must never enter the cross-source merge.
-    if (publicationYear > CURRENT_UTC_YEAR) {
-      continue;
-    }
+    const publicationYear = yearOf(article.year);
+    if (publicationYear > CURRENT_UTC_YEAR) continue;
 
     if (source === "doaj" && !matchesDOAJMetadataFilters(raw[index])) {
       state.bySource.doaj.filteredCount += 1;
       continue;
     }
 
-    // Count eligible provider rows (including duplicates) so year sorting
-    // knows when each source has supplied enough ordered candidates.
     if (publicationYear) {
       state.bySource[source].yearCandidateCount += 1;
     }
 
-    const keys = articleKeys(article);
+    const identifierKeys = articleIdentifierKeys(article);
+    const fallbackKeys = articleFallbackKeys(article);
+    const allKeys = [...identifierKeys, ...fallbackKeys];
+    const strongMatches = indexedMatches(identifierKeys);
+    const ambiguousIdentifierKeys = identifierKeys.filter(key =>
+      state.ambiguousIdentityKeys.has(key)
+    );
 
-    let existing = null;
-
-    for (const key of keys) {
-      const match = state.articleIndex.get(key);
-
-      if (match) {
-        existing = match;
-        break;
-      }
+    if (ambiguousIdentifierKeys.length) {
+      addIdentityCollisionNote(
+        article,
+        "Satu atau lebih identifier sudah muncul pada rekaman yang saling bertentangan. Artikel tidak digabung hanya berdasarkan metadata lemah."
+      );
     }
 
-    if (existing) {
+    // Different strong identifiers pointing to different records is a
+    // cross-link collision. Never bridge those records into one article.
+    if (strongMatches.size > 1) {
+      const note =
+        "Identifier pada rekaman ini mengarah ke beberapa rekaman artikel yang berbeda. Penggabungan otomatis dibatalkan; periksa DOI, PMID, dan rekaman sumber.";
+      addIdentityCollisionNote(article, note);
+      for (const match of strongMatches) {
+        addIdentityCollisionNote(match, note);
+      }
+      storeNewArticle(article, allKeys);
+      continue;
+    }
+
+    if (strongMatches.size === 1) {
+      const existing = [...strongMatches][0];
       mergeArticle(existing, article);
-
-      for (const key of keys) {
-        state.articleIndex.set(key, existing);
-      }
-
-    } else {
-      state.articles.push(article);
-      state.pendingArticles.push(article);
-      if (state.sort === "year-desc" || state.sort === "year-asc") {
-        state.bySource[source].mergeBuffer.push(article);
-      }
-
-      for (const key of keys) {
-        state.articleIndex.set(key, article);
-      }
+      registerArticleKeys(existing, [
+        ...articleIdentifierKeys(existing),
+        ...identifierKeys,
+        ...articleFallbackKeys(existing),
+        ...fallbackKeys
+      ]);
+      continue;
     }
+
+    // Once an identifier key is known to be ambiguous, a title/author
+    // fallback must not override that uncertainty.
+    if (ambiguousIdentifierKeys.length) {
+      storeNewArticle(article, allKeys);
+      continue;
+    }
+
+    const fallbackMatches = indexedMatches(fallbackKeys);
+
+    if (fallbackMatches.size > 1) {
+      const note =
+        "Judul/tahun/penulis cocok dengan beberapa rekaman berbeda. Artikel dibiarkan terpisah untuk menghindari penggabungan yang keliru.";
+      addIdentityCollisionNote(article, note);
+      for (const match of fallbackMatches) {
+        addIdentityCollisionNote(match, note);
+      }
+      storeNewArticle(article, allKeys);
+      continue;
+    }
+
+    if (fallbackMatches.size === 1) {
+      const existing = [...fallbackMatches][0];
+      const conflictingFields = conflictingIdentifierFields(existing, article);
+
+      if (conflictingFields.length) {
+        const note =
+          "Metadata judul mirip, tetapi identifier " +
+          conflictingFields.map(field => field.toUpperCase()).join(", ") +
+          " berbeda. Rekaman tidak digabung otomatis.";
+        addIdentityCollisionNote(article, note);
+        addIdentityCollisionNote(existing, note);
+        storeNewArticle(article, allKeys);
+        continue;
+      }
+
+      mergeArticle(existing, article);
+      registerArticleKeys(existing, [
+        ...articleIdentifierKeys(existing),
+        ...identifierKeys,
+        ...articleFallbackKeys(existing),
+        ...fallbackKeys
+      ]);
+      continue;
+    }
+
+    storeNewArticle(article, allKeys);
   }
 }
 
@@ -2147,9 +2461,32 @@ function renderArticle(article) {
       " · " +
       article.year +
       (article.pmid ? "\nPMID: " + article.pmid : "") +
+      (article.pmcid ? "\nPMCID: PMC" + article.pmcid : "") +
       (article.openAlexId ? "\nOpenAlex: " + article.openAlexId : "")
     )
   );
+
+  const identityWarnings = [];
+  for (const note of (article.identityCollisionNotes || [])) {
+    identityWarnings.push(note);
+  }
+  for (const conflict of (article.identityConflicts || [])) {
+    const variants = conflict.variants.map(variant => {
+      const sources = (variant.sources || []).map(sourceName).join("/");
+      return (sources ? sources + ": " : "") + variant.value;
+    });
+    identityWarnings.push(conflict.label + ": " + variants.join(" ↔ "));
+  }
+  if (identityWarnings.length) {
+    card.appendChild(
+      el(
+        "div",
+        "verification warning",
+        "Peringatan konsistensi identitas/metadata. Periksa rekaman sumber sebelum memakai identifier ini dalam sitasi:\n" +
+          identityWarnings.join("\n")
+      )
+    );
+  }
 
   const links = el("div", "links");
 
