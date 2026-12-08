@@ -1114,42 +1114,96 @@ function renderQueryInterpretation() {
   if (!queryInterpretationBox) return;
 
   const query = queryInput.value.trim();
+
   if (!query || searchModeSelect.value !== "articles") {
     queryInterpretationBox.classList.add("hidden");
     queryInterpretationBox.replaceChildren();
     return;
   }
 
+  const selectedSource = sourceSelect.value;
+  const sourceScope = {
+    openalex:
+      "OpenAlex: Worker menerjemahkan logika Boolean ke pencarian judul, abstrak, dan kata kunci.",
+    pubmed:
+      "PubMed: Worker menyusun query Title/Abstract dan menambahkan MeSH untuk konsep yang memiliki pemetaan terkontrol.",
+    europepmc:
+      "Europe PMC: frontend menyusun query Boolean pada judul dan abstrak.",
+    doaj:
+      "DOAJ: frontend menyusun query Boolean pada judul dan kata kunci metadata.",
+    all:
+      "Semua sumber: logika konsep diterjemahkan oleh Worker untuk OpenAlex/PubMed dan oleh frontend untuk Europe PMC/DOAJ. Sintaks dan cakupan field tiap database berbeda, sehingga hasilnya tidak dijamin identik."
+  }[selectedSource] || "Setiap database dapat menerapkan sintaks dan cakupan field yang berbeda.";
+
   const normalizedDOI = normalizeDOI(query);
-  const isIdentifier = validDOI(normalizedDOI) || /^\d{6,9}$/.test(query);
+  const isDOI = validDOI(normalizedDOI);
+  const isPMID = /^\d{6,9}$/.test(query);
+  const isIdentifier = isDOI || isPMID;
+
   queryInterpretationBox.replaceChildren();
 
   if (isIdentifier) {
-    queryInterpretationBox.appendChild(el("p", "", "Pencarian langsung berdasarkan DOI/PMID; query tidak dipecah menjadi konsep."));
+    queryInterpretationBox.appendChild(
+      el(
+        "p",
+        "",
+        "Query dikenali sebagai kemungkinan " + (isDOI ? "DOI" : "PMID") +
+          ". Kecocokan identifier tetap harus diperiksa pada rekaman sumber."
+      )
+    );
+
+    const identifierScope = selectedSource === "doaj"
+      ? "DOAJ tidak memakai rute lookup DOI/PMID khusus pada implementasi ini; pencarian tetap melalui metadata judul/kata kunci."
+      : selectedSource === "openalex" && isPMID
+        ? "OpenAlex tidak menggunakan PMID sebagai identifier khusus pada implementasi ini."
+        : selectedSource === "all" && isPMID
+          ? "PubMed dan Europe PMC memakai rute PMID/ID khusus; OpenAlex dan DOAJ tidak memakai PMID sebagai lookup khusus."
+          : selectedSource === "all" && isDOI
+            ? "OpenAlex, PubMed, dan Europe PMC memiliki penanganan DOI khusus; DOAJ tetap mencari melalui metadata judul/kata kunci."
+            : "";
+
+    if (identifierScope) {
+      queryInterpretationBox.appendChild(el("small", "", identifierScope));
+    }
   } else if (controls.exact.checked) {
-    queryInterpretationBox.appendChild(el("p", "", "Mode frasa persis: " + query));
-    queryInterpretationBox.appendChild(el(
-      "small",
-      "",
-      "Query dipakai sebagai satu frasa utuh. Operator AND/OR dan perluasan sinonim tidak diterapkan."
-    ));
+    queryInterpretationBox.appendChild(
+      el("p", "", "Mode frasa persis: " + query)
+    );
+    queryInterpretationBox.appendChild(
+      el(
+        "small",
+        "",
+        "Pratinjau tidak memecah query menjadi konsep. Setiap database menerapkan pencarian frasa sesuai dukungan API-nya. " +
+          sourceScope
+      )
+    );
   } else {
     const branches = buildResearchSearchGroups(query, false);
     const expression = branches
       .map(branch => branch.map(group => group.label).join(" AND "))
       .join(" OR ");
 
-    const singlePhrase = branches.length === 1 && branches[0].length === 1;
-    queryInterpretationBox.appendChild(el(
-      "p",
-      "",
-      (singlePhrase ? "Dipahami sebagai satu topik/frasa: " : "Logika pencarian: ") + expression
-    ));
-    queryInterpretationBox.appendChild(el(
-      "small",
-      "",
-      "Sinonim yang dikenali dicari sebagai alternatif (OR). Konsep yang digabung dengan AND harus sama-sama tercakup. OR antar-kelompok berarti salah satu cabang boleh ditemukan."
-    ));
+    const singlePhrase =
+      branches.length === 1 &&
+      branches[0].length === 1;
+
+    queryInterpretationBox.appendChild(
+      el(
+        "p",
+        "",
+        (singlePhrase ? "Dipahami sebagai satu topik/frasa: " : "Pratinjau logika konsep: ") +
+          expression
+      )
+    );
+    queryInterpretationBox.appendChild(
+      el(
+        "small",
+        "",
+        "Sinonim yang dikenali dicari sebagai alternatif (OR). Konsep yang digabung dengan AND harus sama-sama tercakup. " +
+          sourceScope +
+          " Pratinjau ini menjelaskan struktur konsep, bukan query literal yang sama persis untuk semua API."
+      )
+    );
   }
 
   queryInterpretationBox.classList.remove("hidden");
@@ -2610,6 +2664,7 @@ function syncSearchMode(){
 searchModeSelect.addEventListener("change",syncSearchMode);
 queryInput.addEventListener("input", renderQueryInterpretation);
 controls.exact.addEventListener("change", renderQueryInterpretation);
+sourceSelect.addEventListener("change", renderQueryInterpretation);
 syncSearchMode();
 
 /* =========================================
