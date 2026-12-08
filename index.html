@@ -1748,8 +1748,7 @@ function registerArticleKeys(article, keys) {
     })[keyType];
 
     const fallbackIsUnreliable =
-      keyType.startsWith("titleyear") &&
-      (conflictingFields.has("title") || conflictingFields.has("year"));
+      keyType.startsWith("titleyear") && conflictingFields.size > 0;
 
     if (
       state.ambiguousIdentityKeys.has(key) ||
