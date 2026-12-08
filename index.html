@@ -1126,8 +1126,15 @@ function renderQueryInterpretation() {
 
   if (isIdentifier) {
     queryInterpretationBox.appendChild(el("p", "", "Pencarian langsung berdasarkan DOI/PMID; query tidak dipecah menjadi konsep."));
+  } else if (controls.exact.checked) {
+    queryInterpretationBox.appendChild(el("p", "", "Mode frasa persis: " + query));
+    queryInterpretationBox.appendChild(el(
+      "small",
+      "",
+      "Query dipakai sebagai satu frasa utuh. Operator AND/OR dan perluasan sinonim tidak diterapkan."
+    ));
   } else {
-    const branches = buildResearchSearchGroups(query, controls.exact.checked);
+    const branches = buildResearchSearchGroups(query, false);
     const expression = branches
       .map(branch => branch.map(group => group.label).join(" AND "))
       .join(" OR ");
