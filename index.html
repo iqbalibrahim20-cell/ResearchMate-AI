@@ -645,9 +645,15 @@ function validDOI(value) {
   );
 }
 
-function isPMIDIdentifier(value) {
-  // Keep identifier recognition identical across the preview and request paths.
-  return /^\d{6,9}$/.test(String(value || "").trim());
+function extractPMIDIdentifier(value) {
+  const text = String(value || "").trim();
+  const explicit = text.match(/^PMID\s*:\s*(\d{1,10})$/i);
+  const digits = explicit?.[1] ||
+    (/^\d{6,10}$/.test(text) ? text : "");
+
+  // PubMed displays identifiers without leading zeroes.
+  const normalized = String(digits).replace(/^0+/, "");
+  return normalized && normalized !== "0" ? normalized : "";
 }
 
 function doiUrl(value) {
@@ -1145,7 +1151,8 @@ function renderQueryInterpretation() {
 
   const normalizedDOI = normalizeDOI(query);
   const isDOI = validDOI(normalizedDOI);
-  const isPMID = isPMIDIdentifier(query);
+  const pmidIdentifier = extractPMIDIdentifier(query);
+  const isPMID = Boolean(pmidIdentifier);
   const isIdentifier = isDOI || isPMID;
 
   queryInterpretationBox.replaceChildren();
@@ -1173,6 +1180,27 @@ function renderQueryInterpretation() {
     if (identifierScope) {
       queryInterpretationBox.appendChild(el("small", "", identifierScope));
     }
+
+    const supportsIdentifierLookup =
+      selectedSource === "all" ||
+      selectedSource === "pubmed" ||
+      selectedSource === "europepmc" ||
+      (selectedSource === "openalex" && isDOI);
+
+    if (supportsIdentifierLookup) {
+      queryInterpretationBox.appendChild(el(
+        "small",
+        "",
+        "Pada sumber yang mendukung lookup identifier, filter tahun, jenis publikasi, dan open access dilewati agar rekaman tepat tidak tersembunyi oleh filter pencarian umum."
+      ));
+    }
+  } else if (/^\d{1,5}$/.test(query)) {
+    queryInterpretationBox.appendChild(
+      el("p", "", "Angka ini masih ambigu: bisa berupa tahun atau PMID lama.")
+    );
+    queryInterpretationBox.appendChild(
+      el("small", "", "Untuk mencari PMID lama dengan 1–5 digit, gunakan format eksplisit PMID:" + query + ". Contoh: PMID:1000.")
+    );
   } else if (controls.exact.checked) {
     queryInterpretationBox.appendChild(
       el("p", "", "Mode frasa persis: " + query)
@@ -1345,19 +1373,24 @@ async function fetchPage(source,item,id){
   if(source==="europepmc"){
     const normalizedDOI=normalizeDOI(state.query);
     const isDOIQuery=validDOI(normalizedDOI);
-    const isPMIDQuery=isPMIDIdentifier(state.query);
+    const pmidIdentifier=extractPMIDIdentifier(state.query);
+    const identifierLookup=isDOIQuery||Boolean(pmidIdentifier);
     let q=isDOIQuery
       ? "DOI:"+normalizedDOI
-      : (isPMIDQuery ? "EXT_ID:"+state.query.trim()+" AND SRC:MED" : buildEuropePMCQuery(state.query,state.exact));
-    if(state.yearFrom||state.yearTo)q+=" AND PUB_YEAR:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+" TO "+(state.yearTo||CURRENT_UTC_YEAR)+"]";
-    if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
-    const europePMCPubTypes = {
-      "journal-article": 'PUB_TYPE:"journal article"',
-      review: "PUB_TYPE:review",
-      preprint: '(PUB_TYPE:preprint OR SRC:PPR)',
-      "clinical-trial": 'PUB_TYPE:"clinical trial"'
-    };
-    if(europePMCPubTypes[state.pubType])q+=" AND "+europePMCPubTypes[state.pubType];
+      : (pmidIdentifier ? "EXT_ID:"+pmidIdentifier+" AND SRC:MED" : buildEuropePMCQuery(state.query,state.exact));
+    // Exact DOI/PMID lookups must not be hidden by the form's default year,
+    // publication-type, or open-access filters.
+    if(!identifierLookup){
+      if(state.yearFrom||state.yearTo)q+=" AND PUB_YEAR:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+" TO "+(state.yearTo||CURRENT_UTC_YEAR)+"]";
+      if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
+      const europePMCPubTypes = {
+        "journal-article": 'PUB_TYPE:"journal article"',
+        review: "PUB_TYPE:review",
+        preprint: '(PUB_TYPE:preprint OR SRC:PPR)',
+        "clinical-trial": 'PUB_TYPE:"clinical trial"'
+      };
+      if(europePMCPubTypes[state.pubType])q+=" AND "+europePMCPubTypes[state.pubType];
+    }
     const cursorMark=item.cursor||"*";
     // Search bibliographic title/abstract fields, not arbitrary full-text sections.
     const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
