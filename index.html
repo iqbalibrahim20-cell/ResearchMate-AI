@@ -645,6 +645,11 @@ function validDOI(value) {
   );
 }
 
+function isPMIDIdentifier(value) {
+  // Keep identifier recognition identical across the preview and request paths.
+  return /^\d{6,9}$/.test(String(value || "").trim());
+}
+
 function doiUrl(value) {
   return "https://doi.org/" +
     value.split("/").map(encodeURIComponent).join("/");
@@ -1140,7 +1145,7 @@ function renderQueryInterpretation() {
 
   const normalizedDOI = normalizeDOI(query);
   const isDOI = validDOI(normalizedDOI);
-  const isPMID = /^\d{6,9}$/.test(query);
+  const isPMID = isPMIDIdentifier(query);
   const isIdentifier = isDOI || isPMID;
 
   queryInterpretationBox.replaceChildren();
@@ -1340,10 +1345,10 @@ async function fetchPage(source,item,id){
   if(source==="europepmc"){
     const normalizedDOI=normalizeDOI(state.query);
     const isDOIQuery=validDOI(normalizedDOI);
-    const isPMIDQuery=/^\\d{6,9}$/.test(state.query.trim());
+    const isPMIDQuery=isPMIDIdentifier(state.query);
     let q=isDOIQuery
       ? "DOI:"+normalizedDOI
-      : (isPMIDQuery ? "EXT_ID:"+state.query.trim() : buildEuropePMCQuery(state.query,state.exact));
+      : (isPMIDQuery ? "EXT_ID:"+state.query.trim()+" AND SRC:MED" : buildEuropePMCQuery(state.query,state.exact));
     if(state.yearFrom||state.yearTo)q+=" AND PUB_YEAR:["+(state.yearFrom||String(MIN_PUBLICATION_YEAR))+" TO "+(state.yearTo||CURRENT_UTC_YEAR)+"]";
     if(state.openAccess)q+=" AND OPEN_ACCESS:Y";
     const europePMCPubTypes = {
