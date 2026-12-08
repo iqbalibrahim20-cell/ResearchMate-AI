@@ -2172,10 +2172,23 @@ function renderResults() {
   header.appendChild(actions);
   section.appendChild(header);
 
-  // Relevance mode may preview collected records. Year modes wait until
-  // every source has a head record so the first visible page is globally merged.
+  const isYearSort =
+    state.sort === "year-desc" || state.sort === "year-asc";
+  const sourcesPending = state.sources.some(source => {
+    const item = state.bySource[source];
+    return item.loading || (!item.loaded && !item.error);
+  });
+  const provisionalYearPreview =
+    state.displayPage === 1 &&
+    state.pages.length === 0 &&
+    isYearSort &&
+    sourcesPending;
+
+  // Show a clearly labelled preview from sources that have responded.
+  // The final globally merged year order is built after every source settles.
   const currentPage = state.pages[state.displayPage - 1] ||
-    (state.displayPage === 1 && state.sort === "relevance"
+    (state.displayPage === 1 &&
+      (state.sort === "relevance" || provisionalYearPreview)
       ? sortArticleList(state.pendingArticles).slice(0, DISPLAY_PAGE_SIZE)
       : []);
   const sourceCounts = state.sources.map(source => {
@@ -2193,6 +2206,14 @@ function renderResults() {
     currentPage.length + " artikel pada halaman ini · " +
     sourceCounts.join(" · ")
   ));
+
+  if (provisionalYearPreview) {
+    section.appendChild(el(
+      "p",
+      "notice",
+      "Pratinjau sementara: artikel dari sumber yang sudah merespons ditampilkan berdasarkan tahun. Urutan gabungan final akan diperbarui setelah semua sumber selesai dimuat."
+    ));
+  }
 
   const failures = state.sources.filter(source => state.bySource[source].error);
   if (
