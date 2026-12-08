@@ -646,8 +646,15 @@ function validDOI(value) {
 }
 
 function normalizePMID(value) {
-  const text = String(value || "")
-    .trim()
+  let text = String(value || "").trim();
+
+  // OpenAlex represents external PMIDs as PubMed URLs in ids.pmid.
+  const urlMatch = text.match(
+    /^https?:\/\/(?:www\.)?pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)(?:\/|$)/i
+  );
+  if (urlMatch) text = urlMatch[1];
+
+  text = text
     .replace(/^PMID\s*:\s*/i, "")
     .replace(/\/+$/, "");
 
@@ -658,14 +665,22 @@ function normalizePMID(value) {
 }
 
 function normalizePMCID(value) {
-  const text = String(value || "")
-    .trim()
+  let text = String(value || "").trim();
+
+  // Accept canonical PMC accessions as well as NCBI/PMC article URLs.
+  const urlMatch = text.match(
+    /^https?:\/\/(?:www\.)?(?:ncbi\.nlm\.nih\.gov\/pmc\/articles|pmc\.ncbi\.nlm\.nih\.gov\/articles)\/(?:PMC)?(\d+)(?:\.\d+)?(?:\/|$)/i
+  );
+  if (urlMatch) text = urlMatch[1];
+
+  text = text
     .replace(/^PMCID\s*:\s*/i, "")
     .replace(/\/+$/, "")
     .replace(/^PMC/i, "");
 
-  if (!/^\d+$/.test(text)) return "";
-  return text.replace(/^0+(?=\d)/, "");
+  const accession = text.match(/^(\d+)(?:\.\d+)?$/);
+  if (!accession) return "";
+  return accession[1].replace(/^0+(?=\d)/, "");
 }
 
 function extractPMIDIdentifier(value) {
@@ -1454,6 +1469,7 @@ function mapArticle(item,source){
   const doiCandidates = [
     a.doi,
     a.DOI,
+    a.ids?.doi,
     ...asArray(a.articleids).filter(x => x?.idtype === "doi").map(x => x?.value),
     ...asArray(a.identifier)
       .filter(x => String(x?.type || "").toLowerCase() === "doi")
@@ -1475,6 +1491,7 @@ function mapArticle(item,source){
 
   const pmcidCandidates = [
     a.pmcid,
+    a.ids?.pmcid,
     ...asArray(a.articleids)
       .filter(x => String(x?.idtype || "").toLowerCase() === "pmc")
       .map(x => x?.value)
