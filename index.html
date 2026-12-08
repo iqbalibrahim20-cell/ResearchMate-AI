@@ -1992,7 +1992,7 @@ async function checkFullText(article){
   article.fullTextChecking=true;article.accessNote="Memeriksa metadata full text di Europe PMC...";render();
   try{
     const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:"5"});
-    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
+    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),EUROPE_PMC_TIMEOUT_MS,"Europe PMC");
     const rows=asArray(d?.resultList?.result);
     const match=rows.find(x=>(article.pmid&&String(x?.pmid||"")===String(article.pmid))||(article.doi&&normalizeDOI(x?.doi||"").toLowerCase()===article.doi.toLowerCase()))
       ||rows.find(x=>normalizeTitle(x?.title||"")===normalizeTitle(article.title)&&(!yearOf(article.year)||!yearOf(x?.pubYear)||yearOf(article.year)===yearOf(x?.pubYear)));
