@@ -541,6 +541,9 @@ const DISPLAY_PAGE_SIZE = 20;
 // Bound slow sources so one stalled provider cannot hold a search for over a minute.
 const REQUEST_TIMEOUT_MS = 15000;
 const PUBMED_REQUEST_TIMEOUT_MS = 24000;
+// Europe PMC is accessed directly from the browser and can respond more slowly.
+// Keep this longer timeout isolated so other databases remain fast.
+const EUROPE_PMC_TIMEOUT_MS = 25000;
 const DOI_TIMEOUT_MS = 20000;
 
 const form = document.getElementById("searchForm");
@@ -1356,7 +1359,7 @@ async function fetchPage(source,item,id){
     if(state.sort==="year-desc"||state.sort==="year-asc"){
       p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
-    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),REQUEST_TIMEOUT_MS,"Europe PMC");
+    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),EUROPE_PMC_TIMEOUT_MS,"Europe PMC");
     if(id!==requestId)return null;
     const rows=asArray(d?.resultList?.result),total=Number(d?.hitCount||0),nextCursor=String(d?.nextCursorMark||"");
     return {results:rows,count:total,meta:{count:total,next_cursor:nextCursor,has_more:Boolean(nextCursor&&nextCursor!==cursorMark&&rows.length)}};
