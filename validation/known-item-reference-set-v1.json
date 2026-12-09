@@ -1,11 +1,10 @@
 {
   "benchmark_id": "RESEARCHMATE-CLINICAL-SEARCH-V1",
-  "candidate_set_id": "RESEARCHMATE-SEED-PILOT-V1",
   "version": "1.0.0",
   "created_at": "2026-12-09",
-  "status": "provisional_candidate_not_yet_frozen",
-  "purpose": "Independent candidate seed pool for the first five clinical benchmark cases. This file is not a gold-standard set and must not be used for final source-specific retrieval scoring until human reviewers approve the topic fit and verify provider-specific indexing.",
-  "selection_method": "Candidates were located through direct PubMed bibliographic records and independent PubMed searches, not selected from ResearchMate result rankings. Bibliographic fields shown here were checked against PubMed records on 2026-12-09. Each candidate still requires reviewer confirmation and suitability approval.",
+  "status": "provisional_reference_set_not_yet_frozen",
+  "purpose": "Known-item reference article set for testing whether ResearchMate can retrieve independently identified scholarly records. This set is used only for validation; it is not imported by the live application, is not an article allowlist, and does not restrict what users may search for or which matching records may be returned by the connected databases.",
+  "selection_method": "Reference articles were located through direct PubMed bibliographic records and independent PubMed searches, not selected from ResearchMate result rankings. Bibliographic fields shown here were checked against PubMed records on 2026-12-09. Each article still requires reviewer confirmation and provider-specific indexing checks before use in source-specific scoring.",
   "source_eligibility_policy": {
     "statuses": [
       "present",
@@ -19,22 +18,23 @@
       "not_assessed": "No provider-specific presence check has yet been performed.",
       "uncertain": "A lookup was attempted but the result is ambiguous, incomplete, or cannot establish presence/absence."
     },
-    "current_baseline": "All candidates are confirmed present in PubMed because their PubMed records were independently checked. OpenAlex, Europe PMC, and DOAJ have not been checked in this pilot. A PMCID alone must not be treated as proof that ResearchMate's Europe PMC integration retrieves the record.",
-    "scoring_rule": "Calculate a source-specific known-item retrieval rate only over candidates with source_presence[provider] === 'present'. Candidates marked absent are outside that provider's denominator. not_assessed and uncertain candidates are unresolved and must not be counted as retrieval misses. If too few seeds are confirmed present, do not publish a provider-specific score."
+    "current_baseline": "All 20 reference articles are confirmed present in PubMed because their PubMed records were independently checked. OpenAlex, Europe PMC, and DOAJ have not been checked in this pilot. A PMCID alone must not be treated as proof that ResearchMate's Europe PMC integration retrieves the record.",
+    "scoring_rule": "Calculate a source-specific known-item reference retrieval rate only over reference articles with source_presence[provider] === 'present'. Articles marked absent are outside that provider's denominator. not_assessed and uncertain articles are unresolved and must not be counted as retrieval misses. If too few references are confirmed present, do not publish a provider-specific score."
   },
   "reviewer_workflow": [
-    "Review the question scope and expected concepts for each case.",
-    "Check each title, publication year, DOI, PMID, PMCID, and publication type against the original PubMed record and publisher/PMC record when available.",
-    "Check each candidate's presence independently in OpenAlex, PubMed, Europe PMC, and DOAJ; record evidence and date for each provider.",
-    "Mark each candidate accepted, rejected, or needs_revision before freezing the set.",
-    "Keep boundary_probe items separate from positive retrieval seeds; they test scope specificity and should not inflate positive seed retrieval.",
+    "Review the benchmark question scope and expected concepts for each test case.",
+    "Check each reference article title, publication year, DOI/PMID/PMCID, publication type, and original record URL.",
+    "Check each article's presence independently in OpenAlex, PubMed, Europe PMC, and DOAJ; record evidence and date for each provider.",
+    "Mark each reference article accepted, rejected, or needs_revision before freezing the reference set.",
+    "Keep boundary_probe articles separate from positive retrieval references; they test whether a query can avoid out-of-scope records and must not inflate positive retrieval scoring.",
     "Freeze an approved version only after at least two reviewers agree, or after a documented single-reviewer adjudication process."
   ],
-  "candidates": [
+  "reference_set_id": "RESEARCHMATE-KNOWN-ITEM-REFERENCE-V1",
+  "articles": [
     {
-      "seed_id": "NUTR-01-S01",
+      "reference_id": "NUTR-01-R01",
       "case_id": "NUTR-01",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Guidelines for Medical Nutrition Therapy in Gestational Diabetes Mellitus: Systematic Review and Critical Appraisal",
       "publication_year": 2019,
       "publication_date": "2019-08",
@@ -46,7 +46,6 @@
       "reviewer_note": "Periksa apakah benchmark ingin mencakup appraisal pedoman atau hanya intervensi nutrisi.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/31201104/",
       "doi_resolver_url": "https://doi.org/10.1016/j.jand.2019.04.002",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -65,12 +64,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-01-S02",
+      "reference_id": "NUTR-01-R02",
       "case_id": "NUTR-01",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Effects of Dietary Approaches and Exercise Interventions on Gestational Diabetes Mellitus: A Systematic Review and Bayesian Network Meta-analysis",
       "publication_year": 2024,
       "publication_date": "2024-12",
@@ -82,7 +82,6 @@
       "reviewer_note": "Exercise merupakan komponen gabungan; reviewer perlu menilai apakah batas topik khusus nutrisi perlu dipersempit.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/39481539/",
       "doi_resolver_url": "https://doi.org/10.1016/j.advnut.2024.100330",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -101,12 +100,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-01-S03",
+      "reference_id": "NUTR-01-R03",
       "case_id": "NUTR-01",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Reduced-energy diet in women with gestational diabetes: the dietary intervention in gestational diabetes DiGest randomized clinical trial",
       "publication_year": 2025,
       "publication_date": "2025-02-19",
@@ -114,11 +114,10 @@
       "doi": "10.1038/s41591-024-03356-1",
       "pmid": "39972237",
       "pmcid": "PMC11839452",
-      "relevance_rationale": "Uji acak intervensi diet pada perempuan dengan GDM; seed langsung untuk intervensi diet dan luaran kehamilan.",
+      "relevance_rationale": "Uji acak intervensi diet pada perempuan dengan GDM; artikel acuan langsung untuk intervensi diet dan luaran kehamilan.",
       "reviewer_note": "Populasi penelitian memiliki BMI ≥25 kg/m²; jangan digeneralisasi otomatis ke semua GDM.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/39972237/",
       "doi_resolver_url": "https://doi.org/10.1038/s41591-024-03356-1",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -137,12 +136,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-01-S04",
+      "reference_id": "NUTR-01-R04",
       "case_id": "NUTR-01",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Comparative efficacy of dietary interventions for glycemic control and pregnancy outcomes in gestational diabetes: a network meta-analysis of randomized controlled trials",
       "publication_year": 2025,
       "publication_date": "2025-05-19",
@@ -154,7 +154,6 @@
       "reviewer_note": "Pastikan artikel tidak dipilih hanya karena kata kunci; tinjau metode dan populasi untuk kesesuaian pertanyaan.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/40458173/",
       "doi_resolver_url": "https://doi.org/10.3389/fendo.2025.1512493",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -173,12 +172,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-01-S05",
+      "reference_id": "NUTR-01-R05",
       "case_id": "NUTR-01",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Effects of Different Nutritional Strategies on the Prevention and Management of Gestational Diabetes Mellitus: A Systematic Review and Network Meta-Analysis",
       "publication_year": 2026,
       "publication_date": "2026-08-18",
@@ -190,7 +190,6 @@
       "reviewer_note": "Topik mencakup prevention dan management; pisahkan subpopulasi high-risk vs GDM terdiagnosis bila benchmark menilai keduanya.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/42651362/",
       "doi_resolver_url": "https://doi.org/10.3390/healthcare14162593",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -209,12 +208,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-02-S01",
+      "reference_id": "NUTR-02-R01",
       "case_id": "NUTR-02",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Calcium for pre-eclampsia prevention: A systematic review and network meta-analysis to guide personalised antenatal care",
       "publication_year": 2022,
       "publication_date": "2022-10",
@@ -226,7 +226,6 @@
       "reviewer_note": "Perhatikan subgroup asupan kalsium awal dan risiko pre-eklampsia; hasilnya bukan efek seragam untuk semua populasi.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/35596262/",
       "doi_resolver_url": "https://doi.org/10.1111/1471-0528.17222",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -245,12 +244,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-02-S02",
+      "reference_id": "NUTR-02-R02",
       "case_id": "NUTR-02",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Association between calcium supplementation and gestational hypertension, and preeclampsia: A Meta-analysis of 26 randomized controlled trials",
       "publication_year": 2023,
       "publication_date": "2023",
@@ -259,10 +259,9 @@
       "pmid": "38013011",
       "pmcid": null,
       "relevance_rationale": "Meta-analysis 26 RCT yang menilai kalsium dan risiko gestational hypertension/pre-eclampsia.",
-      "reviewer_note": "DOI dan detail jurnal belum terverifikasi dalam pencatatan awal; reviewer wajib melengkapi/memeriksa sebelum seed dibekukan.",
+      "reviewer_note": "DOI dan detail jurnal belum terverifikasi dalam pencatatan awal; reviewer wajib melengkapi/memeriksa sebelum artikel acuan dibekukan.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/38013011/",
       "doi_resolver_url": null,
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -281,12 +280,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-02-S03",
+      "reference_id": "NUTR-02-R03",
       "case_id": "NUTR-02",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Effectiveness of calcium supplementation in the prevention of gestational hypertension: A systematic review and meta-analysis of randomised controlled trials",
       "publication_year": 2024,
       "publication_date": "2024-12",
@@ -295,10 +295,9 @@
       "pmid": "39608269",
       "pmcid": null,
       "relevance_rationale": "Systematic review/meta-analysis RCT suplementasi kalsium untuk pencegahan gestational hypertension dan luaran pre-eklampsia.",
-      "reviewer_note": "Abstrak melaporkan sebagian besar studi berisiko bias tinggi; seed dipakai untuk retrieval, bukan dianggap rekomendasi klinis.",
+      "reviewer_note": "Abstrak melaporkan sebagian besar studi berisiko bias tinggi; artikel acuan dipakai untuk retrieval, bukan dianggap rekomendasi klinis.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/39608269/",
       "doi_resolver_url": "https://doi.org/10.1016/j.preghy.2024.101174",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -317,12 +316,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-03-S01",
+      "reference_id": "NUTR-03-R01",
       "case_id": "NUTR-03",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Daily oral iron supplementation during pregnancy",
       "publication_year": 2024,
       "publication_date": "2024-08-15",
@@ -334,7 +334,6 @@
       "reviewer_note": "Intervensi bersifat pencegahan/antenatal umum, tidak hanya terapi IDA yang sudah terdiagnosis.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/39145520/",
       "doi_resolver_url": "https://doi.org/10.1002/14651858.CD004736.pub6",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -353,12 +352,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-03-S02",
+      "reference_id": "NUTR-03-R02",
       "case_id": "NUTR-03",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Screening and Supplementation for Iron Deficiency and Iron Deficiency Anemia During Pregnancy: Updated Evidence Report and Systematic Review for the US Preventive Services Task Force",
       "publication_year": 2024,
       "publication_date": "2024-09-17",
@@ -370,7 +370,6 @@
       "reviewer_note": "Fokus pertanyaan review mencakup skrining dan suplementasi; reviewer perlu mencatat outcome dan intervensi yang cocok.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/39163033/",
       "doi_resolver_url": "https://doi.org/10.1001/jama.2024.13546",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -389,12 +388,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-03-S03",
+      "reference_id": "NUTR-03-R03",
       "case_id": "NUTR-03",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Intravenous vs Oral Iron for Treating Iron Deficiency Anemia in Pregnancy: A Systematic Review and Meta-Analysis",
       "publication_year": 2026,
       "publication_date": "2026-09-01",
@@ -406,7 +406,6 @@
       "reviewer_note": "Ini untuk pengobatan IDA yang sudah ada, bukan profilaksis suplementasi rutin.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/42776532/",
       "doi_resolver_url": "https://doi.org/10.1001/jamanetworkopen.2026.30657",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -425,12 +424,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-03-S04",
+      "reference_id": "NUTR-03-R04",
       "case_id": "NUTR-03",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Intravenous versus Oral Iron for Iron-Deficiency Anemia in Pregnancy (IVIDA): A Randomized Controlled Trial",
       "publication_year": 2022,
       "publication_date": "2022-06",
@@ -442,7 +442,6 @@
       "reviewer_note": "Periksa populasi, derajat anemia, regimen dan ukuran sampel; bukan pengganti review yang lebih luas.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/34839481/",
       "doi_resolver_url": "https://doi.org/10.1055/s-0041-1740003",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -461,12 +460,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-03-S05",
+      "reference_id": "NUTR-03-R05",
       "case_id": "NUTR-03",
-      "seed_kind": "boundary_probe",
+      "reference_role": "boundary_probe",
       "title": "Iron supplements in pregnant women with normal iron status: A systematic review and meta-analysis",
       "publication_year": 2023,
       "publication_date": "2023-09",
@@ -475,10 +475,9 @@
       "pmid": "37403900",
       "pmcid": "PMC10407016",
       "relevance_rationale": "Artikel pembanding batas topik: suplementasi pada perempuan hamil dengan status besi normal, bukan populasi IDA yang sudah terdiagnosis.",
-      "reviewer_note": "Jangan dihitung sebagai positive seed untuk query IDA; gunakan untuk menguji apakah query atau reviewer secara keliru memperluas populasi.",
+      "reviewer_note": "Jangan dihitung sebagai positive artikel acuan untuk query IDA; gunakan untuk menguji apakah query atau reviewer secara keliru memperluas populasi.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/37403900/",
       "doi_resolver_url": "https://doi.org/10.1111/aogs.14607",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -497,12 +496,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-04-S01",
+      "reference_id": "NUTR-04-R01",
       "case_id": "NUTR-04",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "GLIM criteria for the diagnosis of malnutrition - A consensus report from the global clinical nutrition community",
       "publication_year": 2019,
       "publication_date": "2019-02",
@@ -514,7 +514,6 @@
       "reviewer_note": "Bukan studi validasi tunggal dan bukan intervensi nutrisi; klasifikasikan jenis publikasi dengan tepat.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/30920778/",
       "doi_resolver_url": "https://doi.org/10.1002/jcsm.12383",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -533,12 +532,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-04-S02",
+      "reference_id": "NUTR-04-R02",
       "case_id": "NUTR-04",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "GLIM criteria for malnutrition diagnosis of hospitalized patients presents satisfactory criterion validity: A prospective cohort study",
       "publication_year": 2021,
       "publication_date": "2021-06",
@@ -550,7 +550,6 @@
       "reviewer_note": "Populasi hospitalisasi cukup sesuai; periksa setting dan generalisasi populasi studi.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/33487504/",
       "doi_resolver_url": "https://doi.org/10.1016/j.clnu.2021.01.009",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -569,12 +568,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-04-S03",
+      "reference_id": "NUTR-04-R03",
       "case_id": "NUTR-04",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Validation of GLIM criteria for hospital malnutrition diagnosis by comparison of three different anthropometric approaches to evaluate reduced muscle mass: a prospective cohort study",
       "publication_year": 2024,
       "publication_date": "2024-12-05",
@@ -586,7 +586,6 @@
       "reviewer_note": "Abstrak menyebut pasien non-ICU; jangan digeneralisasi ke pasien kritis tanpa bukti tambahan.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/39703335/",
       "doi_resolver_url": "https://doi.org/10.3389/fnut.2024.1438158",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -605,12 +604,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-05-S01",
+      "reference_id": "NUTR-05-R01",
       "case_id": "NUTR-05",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "ESPEN practical and partially revised guideline: Clinical nutrition in the intensive care unit",
       "publication_year": 2023,
       "publication_date": "2023-09",
@@ -622,7 +622,6 @@
       "reviewer_note": "Pedoman mencakup nutrisi ICU lebih luas; tidak semua subbagian membahas dosis protein.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/37517372/",
       "doi_resolver_url": "https://doi.org/10.1016/j.clnu.2023.07.011",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -641,12 +640,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-05-S02",
+      "reference_id": "NUTR-05-R02",
       "case_id": "NUTR-05",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "The effect of higher protein dosing in critically ill patients with high nutritional risk (EFFORT Protein): an international, multicentre, pragmatic, registry-based randomised trial",
       "publication_year": 2023,
       "publication_date": "2023-02-18",
@@ -658,7 +658,6 @@
       "reviewer_note": "Periksa erratum/koreksi dan interpretasi subgroup AKI; jangan menyimpulkan bahwa dosis protein tinggi selalu bermanfaat.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/36708732/",
       "doi_resolver_url": "https://doi.org/10.1016/S0140-6736(22)02469-2",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -677,12 +676,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-05-S03",
+      "reference_id": "NUTR-05-R03",
       "case_id": "NUTR-05",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Augmented Enteral Protein During Critical Illness: The TARGET Protein Randomized Clinical Trial",
       "publication_year": 2025,
       "publication_date": "2025-07-22",
@@ -694,7 +694,6 @@
       "reviewer_note": "Baca desain cluster crossover dan outcome primer; jangan menyamakan protein yang diresepkan dengan yang benar-benar diterima tanpa cek metode.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/40495743/",
       "doi_resolver_url": "https://doi.org/10.1001/jama.2025.9110",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -713,12 +712,13 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     },
     {
-      "seed_id": "NUTR-05-S04",
+      "reference_id": "NUTR-05-R04",
       "case_id": "NUTR-05",
-      "seed_kind": "positive_candidate",
+      "reference_role": "positive_reference",
       "title": "Optimal delivery of enteral protein in the critically ill: A systematic review and meta-analysis of randomised controlled trials",
       "publication_year": 2026,
       "publication_date": "2026-06",
@@ -730,7 +730,6 @@
       "reviewer_note": "Perhatikan hasil subgroup AKI dan tanggal pencarian studi yang berakhir 2 Juli 2025; ini bukan bukti semua studi hingga 2026.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/42048978/",
       "doi_resolver_url": "https://doi.org/10.1016/j.clnu.2026.106665",
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -749,7 +748,8 @@
         "pubmed": "2026-12-09",
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     }
   ]
 }

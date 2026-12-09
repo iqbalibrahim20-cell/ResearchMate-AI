@@ -39,35 +39,39 @@ Jalankan setiap varian pada setiap sumber secara terpisah, lalu pada mode gabung
 - Simpan query preview dan tautan rekaman asal. Jangan hanya menyalin judul.
 - Jangan memasukkan data pasien, identitas pribadi, atau informasi klinis rahasia ke dalam query.
 
-## 3. Penyusunan seed set (artikel acuan)
+## 3. Artikel acuan pengujian (known-item reference set)
 
-Seed set adalah kumpulan artikel relevan yang dipilih secara independen sebelum hasil ResearchMate dinilai. Untuk setiap topik, target awal **3–5 artikel acuan** dengan variasi tipe publikasi yang memang sesuai dengan pertanyaan, misalnya systematic review, guideline, RCT, kohort, atau studi diagnostik.
+Artikel acuan pengujian adalah publikasi yang identitasnya sudah diketahui dan dipilih secara independen untuk menguji apakah ResearchMate dapat menemukannya kembali. Kumpulan ini disebut *known-item reference set*.
 
-Prinsip pemilihan:
+**Penting: daftar artikel acuan bukan batas pencarian ResearchMate.** Daftar ini hanya dipakai oleh protokol evaluasi. Aplikasi produksi tidak mengimpor atau menggunakan daftar ini untuk menyaring hasil. Ketika pengguna menjalankan pencarian, ResearchMate tetap meminta rekaman yang cocok dari database terpilih dan dapat menampilkan artikel mana pun yang memenuhi query serta aturan sumber, filter, pagination, dan batas teknis yang sedang berlaku. Artikel yang tidak tercantum dalam daftar acuan tetap boleh dan diharapkan muncul.
 
-1. Cari artikel melalui sumber bibliografi atau pedoman yang kredibel secara independen dari hasil ResearchMate.
+Untuk setiap topik, target awal **3–5 artikel acuan** dengan variasi tipe publikasi yang sesuai, misalnya systematic review, guideline, RCT, kohort, atau studi diagnostik. Daftar referensi bukan daftar seluruh literatur relevan dan bukan gold standard yang sudah tervalidasi.
+
+Prinsip penyusunan:
+
+1. Pilih artikel dari sumber bibliografi atau pedoman yang kredibel secara independen dari hasil peringkat ResearchMate.
 2. Pastikan judul, penulis, tahun, DOI/PMID/PMCID, dan tautan rekaman asal benar.
-3. Catat alasan mengapa artikel merupakan acuan untuk topik tersebut.
-4. Jangan memilih seed hanya karena artikel mudah ditemukan oleh ResearchMate.
-5. Bila memungkinkan, dua penilai meninjau seed set secara independen dan menyepakati relevansinya sebelum pengujian.
-6. Seed set harus dibekukan sebelum hasil pencarian dinilai. Setiap perubahan setelah pengujian harus diberi versi dan alasan.
+3. Catat alasan mengapa artikel tersebut menjadi acuan untuk pertanyaan uji.
+4. Jangan memilih artikel hanya karena artikel itu mudah ditemukan oleh ResearchMate.
+5. Bila memungkinkan, dua penilai memeriksa kesesuaian artikel secara independen sebelum pengujian.
+6. Bekukan versi reference set sebelum hasil pencarian dinilai. Setiap perubahan setelah pengujian harus diberi versi dan alasan.
 
-Seed set **bukan** daftar seluruh artikel relevan. Karena itu, metriknya disebut *known-item/seed retrieval rate*, bukan recall absolut.
+Reference set mengukur *known-item retrieval*, bukan recall absolut. Keberhasilan menemukan artikel acuan tidak membuktikan bahwa seluruh artikel relevan telah ditemukan; kegagalan menemukan satu artikel acuan juga perlu ditelusuri menurut sumber, indexing, query, filter, dan pagination.
 
-### Kelayakan seed per database
+### Kelayakan artikel acuan per database
 
-Sebelum menghitung retrieval rate, verifikasi apakah setiap seed memang terindeks pada setiap database yang diuji. Catat status per seed dan per provider:
+Sebelum menghitung retrieval rate, verifikasi apakah setiap artikel acuan memang terindeks pada setiap database yang diuji. Catat status per artikel dan per provider:
 
-- `present`: rekaman yang sama ditemukan secara eksplisit di indeks provider melalui DOI/PMID/identifier atau direct-record lookup.
+- `present`: rekaman artikel yang sama ditemukan secara eksplisit di indeks provider melalui DOI/PMID/identifier atau direct-record lookup.
 - `absent`: pemeriksaan identifier/rekaman provider dilakukan dan menunjukkan artikel tidak ada di indeks provider tersebut.
 - `not_assessed`: belum diperiksa pada provider tersebut.
 - `uncertain`: pemeriksaan tidak konklusif, gagal, atau metadata tidak cukup untuk memastikan identitas.
 
-Hanya seed berstatus `present` yang masuk denominator *source-specific known-item retrieval rate*. Seed yang terkonfirmasi `absent` tidak boleh dianggap sebagai retrieval miss provider tersebut. Status `not_assessed` dan `uncertain` juga tidak boleh dihitung sebagai miss; selesaikan pemeriksaan atau laporkan metrik provider sebagai belum dapat dinilai.
+Hanya artikel acuan berstatus `present` yang masuk denominator *source-specific known-item retrieval rate*. Artikel yang terkonfirmasi `absent` tidak boleh dianggap sebagai retrieval miss provider tersebut. Status `not_assessed` dan `uncertain` juga tidak boleh dihitung sebagai miss; selesaikan pemeriksaan atau laporkan metrik provider sebagai belum dapat dinilai.
 
 Ini penting karena cakupan OpenAlex, PubMed, Europe PMC, dan DOAJ berbeda. Keberadaan PMCID tidak otomatis membuktikan bahwa integrasi Europe PMC di aplikasi telah mengambil record tersebut, dan jurnal open-access tidak otomatis membuktikan bahwa artikelnya terdaftar di DOAJ.
 
-Paket pilot awal tersedia di `validation/seed-set-pilot-v1.json`. Semua item di dalamnya adalah kandidat sementara yang ditemukan melalui rekaman PubMed independen, bukan hasil peringkat ResearchMate. Statusnya belum dibekukan; DOI/PMID, relevansi topik, jenis publikasi, dan kelayakan per provider wajib ditinjau sebelum dipakai sebagai seed positif. Item bertipe `boundary_probe` dipakai menguji ketepatan batas topik, bukan sebagai seed positif pada perhitungan retrieval.
+Daftar awal tersedia di `validation/known-item-reference-set-v1.json`. Daftar ini berisi 20 artikel acuan sementara untuk lima dari 20 topik benchmark. Semua ditemukan dari rekaman PubMed independen, bukan dari hasil peringkat ResearchMate. Statusnya belum dibekukan; identitas bibliografi, relevansi topik, jenis publikasi, dan keberadaan di masing-masing provider wajib ditinjau sebelum menghitung retrieval rate. Item bertipe `boundary_probe` dipakai menguji ketepatan batas topik dan tidak dimasukkan ke perhitungan retrieval positif.
 
 ## 4. Penilaian relevansi hasil
 
@@ -93,13 +97,13 @@ P@k = \frac{\text{jumlah artikel relevant pada posisi 1 sampai k}}{\text{jumlah 
 
 Laporkan juga jumlah label *unclear* dan jumlah hasil yang belum dinilai. Bila hasil yang tersedia kurang dari k, denominator adalah jumlah hasil yang tersedia dan dinilai; laporkan nilai denominator agar pembaca tidak salah menafsirkan angka.
 
-### B. Known-item / seed retrieval rate
+### B. Known-item reference retrieval rate
 
 \[
-\text{Seed retrieval rate} = \frac{\text{jumlah seed unik yang ditemukan}}{\text{jumlah seed valid dalam seed set}}
+\text{Known-item retrieval rate} = \frac{\text{artikel acuan terverifikasi yang ditemukan}}{\text{artikel acuan yang terkonfirmasi terindeks pada provider}}
 \]
 
-Sebuah seed dianggap ditemukan bila DOI, PMID, PMCID, atau identitas rekaman lain yang tervalidasi cocok. Kecocokan judul saja harus diperiksa manual. Nilai ini mengukur kemampuan menemukan artikel acuan yang sudah diketahui, **bukan** proporsi seluruh literatur relevan yang berhasil ditemukan. Hitung terpisah per provider dan hanya gunakan seed positif yang status keterindeksannya `present` pada provider tersebut. Jika belum ada denominator yang tervalidasi, tulis `not assessable`, bukan 0%. Item `boundary_probe` tidak dimasukkan ke numerator maupun denominator positive-seed retrieval.
+Artikel acuan dianggap ditemukan bila DOI, PMID, PMCID, atau identitas rekaman lain yang tervalidasi cocok. Kecocokan judul saja harus diperiksa manual. Nilai ini mengukur kemampuan menemukan kembali artikel yang sudah diketahui, **bukan** proporsi seluruh literatur relevan yang berhasil ditemukan. Hitung terpisah per provider dan hanya gunakan artikel acuan positif yang status keterindeksannya `present` pada provider tersebut. Jika denominator belum tervalidasi, tulis `not assessable`, bukan 0%. Item `boundary_probe` tidak dimasukkan ke numerator maupun denominator retrieval positif.
 
 ### C. Duplikasi lintas sumber
 
@@ -125,7 +129,7 @@ Tampilkan sekurang-kurangnya:
 
 - tabel hasil per topik × sumber;
 - P@10, P@20, dan jumlah *unclear*;
-- seed retrieval rate beserta jumlah seed yang dipakai;
+- known-item retrieval rate beserta jumlah artikel acuan yang dipakai;
 - duplicate prevalence dan false merge yang ditemukan;
 - akurasi identifier;
 - proporsi request complete/partial/failed dan alasan kegagalan;
@@ -147,11 +151,11 @@ Kriteria minimum yang bersifat non-kompromi:
 - tidak ada false merge yang diketahui dibiarkan tanpa penanganan;
 - dokumentasi menyatakan cakupan dan keterbatasan sumber.
 
-Setelah baseline, buat daftar prioritas perbaikan berdasarkan dampak: query salah, artikel seed tidak ditemukan, hasil tidak relevan karena pemetaan istilah, salah identitas artikel, duplikasi, atau kegagalan upstream.
+Setelah baseline, buat daftar prioritas perbaikan berdasarkan dampak: query salah, artikel acuan tidak ditemukan, hasil tidak relevan karena pemetaan istilah, salah identitas artikel, duplikasi, atau kegagalan upstream.
 
 ## 8. Pengulangan dan reproduksibilitas
 
-Setiap pengujian harus memiliki ID run. Simpan salinan benchmark, seed set, hasil penilaian, konfigurasi, dan versi aplikasi/Worker. Setelah perubahan parser, query translation, deduplikasi, atau integrasi sumber, ulangi kasus yang terdampak dan sebagian kasus kontrol yang tidak berubah.
+Setiap pengujian harus memiliki ID run. Simpan salinan benchmark, reference set, hasil penilaian, konfigurasi, dan versi aplikasi/Worker. Setelah perubahan parser, query translation, deduplikasi, atau integrasi sumber, ulangi kasus yang terdampak dan sebagian kasus kontrol yang tidak berubah.
 
 Jangan menyimpulkan bahwa perubahan meningkatkan kualitas hanya dari satu pencarian langsung. Bandingkan run sebelum/sesudah dengan query, filter, waktu, serta prosedur yang sama sejauh mungkin.
 
@@ -161,4 +165,4 @@ Jangan menyimpulkan bahwa perubahan meningkatkan kualitas hanya dari satu pencar
 - Template catatan run: `validation/results-template.json`
 - Instruksi operasional: `validation/README.md`
 
-**Status saat dokumen dibuat:** protokol dan kasus uji awal disiapkan. Seed set, penilaian reviewer, hasil metrik, dan kesimpulan validasi belum diisi.
+**Status saat dokumen dibuat:** protokol dan kasus uji awal disiapkan. Artikel acuan, penilaian reviewer, hasil metrik, dan kesimpulan validasi belum diisi.
