@@ -29,7 +29,7 @@
     "Keep boundary_probe articles separate from positive retrieval references; they test whether a query can avoid out-of-scope records and must not inflate positive retrieval scoring.",
     "Freeze an approved version only after at least two reviewers agree, or after a documented single-reviewer adjudication process."
   ],
-  "reference_set_id": "RESEARCHMATE-SEED-PILOT-V1",
+  "reference_set_id": "RESEARCHMATE-KNOWN-ITEM-REFERENCE-V1",
   "articles": [
     {
       "reference_id": "NUTR-01-R01",
