@@ -53,7 +53,7 @@ Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul 
 
 ## Status reference set awal
 
-`known-item-reference-set-v1.json` berisi 20 artikel acuan pengujian sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Semua memiliki record PubMed yang diperiksa, tetapi status OpenAlex, Europe PMC, dan DOAJ masih `not_assessed`. Satu item adalah boundary probe dan bukan referensi positif. Jangan membekukan reference set sebelum review manusia dan pemeriksaan presence per provider selesai.
+`known-item-reference-set-v1.json` berisi 20 artikel acuan pengujian sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed dan OpenAlex yang terkonfirmasi; 19 terkonfirmasi di Europe PMC dan satu masih `uncertain`; 4 tercatat `present` di DOAJ, 15 `absent` dari indeks artikel DOAJ, dan satu `uncertain` karena DOI belum terverifikasi. Satu item adalah boundary probe dan bukan referensi positif. Seluruh artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
 
 ## Ruang lingkup
 
