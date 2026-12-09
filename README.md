@@ -185,3 +185,6 @@ ResearchMate AI is an educational and research-support project. It does not repl
 Built with curiosity, scientific integrity, and a commitment to traceable evidence.
 
 Maintained by Iqbal Ibrahim.
+
+
+The latest provider indexing audit is recorded in [validation/provider-presence-audit-2026-12-09.json](validation/provider-presence-audit-2026-12-09.json). It checks source indexing only; it is not a live-search retrieval score.
