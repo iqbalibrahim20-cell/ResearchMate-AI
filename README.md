@@ -30,6 +30,8 @@ Article search currently integrates four scholarly sources:
 
 Users can search a selected source or combine the available article-search sources. Results are retrieved from the source services; a record appearing in ResearchMate is not an endorsement of its quality.
 
+**Validation-only reference set:** The known-item articles linked below are used only to test retrieval. They are not a whitelist or limit on live searches. The application can return any matching records supplied by the selected databases, subject to their API coverage, query behavior, filters, pagination, and retrieval limits.
+
 ### 2. Query interpretation
 
 ResearchMate uses one shared, rule-based query parser in the frontend and Cloudflare Worker. It supports:
