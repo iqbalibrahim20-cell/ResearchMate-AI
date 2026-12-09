@@ -360,7 +360,7 @@ test("clinical nutrition queries expand to current 2026 MeSH descriptors", () =>
     "pubmed"
   );
   assert.match(criticalCareQuery, /"Critical Illness"\[MeSH Terms\]/);
-  assert.match(criticalCareQuery, /"Intensive Care Units"\[MeSH Terms\]/);
+  assert.match(criticalCareQuery, /"Critical Care"\[MeSH Terms\]/);
   assert.match(criticalCareQuery, /"Dietary Proteins"\[MeSH Terms\]/);
   assert.match(criticalCareQuery, /"Nutritional Support"\[MeSH Terms\]/);
   assert.match(criticalCareQuery, /"Enteral Nutrition"\[MeSH Terms\]/);
@@ -389,4 +389,16 @@ test("synonyms that map to the same concept are not duplicated in explicit OR", 
 test("exact phrase mode deliberately bypasses concept and MeSH expansion", () => {
   const query = buildSearchQuery("iron deficiency anemia", "pubmed", true);
   assert.equal(query, '"iron deficiency anemia"[Title/Abstract]');
+});
+
+
+test("critical care and intensive care units map to distinct MeSH headings", () => {
+  const query = buildSearchQuery("critical care OR ICU OR intensive care unit", "pubmed");
+  assert.match(query, /"Critical Care"\[MeSH Terms\]/);
+  assert.match(query, /"Intensive Care Units"\[MeSH Terms\]/);
+});
+
+test("protein dosing remains free text instead of being mislabeled dietary protein", () => {
+  const query = buildSearchQuery("protein dosing", "pubmed");
+  assert.doesNotMatch(query, /"Dietary Proteins"\[MeSH Terms\]/);
 });
