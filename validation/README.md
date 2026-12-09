@@ -6,7 +6,7 @@ Paket ini adalah alat kerja untuk menguji kualitas pencarian, bukan klaim bahwa 
 
 1. Baca `docs/PANDUAN_VALIDASI_ILMIAH.md`.
 2. Gunakan 20 kasus dalam `clinical-query-benchmark-v1.json`.
-3. Tinjau kandidat awal di `seed-set-pilot-v1.json` untuk lima kasus pertama. Kandidat tersebut berstatus provisional, belum menjadi gold standard, dan harus disetujui reviewer. Untuk kasus lain, kurasi 3–5 seed independen per kasus. Verifikasi identitas dan relevansinya sebelum membekukan seed set.
+3. Tinjau artikel acuan awal di `known-item-reference-set-v1.json` untuk lima kasus pertama. Artikel tersebut merupakan referensi uji sementara, belum menjadi gold standard, dan harus disetujui reviewer. Untuk kasus lain, pilih 3–5 artikel acuan independen per kasus. Verifikasi identitas dan relevansinya sebelum membekukan reference set.
 4. Gandakan `results-template.json` untuk setiap putaran uji; jangan menimpa data run sebelumnya.
 5. Jalankan broad, focused, dan phrase probe (bila tersedia) pada OpenAlex, PubMed, Europe PMC, DOAJ secara terpisah, lalu mode gabungan.
 6. Catat semua filter, query preview, status sumber, pagination, hasil, dan label relevansi.
@@ -25,14 +25,14 @@ Jangan ubah status `partial` menjadi `complete` hanya karena beberapa artikel te
 
 ## Disiplin pencatatan
 
-Simpan query mentah dan query preview per database. Catat DOI/PMID/PMCID serta tautan rekaman sumber, bukan judul saja. Untuk duplikasi, gunakan `dedupe_group` yang sama bagi rekaman yang merujuk ke artikel identik. Untuk seed, isi `seed_match_id` dengan ID seed yang benar-benar cocok setelah pemeriksaan identifier.
+Simpan query mentah dan query preview per database. Catat DOI/PMID/PMCID serta tautan rekaman sumber, bukan judul saja. Untuk duplikasi, gunakan `dedupe_group` yang sama bagi rekaman yang merujuk ke artikel identik. Untuk pencocokan artikel acuan, isi `reference_match_id` dengan ID referensi yang benar-benar cocok setelah pemeriksaan identifier.
 
-Template mencakup satu record contoh kosong sebagai petunjuk struktur. Hapus contoh itu sebelum memasukkan data run sesungguhnya.
+Template mencakup satu record contoh kosong sebagai petunjuk struktur. Reference set bukan allowlist artikel; tidak ada batas hasil aplikasi yang diturunkan dari file referensi ini. Hapus contoh itu sebelum memasukkan data run sesungguhnya.
 
 ## Ruang lingkup
 
 Hasil validasi hanya berlaku untuk benchmark, tanggal, build, konfigurasi, dan sumber yang benar-benar diuji. Hasil tidak membuktikan recall absolut, kelengkapan seluruh literatur, mutu metodologi artikel, atau validitas kesimpulan klinis.
 
-## Kandidat seed awal
+## Artikel acuan pengujian awal
 
-`seed-set-pilot-v1.json` berisi 20 kandidat untuk NUTR-01 sampai NUTR-05. Kandidat ditemukan melalui pencarian/rekaman PubMed independen dan bukan diambil dari hasil ranking ResearchMate. Semua sudah memiliki record PubMed yang diperiksa, tetapi status OpenAlex, Europe PMC, dan DOAJ masih `not_assessed`. Beberapa kandidat merupakan boundary probe, bukan seed positif. Jangan mengubah status menjadi frozen sebelum review manusia dan pemeriksaan presence per provider selesai.
+`known-item-reference-set-v1.json` berisi 20 kandidat untuk NUTR-01 sampai NUTR-05. Kandidat ditemukan melalui pencarian/rekaman PubMed independen dan bukan diambil dari hasil ranking ResearchMate. Semua sudah memiliki record PubMed yang diperiksa, tetapi status OpenAlex, Europe PMC, dan DOAJ masih `not_assessed`. Beberapa kandidat merupakan boundary probe, bukan seed positif. Jangan mengubah status menjadi frozen sebelum review manusia dan pemeriksaan presence per provider selesai.
