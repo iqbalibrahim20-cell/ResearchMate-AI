@@ -81,11 +81,11 @@ Workflow `Known-item first-page retrieval pilot` menguji lima topik pertama yang
 
 Workflow meniru konfigurasi halaman pertama frontend:
 - Tahun publikasi 2010 sampai tahun berjalan UTC; urutan terbaru lebih dahulu.
-- 20 kandidat awal untuk OpenAlex, PubMed, dan Europe PMC.
-- DOAJ mengambil sampai 100 kandidat relevansi, memfilter tahun, mengurutkan tahun secara lokal, lalu memilih 20 pertama.
+- Mengambil hingga 20 kandidat unik yang lolos aturan tahun untuk OpenAlex, PubMed, dan Europe PMC; jika rekaman dengan tahun tampilan di atas tahun berjalan tersaring, cursor berikutnya diambil untuk mengisi halaman pertama.
+- DOAJ mengambil sampai 100 kandidat relevansi, memfilter tahun, menghapus duplikat berbasis identifier, mengurutkan tahun secara lokal, lalu memilih 20 pertama.
 - OpenAlex dan PubMed dipanggil melalui Worker aktif ResearchMate; Europe PMC dan DOAJ dipanggil langsung ke API provider.
 
-Artikel acuan hanya dihitung ditemukan bila DOI atau PMID cocok secara persis tanpa konflik identifier kuat. Kecocokan judul/tahun saja tidak dihitung otomatis. Denominator setiap provider hanya mencakup `positive_reference` yang telah berstatus `present` di provider tersebut. Artikel berstatus `absent`, `uncertain`, `not_assessed`, dan `boundary_probe` tidak dihitung sebagai miss positif. Bila request gagal, retrieval rate untuk query tersebut menjadi `not scored`, bukan nol persen atau semua artikel dianggap hilang.
+Artikel acuan hanya dihitung ditemukan bila DOI atau PMID cocok secara persis tanpa konflik identifier kuat. Runner meniru filter frontend yang membuang rekaman dengan tahun tampilan lebih baru dari tahun UTC berjalan; untuk OpenAlex, PubMed, dan Europe PMC runner mengikuti cursor berikutnya sampai 20 artikel unik terkumpul atau provider kehabisan hasil. Kecocokan judul/tahun saja tidak dihitung otomatis. Denominator setiap provider hanya mencakup `positive_reference` yang telah berstatus `present` di provider tersebut. Artikel berstatus `absent`, `uncertain`, `not_assessed`, dan `boundary_probe` tidak dihitung sebagai miss positif. Bila request gagal atau pagination mencapai batas runner sebelum 20 hasil dapat dikumpulkan sementara provider masih memiliki hasil, retrieval rate untuk query tersebut menjadi `not scored` (`error` atau `incomplete`), bukan nol persen atau semua artikel dianggap hilang.
 
 Laporan per query disimpan sebagai artifact `known-item-first-page-retrieval-pilot` selama 30 hari dan ringkasan tampil pada tab GitHub Actions. JSON juga menyimpan judul, tahun, DOI, PMID, dan tautan dari setiap kandidat di halaman pertama agar reviewer dapat memeriksa mengapa artikel acuan tidak muncul. File JSON lokal workflow adalah `validation/known-item-retrieval-results-latest.json`; hasil yang telah ditinjau dapat diarsipkan dengan tanggal run tersendiri.
 
