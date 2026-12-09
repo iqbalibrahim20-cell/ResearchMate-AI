@@ -470,7 +470,7 @@
 
           <label class="check-field">
             <input id="openAccess" type="checkbox">
-            Open access / full text gratis saja
+            Open access menurut metadata tiap database
           </label>
 
         </div>
@@ -507,7 +507,7 @@
   Sumber data: OpenAlex, NCBI PubMed, Europe PMC, DOAJ, dan Crossref
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
-  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.08-r9</small>
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.09-r10</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
@@ -855,7 +855,7 @@ function showFilterLimitations() {
 
   if (state.sources.includes("doaj")) {
     if (state.exact) {
-      messages.push("Frasa persis DOAJ diperiksa lokal pada judul dan abstrak metadata. Rekaman tanpa abstrak hanya lolos bila frasa ditemukan pada judul.");
+      messages.push("Frasa persis DOAJ diperiksa lokal pada judul dan kata kunci metadata. Abstrak tidak digunakan karena query DOAJ pada aplikasi ini menelusuri bidang judul dan kata kunci.");
     }
     if (state.pubType) {
       messages.push("DOAJ tidak disertakan ketika filter jenis publikasi dipilih karena metadata artikelnya tidak membedakan kategori seperti artikel jurnal, review, bab buku, preprint, atau uji klinis secara andal. Hasil DOAJ dikesampingkan agar tidak salah dikategorikan.");
@@ -1352,11 +1352,18 @@ function matchesDOAJMetadataFilters(row) {
 
     const phraseWithBoundaries = " " + phrase + " ";
     const title = " " + normalizeTitle(article.title || "") + " ";
-    const abstract = " " + normalizeTitle(article.abstract || "") + " ";
+    const keywordValues = asArray(article.keywords).flatMap(entry => {
+      if (typeof entry === "string") return [entry];
+      if (!entry || typeof entry !== "object") return [];
+      return [entry.keyword, entry.name, entry.value].filter(value =>
+        typeof value === "string" && value.trim()
+      );
+    });
+    const keywords = " " + normalizeTitle(keywordValues.join(" ")) + " ";
 
     if (
       !title.includes(phraseWithBoundaries) &&
-      !abstract.includes(phraseWithBoundaries)
+      !keywords.includes(phraseWithBoundaries)
     ) {
       return false;
     }
@@ -1523,6 +1530,17 @@ function mapArticle(item,source){
     return {url,kind:pdf?"pdf":"fulltext",label:pdf?"Unduh PDF":"Buka full text",provider:"DOAJ / penerbit"};
   }).filter(Boolean);
   const journal=typeof a.journal==="string"?a.journal:(a.journal?.title||a.journal?.name||a.journalTitle||a.fulljournalname||a.source||a.primary_location?.source?.display_name||a.best_oa_location?.source?.display_name||"");
+  const hasArticleLevelOAFlag =
+    a.is_oa === true ||
+    a.is_open_access === true ||
+    a.open_access === true ||
+    a.open_access?.is_oa === true ||
+    a.isOpenAccess === "Y";
+  const openAccessEvidence = [];
+  if (source === "doaj") openAccessEvidence.push({ source, scope: "journal" });
+  if (hasArticleLevelOAFlag) openAccessEvidence.push({ source, scope: "article" });
+  if (accessLinks.length) openAccessEvidence.push({ source, scope: "link" });
+
   return {
     sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",authors,journal:journal||"Jurnal/sumber tidak tersedia",
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
@@ -1531,7 +1549,8 @@ function mapArticle(item,source){
     accessLinks:uniqueAccessLinks(accessLinks),
     abstract:a.abstractText||a.abstract||"",
     publicationType:source==="openalex"?(a.type||""):source==="pubmed"?asArray(a.pubtype).join(", "):source==="europepmc"?asArray(a.pubTypeList).map(x=>x?.name||x).filter(Boolean).join(", "):"",
-    openAccess:source==="doaj"||a.is_oa===true||a.is_open_access===true||a.open_access===true||a.open_access?.is_oa===true||a.isOpenAccess==="Y"||accessLinks.length>0,
+    openAccess:source==="doaj"||hasArticleLevelOAFlag||accessLinks.length>0,
+    openAccessEvidence,
     score:Number(a.score||item.score||0),verification:null,verifying:false,fullTextChecking:false,fullTextChecked:false,accessNote:""
   };
 }
@@ -1539,6 +1558,121 @@ function mapArticle(item,source){
 /* =========================================
    DEDUPLIKASI LINTAS DATABASE
 ========================================= */
+
+const ARTICLE_METADATA_PROVENANCE_FIELDS = [
+  { field: "authors", label: "Penulis", normalize: normalizeArticleMetadataValue },
+  { field: "journal", label: "Jurnal", normalize: normalizeArticleMetadataValue }
+];
+
+function normalizeArticleMetadataValue(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function hasUsableArticleMetadata(field, value) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  if (field === "authors" && /^informasi penulis tidak tersedia$/i.test(text)) return false;
+  if (field === "journal" && /^(jurnal\/sumber tidak tersedia|informasi jurnal tidak tersedia)$/i.test(text)) return false;
+  return true;
+}
+
+function addArticleMetadataProvenanceValue(article, field, value, sources) {
+  const config = ARTICLE_METADATA_PROVENANCE_FIELDS.find(item => item.field === field);
+  if (!config || !hasUsableArticleMetadata(field, value)) return;
+
+  const normalized = config.normalize(value);
+  if (!normalized) return;
+
+  if (!article.metadataProvenance) article.metadataProvenance = {};
+  if (!Array.isArray(article.metadataProvenance[field])) {
+    article.metadataProvenance[field] = [];
+  }
+
+  const variants = article.metadataProvenance[field];
+  let variant = variants.find(item => item.normalized === normalized);
+  const displayValue = String(value).trim();
+
+  if (!variant) {
+    variant = { value: displayValue, normalized, sources: [] };
+    variants.push(variant);
+  }
+
+  for (const source of (sources || [])) {
+    if (source && !variant.sources.includes(source)) {
+      variant.sources.push(source);
+    }
+  }
+}
+
+function ensureArticleMetadataProvenance(article) {
+  if (!article.metadataProvenance) article.metadataProvenance = {};
+
+  for (const config of ARTICLE_METADATA_PROVENANCE_FIELDS) {
+    if (!Array.isArray(article.metadataProvenance[config.field])) {
+      article.metadataProvenance[config.field] = [];
+    }
+
+    if (
+      !article.metadataProvenance[config.field].length &&
+      hasUsableArticleMetadata(config.field, article[config.field])
+    ) {
+      addArticleMetadataProvenanceValue(
+        article,
+        config.field,
+        article[config.field],
+        article.sources || []
+      );
+    }
+  }
+}
+
+function refreshArticleMetadataWarnings(article) {
+  ensureArticleMetadataProvenance(article);
+  const warnings = [];
+
+  for (const config of ARTICLE_METADATA_PROVENANCE_FIELDS) {
+    const variants = (article.metadataProvenance[config.field] || [])
+      .filter(variant => variant.normalized);
+
+    if (new Set(variants.map(variant => variant.normalized)).size > 1) {
+      warnings.push({
+        field: config.field,
+        label: config.label,
+        variants: variants.map(variant => ({
+          value: variant.value,
+          sources: [...variant.sources]
+        }))
+      });
+    }
+  }
+
+  article.metadataWarnings = warnings;
+}
+
+function mergeArticleMetadataProvenance(existing, incoming) {
+  ensureArticleMetadataProvenance(existing);
+  ensureArticleMetadataProvenance(incoming);
+
+  for (const config of ARTICLE_METADATA_PROVENANCE_FIELDS) {
+    const variants = incoming.metadataProvenance[config.field] || [];
+    for (const variant of variants) {
+      addArticleMetadataProvenanceValue(
+        existing,
+        config.field,
+        variant.value,
+        variant.sources
+      );
+    }
+  }
+
+  refreshArticleMetadataWarnings(existing);
+}
 
 const IDENTITY_PROVENANCE_FIELDS = [
   { field: "doi", label: "DOI", normalize: value => normalizeDOI(value).toLowerCase() },
@@ -1830,10 +1964,28 @@ function uniqueSourceLinks(items) {
   return result;
 }
 
+function uniqueOpenAccessEvidence(items) {
+  const result = [];
+  const seen = new Set();
+
+  for (const item of (items || [])) {
+    const source = String(item?.source || "").trim();
+    const scope = String(item?.scope || "").trim();
+    if (!source || !["journal", "article", "link"].includes(scope)) continue;
+    const key = source + "|" + scope;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ source, scope });
+  }
+
+  return result;
+}
+
 function mergeArticle(existing, incoming) {
   // Preserve all identifier and key metadata variants before filling missing
   // fields. Conflicting values remain visible instead of silently disappearing.
   mergeIdentityProvenance(existing, incoming);
+  mergeArticleMetadataProvenance(existing, incoming);
   existing.sourceLinks = uniqueSourceLinks([
     ...(existing.sourceLinks || []),
     ...(incoming.sourceLinks || [])
@@ -1886,6 +2038,10 @@ function mergeArticle(existing, incoming) {
   }
 
   existing.openAccess = existing.openAccess || incoming.openAccess;
+  existing.openAccessEvidence = uniqueOpenAccessEvidence([
+    ...(existing.openAccessEvidence || []),
+    ...(incoming.openAccessEvidence || [])
+  ]);
   existing.accessLinks = uniqueAccessLinks([
     ...(existing.accessLinks || []),
     ...(incoming.accessLinks || [])
@@ -1896,6 +2052,8 @@ function mergeArticle(existing, incoming) {
 function storeNewArticle(article, keys) {
   ensureIdentityProvenance(article);
   refreshIdentityConflicts(article);
+  ensureArticleMetadataProvenance(article);
+  refreshArticleMetadataWarnings(article);
 
   state.articles.push(article);
   state.pendingArticles.push(article);
@@ -1917,6 +2075,7 @@ function addUniqueArticles(raw, source) {
     const article = mapArticle(raw[index], source);
     article.sourceRanks = { [source]: sourceOffset + index + 1 };
     ensureIdentityProvenance(article);
+    ensureArticleMetadataProvenance(article);
 
     const publicationYear = yearOf(article.year);
     if (publicationYear > CURRENT_UTC_YEAR) continue;
@@ -2059,9 +2218,11 @@ async function loadSourcePage(source, id) {
         total === null
           ? allRows.length >= pageSize
           : total > allRows.length;
-      // DOAJ's candidate-window limitation is documented in the methodology footer;
-      // do not surface an operational warning in the user's result list.
-      item.limitNote = "";
+      item.limitNote = item.limitReached
+        ? total === null
+          ? "DOAJ: pengurutan tahun memakai maksimum 100 kandidat awal; jumlah total rekaman tidak dapat dipastikan."
+          : "DOAJ: pengurutan tahun memakai " + allRows.length + " kandidat dari " + total + " rekaman. Hasil di luar jendela kandidat tidak ikut dalam urutan gabungan."
+        : "";
       item.loaded = true;
       return;
     }
@@ -2498,12 +2659,6 @@ function renderArticle(article) {
     );
   });
 
-  if (article.openAccess) {
-    badges.appendChild(
-      el("span", "source-badge", "OA / full text gratis")
-    );
-  }
-
   if (article.publicationType) {
     const typeText = String(article.publicationType)
       .replace(/book-chapter/gi, "Bab buku")
@@ -2558,10 +2713,57 @@ function renderArticle(article) {
       el(
         "div",
         "verification warning",
-        "Peringatan konsistensi identitas/metadata. Periksa rekaman sumber sebelum memakai identifier ini dalam sitasi:\n" +
+        "Peringatan konsistensi identitas artikel. Periksa rekaman sumber sebelum memakai identifier ini dalam sitasi:\n" +
           identityWarnings.join("\n")
       )
     );
+  }
+
+  const metadataWarnings = [];
+  for (const warning of (article.metadataWarnings || [])) {
+    const variants = warning.variants.map(variant => {
+      const sources = (variant.sources || []).map(sourceName).join("/");
+      return (sources ? sources + ": " : "") + variant.value;
+    });
+    metadataWarnings.push(warning.label + ": " + variants.join(" ↔ "));
+  }
+  if (metadataWarnings.length) {
+    card.appendChild(
+      el(
+        "div",
+        "verification",
+        "Variasi metadata antar-sumber (tidak otomatis berarti identitas artikel berbeda):\n" +
+          metadataWarnings.join("\n")
+      )
+    );
+  }
+
+  const accessEvidence = uniqueOpenAccessEvidence(article.openAccessEvidence || []);
+  const journalOASources = accessEvidence
+    .filter(item => item.scope === "journal")
+    .map(item => sourceName(item.source));
+  const articleOASources = accessEvidence
+    .filter(item => item.scope === "article")
+    .map(item => sourceName(item.source));
+  const fullTextLinkSources = accessEvidence
+    .filter(item => item.scope === "link")
+    .map(item => sourceName(item.source));
+
+  if (journalOASources.length) {
+    badges.appendChild(el("span", "source-badge", "Jurnal OA terindeks: " + [...new Set(journalOASources)].join(", ")));
+  }
+  if (articleOASources.length) {
+    badges.appendChild(el("span", "source-badge", "OA pada metadata artikel: " + [...new Set(articleOASources)].join(", ")));
+  }
+  if (fullTextLinkSources.length) {
+    badges.appendChild(el("span", "source-badge", "Tautan full text tercantum: " + [...new Set(fullTextLinkSources)].join(", ")));
+  }
+  if (journalOASources.length && !fullTextLinkSources.length) {
+    card.appendChild(el(
+      "p",
+      "access-note",
+      "Status DOAJ menunjukkan jurnal terindeks sebagai jurnal open access; ini bukan konfirmasi bahwa full text atau PDF artikel individual tersedia atau aktif."
+    ));
   }
 
   const links = el("div", "links");
@@ -2760,10 +2962,8 @@ function renderResults() {
     section.appendChild(errorBox);
   });
 
-  // Keep operational metadata-cleaning and DOAJ window details out of the
-  // result list. The methodology disclosure is available in the footer instead.
+  // Display every source limitation at the point where results are shown.
   const limitNotes = state.sources
-    .filter(source => source !== "doaj")
     .map(source => state.bySource[source].limitNote)
     .filter(Boolean);
   limitNotes.forEach(note => section.appendChild(el("p", "access-note", note)));
