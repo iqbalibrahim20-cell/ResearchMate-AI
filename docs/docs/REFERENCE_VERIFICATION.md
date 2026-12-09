@@ -1,7 +1,7 @@
 # ResearchMate AI — Reference Verification Guide
 
 **Framework updated:** 9 December 2026  
-**Deployed application version:** `2026.12.09-r12` (GitHub Pages; Cloudflare Worker version `#50`)
+**Application build:** `2026.12.09-r13` (GitHub Pages UI; Cloudflare Worker version `#51` remains unchanged)
 
 This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
