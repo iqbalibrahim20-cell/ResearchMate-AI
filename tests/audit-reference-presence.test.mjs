@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  normalizeTitle,
+  titleAgreement,
+  classifyOpenAlex,
+  classifyEuropePmc,
+  classifyDoaj
+} from "../validation/audit-reference-presence.mjs";
+
+const reference = {
+  reference_id: "NUTR-01-R01",
+  title: "Guidelines for Medical Nutrition Therapy in Gestational Diabetes Mellitus: Systematic Review and Critical Appraisal",
+  doi: "10.1016/j.jand.2019.04.002",
+  pmid: "31201104",
+  publication_year: 2019
+};
+
+test("title normalization ignores punctuation, accents, and case", () => {
+  assert.equal(normalizeTitle("Café, Nutrition—Therapy!"), "cafe nutrition therapy");
+  assert.equal(
+    titleAgreement("Medical-Nutrition Therapy in Gestational Diabetes", "medical nutrition therapy in gestational diabetes"),
+    true
+  );
+});
+
+test("OpenAlex presence requires persistent identifier and concordant title", () => {
+  const present = classifyOpenAlex(reference, 200, {
+    id: "https://openalex.org/W123",
+    ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/31201104/" },
+    doi: reference.doi,
+    display_name: reference.title
+  });
+  assert.equal(present.status, "present");
+
+  const uncertain = classifyOpenAlex(reference, 200, {
+    id: "https://openalex.org/W999",
+    ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/99999999/" },
+    doi: "",
+    display_name: "A different unrelated publication"
+  });
+  assert.equal(uncertain.status, "uncertain");
+});
+
+test("OpenAlex exact PMID 404 is classified absent", () => {
+  assert.equal(classifyOpenAlex(reference, 404, null).status, "absent");
+});
+
+test("Europe PMC requires exact MED PMID plus concordant title", () => {
+  const present = classifyEuropePmc(reference, 200, {
+    hitCount: 1,
+    resultList: { result: [{
+      source: "MED",
+      pmid: "31201104",
+      doi: reference.doi,
+      title: reference.title
+    }] }
+  });
+  assert.equal(present.status, "present");
+
+  const absent = classifyEuropePmc(reference, 200, {
+    hitCount: 0,
+    resultList: { result: [] }
+  });
+  assert.equal(absent.status, "absent");
+});
+
+test("DOAJ only confirms presence from exact DOI and concordant title", () => {
+  const present = classifyDoaj(reference, 200, {
+    total: 1,
+    results: [{
+      id: "doaj-id",
+      bibjson: {
+        title: reference.title,
+        year: "2019",
+        identifier: [{ type: "doi", id: reference.doi }]
+      }
+    }]
+  });
+  assert.equal(present.status, "present");
+
+  const absent = classifyDoaj(reference, 200, { total: 0, results: [] });
+  assert.equal(absent.status, "absent");
+});
+
+test("DOAJ article without DOI remains uncertain, never silently absent", () => {
+  const noDoi = { ...reference, doi: "" };
+  const result = classifyDoaj(noDoi, 200, { total: 0, results: [] });
+  assert.equal(result.status, "uncertain");
+});
+
+test("API failures and non-200 responses remain uncertain", () => {
+  assert.equal(classifyEuropePmc(reference, 503, null).status, "uncertain");
+  assert.equal(classifyDoaj(reference, 429, null).status, "uncertain");
+});
