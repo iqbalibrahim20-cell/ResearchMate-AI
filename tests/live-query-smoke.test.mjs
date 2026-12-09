@@ -4,28 +4,56 @@ import assert from "node:assert/strict";
 import { buildSearchQuery } from "../research-query-engine.mjs";
 
 const SEARCH = "hypertension NOT diabetes AND (pregnancy OR preeclampsia)";
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = 30_000;
+const MAX_ATTEMPTS = 2;
 
 async function fetchJSON(url, label) {
-  const response = await fetch(url, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  const text = await response.text();
+  let lastError;
 
-  assert.ok(
-    response.ok,
-    label + " rejected the generated query (HTTP " + response.status + "): " +
-      text.slice(0, 500)
-  );
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let response;
 
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    assert.fail(label + " returned a non-JSON response: " + text.slice(0, 500));
+    try {
+      response = await fetch(url, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < MAX_ATTEMPTS) {
+        await new Promise(resolve => setTimeout(resolve, 1_000));
+        continue;
+      }
+      throw new Error(label + " network request failed after " + attempt +
+        " attempts: " + String(error?.message || error));
+    }
+
+    const text = await response.text();
+
+    if (!response.ok) {
+      const message = label + " rejected the generated query (HTTP " +
+        response.status + "): " + text.slice(0, 500);
+
+      if (
+        attempt < MAX_ATTEMPTS &&
+        (response.status === 429 || response.status >= 500)
+      ) {
+        lastError = new Error(message);
+        await new Promise(resolve => setTimeout(resolve, 1_000));
+        continue;
+      }
+
+      assert.fail(message);
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch {
+      assert.fail(label + " returned a non-JSON response: " + text.slice(0, 500));
+    }
   }
-  return data;
+
+  throw lastError || new Error(label + " request failed.");
 }
 
 test("PubMed accepts the generated Boolean and MeSH query", async () => {
