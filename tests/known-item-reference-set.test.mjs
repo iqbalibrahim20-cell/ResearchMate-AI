@@ -60,3 +60,21 @@ test("README explicitly states that reference articles do not restrict live sear
   assert.match(readme, /not a whitelist or limit on live searches/i);
   assert.match(readme, /any matching records supplied by the selected databases/i);
 });
+
+
+test("known-item reference metadata correction is traceable and identifier-complete for NUTR-02-R02", () => {
+  const calciumMetaAnalysis = referenceSet.articles.find(item => item.reference_id === "NUTR-02-R02");
+  assert.equal(referenceSet.version, "1.0.1");
+  assert.equal(calciumMetaAnalysis.pmid, "38013011");
+  assert.equal(calciumMetaAnalysis.doi, "10.1016/j.cpcardiol.2023.102217");
+  assert.equal(calciumMetaAnalysis.journal, "Current Problems in Cardiology");
+  assert.equal(calciumMetaAnalysis.publication_year, 2024);
+  assert.match(calciumMetaAnalysis.reviewer_note, /online-first article date as 2023-11-25/);
+});
+
+test("reviewer notes preserve important linked correction and retraction context", () => {
+  const pregnancyIdaReview = referenceSet.articles.find(item => item.reference_id === "NUTR-03-R03");
+  const effortProteinTrial = referenceSet.articles.find(item => item.reference_id === "NUTR-05-R02");
+  assert.match(pregnancyIdaReview.reviewer_note, /one RCT included in the previous review had been retracted/);
+  assert.match(effortProteinTrial.reviewer_note, /PMID 36965961/);
+});
