@@ -215,7 +215,7 @@ export function frontendVisibleYear(record, source) {
     ? (record?.bibjson || {})
     : (record?.article && typeof record.article === "object" ? record.article : record);
   const rawYear = article?.year || article?.publication_year || article?.pubYear || article?.pubdate || article?.publication_date || "";
-  const match = String(rawYear).match(/\\b(?:18|19|20)\\d{2}\\b/);
+  const match = String(rawYear).match(/\b(?:18|19|20)\d{2}\b/);
   return match ? Number(match[0]) : 0;
 }
 
