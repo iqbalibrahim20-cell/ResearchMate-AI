@@ -432,12 +432,22 @@ export function describeResearchQuery(rawQuery, exact = false) {
 }
 
 function normalizeDOIValue(value) {
-  return String(value || "")
+  const normalized = String(value || "")
     .trim()
     .replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")
     .replace(/^doi:\s*/i, "")
     .replace(/[.,;]+$/, "")
     .toLowerCase();
+
+  if (
+    normalized.length > 500 ||
+    !/^10\.\d{4,9}\/\S+$/i.test(normalized) ||
+    /[\u0000-\u001F\u007F]/.test(normalized)
+  ) {
+    return "";
+  }
+
+  return normalized;
 }
 
 function normalizePMIDValue(value) {
