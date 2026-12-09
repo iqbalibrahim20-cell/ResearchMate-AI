@@ -2317,6 +2317,7 @@ async function verifyDOI(article) {
 
   if (article.verifying) return;
 
+  const requestedDOI = normalizeDOI(article.doi);
   article.verifying = true;
   article.verification = {
     type: "info",
@@ -2329,13 +2330,24 @@ async function verifyDOI(article) {
     const url =
       WORKER_URL +
       "?verify-doi=" +
-      encodeURIComponent(article.doi);
+      encodeURIComponent(requestedDOI);
 
     const data = await fetchJSON(
       url,
       DOI_TIMEOUT_MS,
       "Crossref"
     );
+
+    if (
+      articleHasIdentityConflict(article) ||
+      normalizeDOI(article.doi).toLowerCase() !== requestedDOI.toLowerCase()
+    ) {
+      article.verification = {
+        type: "warning",
+        message: "Verifikasi DOI dihentikan karena identitas atau DOI artikel berubah selama permintaan berlangsung. Jalankan ulang setelah metadata stabil."
+      };
+      return;
+    }
 
     const message = data?.message;
 
@@ -2376,6 +2388,14 @@ async function verifyDOI(article) {
     const message = String(error?.message || error);
 
     if (
+      articleHasIdentityConflict(article) ||
+      normalizeDOI(article.doi).toLowerCase() !== requestedDOI.toLowerCase()
+    ) {
+      article.verification = {
+        type: "warning",
+        message: "Verifikasi DOI tidak digunakan karena identitas atau DOI artikel berubah selama permintaan berlangsung."
+      };
+    } else if (
       message.includes("HTTP 404") ||
       message.includes("Resource not found")
     ) {
