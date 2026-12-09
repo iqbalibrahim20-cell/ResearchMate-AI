@@ -61,8 +61,9 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async () =
   url.searchParams.set("format", "json");
   url.searchParams.set("resultType", "lite");
   url.searchParams.set("pageSize", "1");
+  url.searchParams.set("sort", "FIRST_PDATE_D desc");
 
-  const data = await fetchJSON(url, "Europe PMC");
+  const data = await fetchJSON(url, "Europe PMC with first-publication-date sort");
   assert.ok(data?.resultList && typeof data.resultList === "object");
   assert.match(String(data.hitCount ?? ""), /^\d+$/);
 });
