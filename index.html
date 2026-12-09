@@ -522,7 +522,9 @@
   </details>
 </footer>
 
-<script>
+<script type="module">
+import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup } from "./research-query-engine.mjs";
+
 "use strict";
 
 /* =========================================
@@ -997,176 +999,10 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
 }
 
 
-const SEARCH_STOP_WORDS = new Set([
-  "yang","yg","berkaitan","terkait","dengan","pada","terhadap","untuk","dari","dan","atau","di","ke","dalam","oleh","sebagai","antara","serta",
-  "the","a","an","and","or","with","in","on","of","for","to","by","from","among","between","related","associated","association","regarding","about","involving"
-]);
-
-const RESEARCH_CONCEPTS = [
-  {
-    id: "hypertension",
-    label: "hipertensi",
-    aliases: ["high blood pressure","tekanan darah tinggi","hypertension","hypertensive","hipertensi","htn"],
-    terms: ["hypertension","hipertensi","hypertensive","HTN","high blood pressure","tekanan darah tinggi"]
-  },
-  {
-    id: "diabetes",
-    label: "diabetes",
-    aliases: ["type 2 diabetes","type 1 diabetes","diabetes mellitus","diabetes melitus","kencing manis","diabetes","diabetic","t2dm","t1dm"],
-    terms: ["diabetes","diabetes mellitus","diabetes melitus","diabetic","type 2 diabetes","type 1 diabetes","T2DM","T1DM","kencing manis"]
-  }
-];
-
-function normalizeResearchText(value) {
-  return String(value || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[-–—]/g, " ")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function prepareResearchBooleanText(rawQuery) {
-  let text = String(rawQuery || "").normalize("NFKC").toLowerCase();
-  text = text
-    .replace(/[,;]+/g, " and ")
-    .replace(/\s*&\s*/g, " and ")
-    .replace(/\s+\/\s+/g, " or ")
-    .replace(/\s*\+\s*/g, " and ");
-
-  const prefixRules = [
-    /^(?:relationship|association|correlation)\s+between\s+/,
-    /^(?:relationship|association|correlation)\s+of\s+/,
-    /^(?:hubungan|korelasi|asosiasi)\s+antara\s+/,
-    /^(?:hubungan|korelasi|asosiasi)\s+/,
-    /^(?:effect|impact|influence)\s+of\s+/,
-    /^(?:pengaruh|dampak|efek)\s+/
-  ];
-  let relationTarget = false;
-  for (const pattern of prefixRules) {
-    if (pattern.test(text)) {
-      relationTarget = /^(?:effect|impact|influence|pengaruh|dampak|efek)\b/.test(text);
-      text = text.replace(pattern, "");
-      break;
-    }
-  }
-
-  text = text
-    .replace(/\b(?:in relation to|related to|associated with|correlated with|linked to|associated to|related with)\b/g, " and ")
-    .replace(/\b(?:berkaitan dengan|berhubungan dengan|terkait dengan|berasosiasi dengan|berkorelasi dengan)\b/g, " and ")
-    .replace(/\b(?:terkait|berkaitan|berhubungan)\b/g, " and ")
-    .replace(/\b(?:dengan|with)\b/g, " and ");
-
-  if (relationTarget) {
-    text = text.replace(/\s+(?:on|upon|toward|towards|against|terhadap|pada)\s+/g, " and ");
-  }
-
-  text = text.toLowerCase()
-    .replace(/\b(?:and|dan)\s+(?:and|dan)\b/g, " and ")
-    .replace(/\b(?:or|atau)\s+(?:or|atau)\b/g, " or ");
-
-  return normalizeResearchText(text);
-}
-
-function escapeRegexText(value) {
-  return String(value).replace(/[.*+?^\$()|[\]\\]/g, "\\$&");
-}
-
-function buildGroupsForPhrase(phrase) {
-  const original = normalizeResearchText(phrase)
-    .replace(/\b(?:yang|that|is|are|was|were|which|who)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!original) return [];
-
-  let remaining = " " + original + " ";
-  const matches = [];
-
-  for (const concept of RESEARCH_CONCEPTS) {
-    for (const alias of [...concept.aliases].sort((a, b) => b.length - a.length)) {
-      const patternText = alias.split(/\s+/).map(escapeRegexText).join("\\s+");
-      const pattern = new RegExp("(^|\\s)(" + patternText + ")(?=\\s|$)", "g");
-
-      if (pattern.test(remaining)) {
-        matches.push({ concept, alias });
-        remaining = remaining.replace(pattern, " ");
-        break;
-      }
-    }
-  }
-
-  const uniqueConcepts = [...new Map(matches.map(item => [item.concept.id, item])).values()];
-
-  if (uniqueConcepts.length === 1) {
-    const { concept, alias } = uniqueConcepts[0];
-    const pattern = new RegExp(
-      "(^|\\s)" + alias.split(/\s+/).map(escapeRegexText).join("\\s+") + "(?=\\s|$)"
-    );
-    const terms = concept.terms.map(term =>
-      normalizeResearchText(original.replace(pattern, (match, prefix) => prefix + term))
-    );
-
-    return [{
-      id: concept.id,
-      label: concept.label,
-      terms: [...new Set(terms.filter(Boolean))]
-    }];
-  }
-
-  if (uniqueConcepts.length > 1) {
-    const groups = uniqueConcepts.map(({ concept }) => ({
-      id: concept.id,
-      label: concept.label,
-      terms: concept.terms
-    }));
-    const residual = remaining.trim().split(/\s+/).filter(token =>
-      token.length > 1 &&
-      !SEARCH_STOP_WORDS.has(token) &&
-      !/^\d+$/.test(token)
-    );
-
-    if (residual.length) {
-      groups.push({
-        id: "term",
-        label: residual.join(" "),
-        terms: [residual.join(" ")]
-      });
-    }
-    return groups;
-  }
-
-  return [{ id: "term", label: original, terms: [original] }];
-}
-
-function buildResearchSearchGroups(rawQuery, exact = false) {
-  const original = String(rawQuery || "").trim();
-  if (exact) {
-    return [[{ id: "exact", label: original, terms: [original] }]];
-  }
-
-  const prepared = prepareResearchBooleanText(original);
-  // OR has lower precedence than AND: A OR B AND C => A OR (B AND C).
-  const orParts = prepared.split(/\s+(?:or|atau)\s+/).filter(Boolean);
-  const branches = orParts
-    .map(part => part
-      .split(/\s+(?:and|dan)\s+/)
-      .filter(Boolean)
-      .flatMap(buildGroupsForPhrase)
-    )
-    .filter(branch => branch.length);
-
-  return branches.length
-    ? branches
-    : [[{ id: "fallback", label: original, terms: [original] }]];
-}
-
 function renderQueryInterpretation() {
   if (!queryInterpretationBox) return;
 
   const query = queryInput.value.trim();
-
   if (!query || searchModeSelect.value !== "articles") {
     queryInterpretationBox.classList.add("hidden");
     queryInterpretationBox.replaceChildren();
@@ -1174,19 +1010,6 @@ function renderQueryInterpretation() {
   }
 
   const selectedSource = sourceSelect.value;
-  const sourceScope = {
-    openalex:
-      "OpenAlex: Worker menerjemahkan logika Boolean ke pencarian judul, abstrak, dan kata kunci.",
-    pubmed:
-      "PubMed: Worker menyusun query Title/Abstract dan menambahkan MeSH untuk konsep yang memiliki pemetaan terkontrol.",
-    europepmc:
-      "Europe PMC: frontend menyusun query Boolean pada judul dan abstrak.",
-    doaj:
-      "DOAJ: frontend menyusun query Boolean pada judul dan kata kunci metadata.",
-    all:
-      "Semua sumber: logika konsep diterjemahkan oleh Worker untuk OpenAlex/PubMed dan oleh frontend untuk Europe PMC/DOAJ. Sintaks dan cakupan field tiap database berbeda, sehingga hasilnya tidak dijamin identik."
-  }[selectedSource] || "Setiap database dapat menerapkan sintaks dan cakupan field yang berbeda.";
-
   const normalizedDOI = normalizeDOI(query);
   const isDOI = validDOI(normalizedDOI);
   const pmidIdentifier = extractPMIDIdentifier(query);
@@ -1196,98 +1019,96 @@ function renderQueryInterpretation() {
   queryInterpretationBox.replaceChildren();
 
   if (isIdentifier) {
-    queryInterpretationBox.appendChild(
-      el(
-        "p",
-        "",
-        "Query dikenali sebagai kemungkinan " + (isDOI ? "DOI" : "PMID") +
-          ". Kecocokan identifier tetap harus diperiksa pada rekaman sumber."
-      )
-    );
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "",
+      "Query dikenali sebagai kemungkinan " + (isDOI ? "DOI" : "PMID") +
+      ". Pencarian identifier memakai rute khusus pada sumber yang mendukung; DOAJ tetap menelusuri metadata judul/kata kunci."
+    ));
+    queryInterpretationBox.appendChild(el(
+      "small",
+      "",
+      "Filter tahun, jenis publikasi, dan open access dilewati pada rute identifier yang didukung agar rekaman tepat tidak tersembunyi."
+    ));
+    queryInterpretationBox.classList.remove("hidden");
+    return;
+  }
 
-    const identifierScope = selectedSource === "doaj"
-      ? "DOAJ tidak memakai rute lookup DOI/PMID khusus pada implementasi ini; pencarian tetap melalui metadata judul/kata kunci."
-      : selectedSource === "openalex" && isPMID
-        ? "OpenAlex tidak menggunakan PMID sebagai identifier khusus pada implementasi ini."
-        : selectedSource === "all" && isPMID
-          ? "PubMed dan Europe PMC memakai rute PMID/ID khusus; OpenAlex dan DOAJ tidak memakai PMID sebagai lookup khusus."
-          : selectedSource === "all" && isDOI
-            ? "OpenAlex, PubMed, dan Europe PMC memiliki penanganan DOI khusus; DOAJ tetap mencari melalui metadata judul/kata kunci."
-            : "";
+  if (/^\d{1,5}$/.test(query)) {
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "",
+      "Angka ini masih ambigu: bisa berupa tahun atau PMID lama. Gunakan PMID:" + query + " untuk lookup eksplisit."
+    ));
+    queryInterpretationBox.classList.remove("hidden");
+    return;
+  }
 
-    if (identifierScope) {
-      queryInterpretationBox.appendChild(el("small", "", identifierScope));
+  let sources = selectedSource === "all"
+    ? ["openalex", "pubmed", "europepmc", "doaj"]
+    : [selectedSource];
+
+  try {
+    const description = describeResearchQuery(query, controls.exact.checked);
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "",
+      "Struktur Boolean: " + description
+    ));
+
+    const note = controls.exact.checked
+      ? "Mode frasa persis aktif: seluruh teks diperlakukan sebagai satu frasa yang dikutip pada setiap database. Field pencarian tetap mengikuti kemampuan masing-masing sumber."
+      : "AND menggabungkan syarat, OR memperluas alternatif, NOT mengecualikan istilah di sebelah kanan, dan tanda kurung mempertahankan kelompok. Sinonim klinis yang dikenali diterjemahkan secara terbatas; istilah lain dicari sebagai teks.";
+    queryInterpretationBox.appendChild(el("small", "", note));
+
+    const previews = sources.map(source => ({
+      source,
+      query: buildSearchQuery(query, source, controls.exact.checked)
+    }));
+
+    for (const preview of previews) {
+      const section = el("div", "query-preview-source");
+      const heading = el("strong", "", sourceName(preview.source) + " — query inti");
+      const code = el("pre", "query-preview-code", preview.query);
+      code.style.whiteSpace = "pre-wrap";
+      code.style.overflowWrap = "anywhere";
+      code.style.maxHeight = "180px";
+      code.style.overflow = "auto";
+      section.appendChild(heading);
+      section.appendChild(code);
+      queryInterpretationBox.appendChild(section);
     }
 
-    const supportsIdentifierLookup =
-      selectedSource === "all" ||
-      selectedSource === "pubmed" ||
-      selectedSource === "europepmc" ||
-      (selectedSource === "openalex" && isDOI);
+    queryInterpretationBox.appendChild(el(
+      "small",
+      "",
+      "Catatan: rentang tahun, jenis publikasi, dan status akses dapat dikirim sebagai filter terpisah dari query inti. PubMed menggunakan tag [Title/Abstract] pada istilah bebas sehingga Automatic Term Mapping tidak dipakai untuk istilah bebas yang dibentuk aplikasi; konsep tertentu juga mendapat padanan MeSH."
+    ));
 
-    if (supportsIdentifierLookup) {
-      queryInterpretationBox.appendChild(el(
-        "small",
-        "",
-        "Pada sumber yang mendukung lookup identifier, filter tahun, jenis publikasi, dan open access dilewati agar rekaman tepat tidak tersembunyi oleh filter pencarian umum."
-      ));
-    }
-  } else if (/^\d{1,5}$/.test(query)) {
-    queryInterpretationBox.appendChild(
-      el("p", "", "Angka ini masih ambigu: bisa berupa tahun atau PMID lama.")
-    );
-    queryInterpretationBox.appendChild(
-      el("small", "", "Untuk mencari PMID lama dengan 1–5 digit, gunakan format eksplisit PMID:" + query + ". Contoh: PMID:1000.")
-    );
-  } else if (controls.exact.checked) {
-    queryInterpretationBox.appendChild(
-      el("p", "", "Mode frasa persis: " + query)
-    );
-    queryInterpretationBox.appendChild(
-      el(
-        "small",
-        "",
-        "Pratinjau tidak memecah query menjadi konsep. Setiap database menerapkan pencarian frasa sesuai dukungan API-nya. " +
-          sourceScope
-      )
-    );
-  } else {
-    const branches = buildResearchSearchGroups(query, false);
-    const expression = branches
-      .map(branch => branch.map(group => group.label).join(" AND "))
-      .join(" OR ");
-
-    const singlePhrase =
-      branches.length === 1 &&
-      branches[0].length === 1;
-
-    queryInterpretationBox.appendChild(
-      el(
-        "p",
-        "",
-        (singlePhrase ? "Dipahami sebagai satu topik/frasa: " : "Pratinjau logika konsep: ") +
-          expression
-      )
-    );
-    queryInterpretationBox.appendChild(
-      el(
-        "small",
-        "",
-        "Sinonim yang dikenali dicari sebagai alternatif (OR). Konsep yang digabung dengan AND harus sama-sama tercakup. " +
-          sourceScope +
-          " Pratinjau ini menjelaskan struktur konsep, bukan query literal yang sama persis untuk semua API."
-      )
-    );
+    const copyButton = el("button", "secondary small", "Salin semua query");
+    copyButton.type = "button";
+    copyButton.addEventListener("click", async () => {
+      const text = previews.map(item =>
+        sourceName(item.source) + "\n" + item.query
+      ).join("\n\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        statusBox.textContent = "Query inti per database berhasil disalin.";
+      } catch {
+        statusBox.textContent = "Clipboard tidak tersedia. Pilih dan salin query dari pratinjau secara manual.";
+      }
+    });
+    queryInterpretationBox.appendChild(copyButton);
+  } catch (error) {
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "notice",
+      "Query tidak dapat diproses: " + String(error?.message || error)
+    ));
   }
 
   queryInterpretationBox.classList.remove("hidden");
 }
-
-function quoteSearchPhrase(value) {
-  const text = String(value || "").trim().replace(/["\\]/g, " ");
-  return /\s/.test(text) ? '"' + text + '"' : text;
-}
-
 
 function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   const currentYear = CURRENT_UTC_YEAR;
@@ -1304,36 +1125,11 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
   }
 
-  const branches = buildResearchSearchGroups(rawQuery, state.exact);
-  const fieldNames = ["bibjson.title", "bibjson.keywords"];
-  const branchClauses = branches.map(branch => {
-    const groupClauses = branch.map(group => {
-      const alternatives = group.terms.flatMap(term => {
-        const phrase = quoteSearchPhrase(term);
-        return fieldNames.map(field => field + ":" + phrase);
-      });
-      return "(" + alternatives.join(" OR ") + ")";
-    });
-    return "(" + groupClauses.join(" AND ") + ")";
-  });
-
-  return branchClauses.join(" OR ") || String(rawQuery || "").trim();
+  return buildSearchQuery(rawQuery, "doaj", state.exact);
 }
 
 function buildEuropePMCQuery(rawQuery, exact) {
-  const branches = buildResearchSearchGroups(rawQuery, exact);
-  const branchClauses = branches.map(branch => {
-    const groupClauses = branch.map(group => {
-      const alternatives = group.terms.flatMap(term => {
-        const phrase = quoteSearchPhrase(term);
-        return ["TITLE:" + phrase, "ABSTRACT:" + phrase];
-      });
-      return "(" + alternatives.join(" OR ") + ")";
-    });
-    return "(" + groupClauses.join(" AND ") + ")";
-  });
-
-  return branchClauses.join(" OR ") || String(rawQuery || "").trim();
+  return buildSearchQuery(rawQuery, "europepmc", exact);
 }
 
 function matchesDOAJMetadataFilters(row) {
