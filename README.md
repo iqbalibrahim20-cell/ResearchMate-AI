@@ -190,3 +190,8 @@ Maintained by Iqbal Ibrahim.
 
 
 The latest provider indexing audit is recorded in [validation/provider-presence-audit-2026-12-09.json](validation/provider-presence-audit-2026-12-09.json). It checks source indexing only; it is not a live-search retrieval score.
+
+
+## Perbandingan sort: terbaru vs relevance
+
+Workflow retrieval membandingkan `year-desc` (terbaru lebih dulu) dengan `relevance` (ranking relevansi provider) pada setiap query broad/focused. Ini membantu membedakan efek urutan tahun dari kemampuan pencarian menemukan artikel acuan. Semua denominator dan aturan DOI/PMID tetap sama; hasil dipisahkan per provider, sort mode, dan tipe query.
