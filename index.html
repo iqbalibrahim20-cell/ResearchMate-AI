@@ -3272,6 +3272,11 @@ function mapDOAJJournal(x){
 function renderJournals(items,errors){
   resultsBox.replaceChildren();const section=el("section","source-panel"),head=el("div","source-heading");
   head.appendChild(el("h2","","Hasil pencarian jurnal"));head.appendChild(el("span","count",items.length+" jurnal ditemukan"));section.appendChild(head);
+  section.appendChild(el(
+    "p",
+    "access-note",
+    "Cakupan hasil terbatas: maksimal 10 kandidat awal dari Crossref dan 10 dari DOAJ (hingga 20 sebelum deduplikasi). Pencarian jurnal ini belum menggunakan pagination. Jurnal yang tidak tampil tidak otomatis berarti tidak terdaftar; coba ISSN atau cari langsung pada direktori sumber."
+  ));
   if(errors.length)section.appendChild(el("div","notice","Sebagian direktori gagal diakses: "+errors.join("; ")));
   if(!items.length)section.appendChild(el("p","empty","Tidak ditemukan rekaman jurnal yang cocok. Coba nama lebih spesifik atau ISSN."));
   items.forEach(j=>{
@@ -3301,7 +3306,7 @@ async function searchJournals(){
   if(dr.status==="fulfilled")(dr.value?.results||[]).forEach(x=>{const j=mapDOAJJournal(x),k=journalKey(j);if(!m.has(k))m.set(k,j);else mergeJournal(m.get(k),j);});
   else errors.push("DOAJ: "+String(dr.reason?.message||dr.reason));
   journalResults=[...m.values()].sort((a,b)=>a.title.localeCompare(b.title));renderJournals(journalResults,errors);
-  statusBox.textContent=journalResults.length?"Menemukan "+journalResults.length+" jurnal dari "+(2-errors.length)+" direktori yang berhasil diakses.":"Pencarian jurnal selesai, tetapi tidak ditemukan hasil. "+errors.join(" ");searchButton.disabled=false;
+  statusBox.textContent=journalResults.length?"Menemukan "+journalResults.length+" jurnal dari "+(2-errors.length)+" direktori yang berhasil diakses (maksimal 10 kandidat per direktori; tidak ada pagination).":"Pencarian jurnal selesai, tetapi tidak ditemukan hasil. "+errors.join(" ");searchButton.disabled=false;
 }
 function syncSearchMode(){
   const journals=searchModeSelect.value==="journals";
