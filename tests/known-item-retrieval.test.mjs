@@ -127,6 +127,7 @@ test("failed provider requests are unresolved and never counted as retrieval mis
     benchmarkCase,
     "openalex",
     "broad",
+    "year-desc",
     "gestational diabetes nutrition therapy",
     null,
     "Upstream HTTP 503"
@@ -196,6 +197,7 @@ test("pagination cap is reported as incomplete rather than scored as a miss", ()
     benchmarkCase,
     "openalex",
     "broad",
+    "year-desc",
     "gestational diabetes nutrition therapy",
     {
       records: [],
@@ -212,4 +214,30 @@ test("pagination cap is reported as incomplete rather than scored as a miss", ()
   assert.equal(result.retrieval_rate_first_page, null);
   assert.equal(result.not_retrieved_positive_reference_ids, null);
   assert.equal(result.pagination_cap_reached, true);
+});
+
+
+test("query summaries retain selected sort mode", () => {
+  const result = summarizeQueryResult(
+    { articles: [reference] },
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "openalex",
+    "focused",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [{
+        doi: reference.doi,
+        ids: { pmid: reference.pmid },
+        display_name: "A matching reference record"
+      }],
+      request_url: "https://example.org/query",
+      pages_fetched: 1,
+      unique_candidate_count: 1
+    },
+    ""
+  );
+  assert.equal(result.sort_mode, "relevance");
+  assert.equal(result.retrieved_positive_reference_count, 1);
+  assert.equal(result.retrieval_rate_first_page, 1);
 });
