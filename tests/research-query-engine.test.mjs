@@ -69,7 +69,8 @@ test("Indonesian Boolean operators are supported", () => {
 test("pregnancy qualifier remains mandatory in mapped PubMed concepts", () => {
   const query = buildSearchQuery("hypertension in pregnancy", "pubmed");
   assert.match(query, /"Hypertension"\[MeSH Terms\]/);
-  assert.match(query, /pregnancy\[Title\/Abstract\]/);
+  assert.match(query, /"Pregnancy"\[MeSH Terms\]/);
+  assert.match(query, /"pregnancy"\[Title\/Abstract\]/);
 });
 
 test("gestational diabetes does not expand to type 1 or type 2 diabetes", () => {
@@ -95,7 +96,8 @@ test("unmapped PubMed terms are field-tagged and do not rely on ATM", () => {
 
 test("grammatical stop words do not become mandatory PubMed terms", () => {
   const query = buildSearchQuery("pregnancy in women with type 2 diabetes", "pubmed");
-  assert.match(query, /pregnancy\[Title\/Abstract\]/);
+  assert.match(query, /"Pregnancy"\[MeSH Terms\]/);
+  assert.match(query, /"pregnancy"\[Title\/Abstract\]/);
   assert.match(query, /women\[Title\/Abstract\]/);
   assert.match(query, /"Diabetes Mellitus, Type 2"\[MeSH Terms\]/);
   assert.doesNotMatch(query, /\bin\[Title\/Abstract\]/);
@@ -338,3 +340,53 @@ test("commas inside quoted phrases remain literal phrase content", () => {
   );
 });
 
+
+
+test("clinical nutrition queries expand to current 2026 MeSH descriptors", () => {
+  const ironQuery = buildSearchQuery("pregnancy AND iron deficiency anemia", "pubmed");
+  assert.match(ironQuery, /"Pregnancy"\[MeSH Terms\]/);
+  assert.match(ironQuery, /"Anemia, Iron-Deficiency"\[MeSH Terms\]/);
+
+  const calciumQuery = buildSearchQuery("calcium supplementation AND preeclampsia AND pregnancy", "pubmed");
+  assert.match(calciumQuery, /"Calcium, Dietary"\[MeSH Terms\]/);
+  assert.match(calciumQuery, /"Pre-Eclampsia"\[MeSH Terms\]/);
+
+  const malnutritionQuery = buildSearchQuery("hospital malnutrition AND inpatients", "pubmed");
+  assert.match(malnutritionQuery, /"Malnutrition"\[MeSH Terms\]/);
+  assert.match(malnutritionQuery, /"Inpatients"\[MeSH Terms\]/);
+
+  const criticalCareQuery = buildSearchQuery(
+    "(critically ill OR intensive care) AND (protein intake OR protein delivery) AND (nutrition support OR enteral nutrition)",
+    "pubmed"
+  );
+  assert.match(criticalCareQuery, /"Critical Illness"\[MeSH Terms\]/);
+  assert.match(criticalCareQuery, /"Intensive Care Units"\[MeSH Terms\]/);
+  assert.match(criticalCareQuery, /"Dietary Proteins"\[MeSH Terms\]/);
+  assert.match(criticalCareQuery, /"Nutritional Support"\[MeSH Terms\]/);
+  assert.match(criticalCareQuery, /"Enteral Nutrition"\[MeSH Terms\]/);
+});
+
+test("new clinical nutrition concepts build source-specific syntax for all four providers", () => {
+  const raw = "pregnancy AND iron deficiency anemia AND medical nutrition therapy";
+  const openAlex = buildSearchQuery(raw, "openalex");
+  const pubmed = buildSearchQuery(raw, "pubmed");
+  const europePmc = buildSearchQuery(raw, "europepmc");
+  const doaj = buildSearchQuery(raw, "doaj");
+
+  assert.match(openAlex, /"iron deficiency anemia"/);
+  assert.match(pubmed, /\[MeSH Terms\]/);
+  assert.match(europePmc, /TITLE:/);
+  assert.match(europePmc, /ABSTRACT:/);
+  assert.match(doaj, /bibjson\.title:/);
+  assert.match(doaj, /bibjson\.keywords:/);
+});
+
+test("synonyms that map to the same concept are not duplicated in explicit OR", () => {
+  const query = buildSearchQuery("malnutrition OR undernutrition", "pubmed");
+  assert.equal((query.match(/"Malnutrition"\[MeSH Terms\]/g) || []).length, 1);
+});
+
+test("exact phrase mode deliberately bypasses concept and MeSH expansion", () => {
+  const query = buildSearchQuery("iron deficiency anemia", "pubmed", true);
+  assert.equal(query, '"iron deficiency anemia"[Title/Abstract]');
+});
