@@ -180,7 +180,7 @@ async function fetchJSON(url, label, options = {}) {
       lastError = error?.name === "AbortError"
         ? `${label} timed out after ${TIMEOUT_MS} ms`
         : String(error?.message || error);
-      if (attempt < MAX_ATTEMPTS && error?.retryable !== false && !/HTTP 4\\d\\d:/.test(lastError)) {
+      if (attempt < MAX_ATTEMPTS && error?.retryable !== false) {
         await sleep(750 * attempt);
       }
     } finally {
