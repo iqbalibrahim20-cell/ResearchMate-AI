@@ -189,7 +189,7 @@ export function parseResearchQuery(rawQuery, options = {}) {
   function parsePrimary() {
     const token = consume();
     if (!token) throw new QuerySyntaxError("Query berakhir sebelum ekspresi selesai.");
-    if (token.kind === "term") return token;
+    if (token.kind === "term") return { type: "term", value: token.value, exact: token.exact };
     if (token.kind === "open") {
       if (peek()?.kind === "close") throw new QuerySyntaxError("Tanda kurung kosong tidak diperbolehkan.");
       const expression = parseOr();
