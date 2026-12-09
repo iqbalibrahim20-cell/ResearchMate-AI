@@ -174,3 +174,14 @@ Audit exact-identifier selesai di [GitHub Actions run #1](https://github.com/iqb
 Hasil `uncertain` tidak dihitung sebagai `absent`: satu record Europe PMC gagal diperiksa karena gangguan request, dan satu record DOAJ belum memiliki DOI yang terverifikasi. DOAJ `absent` hanya berarti DOI tidak menghasilkan record pada indeks artikel DOAJ saat audit, bukan artikel tidak ada di database ilmiah lain. DOAJ mengindeks jurnal open access dan metadata artikel yang diserahkan penerbit; lihat [dokumentasi DOAJ API](https://doaj.org/docs/api/) dan [ringkasan cakupan DOAJ](https://graph.openaire.eu/docs/graph-production-workflow/aggregation/non-compatible-sources/doaj/).
 
 **Penting:** hasil audit ini bukan retrieval score ResearchMate. Retrieval score baru dapat dihitung setelah query benchmark dijalankan dan kecocokan identifier hasil app diperiksa. Laporan ringkas: `validation/provider-presence-audit-2026-12-09.json`.
+
+
+### Uji retrieval known-item halaman pertama
+
+Untuk memisahkan **keterindeksan provider** dari **keberhasilan query ResearchMate**, jalankan `validation/run-known-item-retrieval.mjs`. Workflow mengambil lima topik awal yang memiliki artikel acuan, lalu menjalankan broad dan focused query secara terpisah untuk keempat provider.
+
+Uji meniru konfigurasi halaman pertama saat ini: tahun 2010–tahun berjalan, urutan terbaru, batch 20 untuk OpenAlex/PubMed/Europe PMC; DOAJ mengambil 100 kandidat awal, filter tahun, urutkan tahun terbaru, lalu memilih 20. OpenAlex dan PubMed menggunakan Worker produksi yang aktif, sedangkan Europe PMC dan DOAJ langsung ke API masing-masing.
+
+Pencocokan known-item membutuhkan DOI atau PMID yang sama persis dan tidak bertentangan dengan identifier kuat lain. Judul/tahun tanpa identifier tidak cukup. Denominator hanya memuat `positive_reference` yang `present` pada provider; boundary probe, `absent`, `uncertain`, dan `not_assessed` dikeluarkan. Request yang gagal menghasilkan status error dan nilai metrik `not scored`, bukan nol atau daftar miss palsu.
+
+Uji ini hanya memeriksa halaman pertama per query dan bukan pencarian exhaustive. Retrieval rate bukan precision, recall absolut, mutu metodologi, atau penilaian klinis. Laporkan hasil per topik dan per provider; hindari satu skor agregat tanpa adjudikasi reviewer. Dengan hanya tiga positive reference yang eligible pada DOAJ, hasil DOAJ harus diperlakukan sebagai deskriptif saja.
