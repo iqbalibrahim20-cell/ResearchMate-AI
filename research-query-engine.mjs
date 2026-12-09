@@ -61,6 +61,90 @@ const CONCEPTS = [
     aliases: ["diabetes mellitus", "diabetes melitus", "kencing manis", "diabetes", "diabetic"],
     terms: ["diabetes mellitus", "diabetes melitus", "diabetes", "diabetic", "kencing manis"],
     mesh: "Diabetes Mellitus"
+  },
+  {
+    id: "pregnancy",
+    label: "kehamilan",
+    aliases: ["pregnancy", "pregnant", "gestation"],
+    terms: ["pregnancy", "pregnant", "gestation"],
+    mesh: "Pregnancy"
+  },
+  {
+    id: "iron_deficiency_anemia",
+    label: "anemia defisiensi besi",
+    aliases: ["iron deficiency anemia", "iron-deficiency anemia", "iron deficiency anaemia", "iron-deficiency anaemia"],
+    terms: ["iron deficiency anemia", "iron-deficiency anemia", "iron deficiency anaemia", "iron-deficiency anaemia", "iron deficient anemia", "iron deficient anaemia"],
+    mesh: "Anemia, Iron-Deficiency"
+  },
+  {
+    id: "iron_deficiency",
+    label: "defisiensi besi",
+    aliases: ["iron deficiencies", "iron deficiency", "iron-deficient"],
+    terms: ["iron deficiency", "iron deficiencies", "iron deficient", "iron-deficient"],
+    mesh: "Iron Deficiencies"
+  },
+  {
+    id: "calcium_dietary",
+    label: "kalsium diet dan suplementasi",
+    aliases: ["calcium supplementation", "calcium supplements", "calcium supplement", "dietary calcium"],
+    terms: ["calcium supplementation", "calcium supplement", "calcium supplements", "dietary calcium"],
+    mesh: "Calcium, Dietary"
+  },
+  {
+    id: "nutrition_therapy",
+    label: "terapi nutrisi",
+    aliases: ["medical nutrition therapy", "medical nutritional therapy", "nutrition therapy"],
+    terms: ["nutrition therapy", "medical nutrition therapy", "medical nutritional therapy"],
+    mesh: "Nutrition Therapy"
+  },
+  {
+    id: "malnutrition",
+    label: "malnutrisi",
+    aliases: ["malnutrition", "undernutrition", "undernourishment"],
+    terms: ["malnutrition", "undernutrition", "undernourishment", "malnourishment"],
+    mesh: "Malnutrition"
+  },
+  {
+    id: "inpatients",
+    label: "pasien rawat inap",
+    aliases: ["inpatients", "inpatient", "hospitalized patients", "hospitalized patient", "hospital inpatients"],
+    terms: ["inpatients", "inpatient", "hospitalized patients", "hospitalized patient", "hospital inpatients"],
+    mesh: "Inpatients"
+  },
+  {
+    id: "critical_illness",
+    label: "penyakit kritis",
+    aliases: ["critical illness", "critically ill"],
+    terms: ["critical illness", "critically ill"],
+    mesh: "Critical Illness"
+  },
+  {
+    id: "intensive_care_units",
+    label: "unit perawatan intensif",
+    aliases: ["intensive care units", "intensive care unit", "intensive care", "icu"],
+    terms: ["intensive care units", "intensive care unit", "intensive care", "ICU"],
+    mesh: "Intensive Care Units"
+  },
+  {
+    id: "dietary_proteins",
+    label: "protein diet",
+    aliases: ["dietary proteins", "dietary protein", "protein intake", "protein dosing"],
+    terms: ["dietary proteins", "dietary protein", "protein intake", "protein dosing"],
+    mesh: "Dietary Proteins"
+  },
+  {
+    id: "nutritional_support",
+    label: "dukungan nutrisi",
+    aliases: ["nutritional support", "nutrition support"],
+    terms: ["nutritional support", "nutrition support", "artificial feeding"],
+    mesh: "Nutritional Support"
+  },
+  {
+    id: "enteral_nutrition",
+    label: "nutrisi enteral",
+    aliases: ["enteral nutrition", "enteral feeding", "tube feeding"],
+    terms: ["enteral nutrition", "enteral feeding", "tube feeding"],
+    mesh: "Enteral Nutrition"
   }
 ];
 
@@ -402,6 +486,11 @@ function serializeExpanded(node, source) {
   if (node.type === "and" || node.type === "or" || node.type === "not") {
     const left = serializeExpanded(node.left, source);
     const right = serializeExpanded(node.right, source);
+
+    // Multiple synonyms in an explicit OR expression may resolve to the
+    // same controlled concept. Collapse only an identical OR branch.
+    if (node.type === "or" && left === right) return left;
+
     const operator = node.type === "and" ? "AND" : node.type === "or" ? "OR" : "NOT";
     return "(" + left + " " + operator + " " + right + ")";
   }
