@@ -1359,11 +1359,13 @@ function matchesDOAJMetadataFilters(row) {
         typeof value === "string" && value.trim()
       );
     });
-    const keywords = " " + normalizeTitle(keywordValues.join(" ")) + " ";
+    const keywordMatch = keywordValues.some(value =>
+      (" " + normalizeTitle(value) + " ").includes(phraseWithBoundaries)
+    );
 
     if (
       !title.includes(phraseWithBoundaries) &&
-      !keywords.includes(phraseWithBoundaries)
+      !keywordMatch
     ) {
       return false;
     }
