@@ -1,122 +1,154 @@
-ResearchMate AI 🔬
+# ResearchMate AI 🔬
 
-Evidence-Based Scientific Research Assistant
+**A traceable scientific literature discovery tool for early-stage research.**
 
-ResearchMate AI is an open-source project exploring how artificial intelligence can support students, researchers, and healthcare professionals in developing reliable, evidence-based scientific research.
+ResearchMate AI helps students, researchers, and healthcare professionals discover scholarly records across multiple research databases, inspect source metadata, compare records, and follow links back to the originating services.
 
-Our goal is to make scientific research more accessible while maintaining academic integrity, transparent methodology, and verifiable references.
+It is designed to support literature discovery and reference checking. It does **not** determine whether a study is methodologically sound, replace critical appraisal, or produce a complete systematic-review search strategy.
 
-🎯 The Problem
+## Application
 
-Artificial intelligence is increasingly used in academic writing and scientific research. However, several challenges remain:
+- **Live application:** https://iqbalibrahim20-cell.github.io/ResearchMate-AI/
+- **Repository:** https://github.com/iqbalibrahim20-cell/ResearchMate-AI
+- **Current frontend build in `main`:** `2026.12.09-r10`
+- **Project status:** Working prototype under active validation
 
-* AI-generated references may be inaccurate or nonexistent.
-* Students often struggle to find authentic scientific literature.
-* Evaluating the quality and relevance of research papers can be difficult.
-* Academic writing may lack proper citations and methodological transparency.
-* Researchers need better guidance when preparing scientific abstracts for academic conferences and symposiums.
+The version shown in the repository describes the current source code. A GitHub Pages deployment can lag behind a merge; confirm the deployed page and its footer before relying on a new build.
 
-ResearchMate AI aims to address these challenges through responsible AI-assisted research workflows.
+## What is currently implemented
 
-💡 Our Vision
+### 1. Article discovery
 
-To develop an accessible research assistant that helps users move from a research question to a scientifically structured academic manuscript using authentic and verifiable scientific sources.
+Article search currently integrates four scholarly sources:
 
-🚀 Planned Features
+| Source | Role in ResearchMate | Search coverage used by the application |
+|---|---|---|
+| [OpenAlex](https://openalex.org/) | Scholarly works discovery and metadata | Title, abstract, and keywords through OpenAlex search |
+| [PubMed](https://pubmed.ncbi.nlm.nih.gov/) | Biomedical and life-sciences literature | Title/Abstract query logic and mapped MeSH terms for supported concepts, through NCBI E-utilities |
+| [Europe PMC](https://europepmc.org/) | Biomedical and life-sciences literature | Title and abstract |
+| [DOAJ](https://doaj.org/) | Articles from journals listed in the Directory of Open Access Journals | Article title and keywords |
 
-The following features represent the project’s development roadmap, not currently completed functionality.
+Users can search a selected source or combine the available article-search sources. Results are retrieved from the source services; a record appearing in ResearchMate is not an endorsement of its quality.
 
-1. Scientific Literature Discovery
+### 2. Query interpretation
 
-* Search for scientific publications.
-* Explore trusted academic databases.
-* Identify relevant literature based on research questions.
+The application can interpret common Boolean connectors:
 
-2. Reference Verification
+- `AND` / `dan` combines concepts.
+- `OR` / `atau` represents alternatives.
+- Some supported medical concepts have predefined synonyms.
+- PubMed queries can include mapped MeSH terms for concepts covered by the application's mapping rules.
+- Terms that the application does not recognize are retained as user-provided text; ResearchMate does not invent synonyms for them.
 
-* Verify publication metadata.
-* Check DOI availability and validity.
-* Identify potentially inaccurate or fabricated references.
+Each database has its own syntax, indexing, field coverage, and matching behavior. The application translates the user's query separately for each source. The resulting queries are **not guaranteed to be equivalent**.
 
-3. Literature Review Assistant
+### 3. Filters and sorting
 
-* Organize findings from multiple publications.
-* Compare research objectives, methods, and conclusions.
-* Help users identify research gaps.
+Available controls include publication-year range, publication type where supported, an open-access filter, exact-phrase mode, and sorting by relevance or publication year.
 
-4. Research Methodology Guidance
+Important source-specific behavior:
 
-* Understand research designs.
-* Develop structured research questions.
-* Explore appropriate study methodologies.
+- DOAJ is excluded when a publication-type filter is selected because the article metadata used here does not support a reliable equivalent classification for all requested types.
+- The PubMed free-full-text filter is not the same as confirming an open licence or reuse permission.
+- DOAJ's open-access status describes the journal's directory status; it does not prove that every individual article has a working full-text or PDF link.
+- Exact DOI/PMID lookup routes supported by a source can bypass general search filters so that a record is not hidden by an unrelated year, type, or access filter. The interface explains this behavior.
+- The exact-phrase check for DOAJ validates the article title and individual keyword entries, matching the fields used in its query.
 
-5. Scientific Abstract Preparation
+### 4. Cross-database deduplication and metadata warnings
 
-* Organize research abstracts.
-* Support structured abstract writing.
-* Prepare manuscripts according to symposium submission guidelines.
+ResearchMate prioritizes strong identifiers when comparing records:
 
-📚 Scientific Data Sources
+- DOI
+- PMID
+- PMCID
+- OpenAlex Work ID
 
-The project intends to explore integration with established scientific infrastructure, including:
+A conservative title/year fallback may be used when appropriate. Records are not automatically merged when strong identifiers point to conflicting records. Ambiguous identifier keys are not reused as if they were reliable matches.
 
-* PubMed – Biomedical literature database.
-* Crossref – Scholarly publication metadata and DOI infrastructure.
-* Europe PMC – Biomedical and life sciences literature.
-* OpenAlex – Open catalog of scholarly works and research metadata.
+The application retains provenance for important identity fields and reports conflicting values with their source names. It also tracks author and journal metadata variations separately. A difference in author or journal formatting is not automatically treated as proof that two article records have different identities.
 
-The presence of a publication in a database does not automatically establish its scientific quality. Critical appraisal remains essential.
+When an article has an identity conflict, automatic DOI verification and automatic full-text enrichment are withheld. Source-specific record links remain available so the user can inspect the records independently.
 
-🛡️ Research Integrity Principles
+### 5. DOI metadata check
 
-ResearchMate AI is guided by the following principles:
+The DOI action requests metadata from [Crossref](https://www.crossref.org/). It checks whether Crossref returns the same DOI and compares the returned title with the article title after normalization.
 
-1. No fabricated references or scientific evidence.
-2. Every reference should be traceable to its original source.
-3. AI-generated information must be independently verified.
-4. Scientific conclusions must remain consistent with the available evidence.
-5. Proper citation and academic attribution must be maintained.
-6. AI must support researchers, not replace scientific judgment.
+This is a **Crossref metadata consistency check**, not a judgement of article quality, peer review, research validity, or whether a cited claim is supported. A DOI missing from Crossref is not necessarily invalid: DOI records may be managed by another registration agency, such as DataCite.
 
-🗺️ Project Roadmap
+Crossref is not used as one of the article-discovery search sources. It is used for DOI metadata checks and journal metadata discovery.
 
-* [ ]	Establish project documentation.
-* [ ]	Develop scientific literature search guidelines.
-* [ ]	Document reference verification workflows.
-* [ ]	Create evidence-based literature review guidelines.
-* [ ]	Explore scientific database API integrations.
-* [ ]	Develop an initial working prototype.
-* [ ]	Evaluate reliability and usability.
-* [ ]	Expand educational resources for students and healthcare professionals.
+### 6. Full-text links and link checks
 
-👥 Intended Audience
+The application can display full-text or PDF links supplied by supported source metadata, including Europe PMC, OpenAlex, and eligible DOAJ article links.
 
-* University students.
-* Medical and healthcare students.
-* General practitioners and healthcare professionals.
-* Academic researchers.
-* Early-career scientists.
+A link check reports the technical response or reachability status returned by the link-check service. A reachable URL does **not** mean ResearchMate has read the document, confirmed its contents, checked the licence, or established that it supports a particular scientific claim. A link may also require login or institutional access.
 
-🤝 Contributing
+### 7. Journal discovery
 
-Contributions, suggestions, documentation improvements, and discussions are welcome.
+The journal-search mode queries Crossref and DOAJ journal metadata and combines likely matches using available ISSN or normalized-title information.
 
-This project is being developed as an open-source learning and research initiative.
+Crossref journal metadata and DOAJ directory records have different purposes. A Crossref record is not an accreditation or quality endorsement; a DOAJ listing is a directory status, not a substitute for evaluating editorial policies and the journal itself.
 
-⚠️ Disclaimer
+## Important limitations
 
-ResearchMate AI is an educational and research-support initiative. It is not a substitute for professional scientific supervision, peer review, clinical judgment, or institutional research ethics approval.
+ResearchMate is a literature-discovery aid, not a systematic-review platform or an evidence-grading system.
 
-📌 Current Development Status
+1. **Database coverage is not exhaustive.** The application only searches its currently integrated services and the fields/records they expose.
+2. **Queries differ by database.** Boolean interpretation, controlled vocabulary, field coverage, indexing delays, and matching rules are source-specific.
+3. **Relevance is approximate.** In combined relevance mode, Reciprocal Rank Fusion compares provider ranks among records loaded by the application. It is not a universal ranking across all records in each database.
+4. **Year sorting is candidate-based.** Results are sorted locally from records retrieved for the search, not from a guaranteed complete export of every matching publication.
+5. **DOAJ has bounded result windows in this implementation.** Relevance mode is limited to 1,000 records per query; year-sorted mode uses up to the first 100 candidates. The interface displays these limitations when applicable.
+6. **Large PubMed searches may be partitioned.** When a query is divided into multiple date/UID partitions, Best Match ordering within each partition does not establish a globally comparable relevance order across all partitions.
+7. **Metadata can be incomplete or inconsistent.** Missing author, year, journal, abstract, or identifier information must be checked against the original record.
+8. **DOI registration is not scientific validation.** A DOI can resolve and still point to an incorrect citation, a retracted article, or evidence that does not support the intended claim.
+9. **Link reachability is not full-text appraisal.** ResearchMate does not infer the contents or scientific meaning of a PDF merely because a link can be opened.
+10. **Search output is not a reproducible systematic-search record by itself.** For a systematic review, users must develop, document, test, and report database-specific search strategies, dates, fields, limits, deduplication methods, and screening decisions independently.
 
-Status: Early Planning and Documentation
+## Responsible use and privacy
 
-This repository is currently focused on establishing the project’s objectives, research integrity principles, and technical foundations.
+Search terms are sent to the relevant external database services. Do not place patient names, medical record numbers, dates of birth, identifiable case details, confidential clinical information, passwords, or unpublished sensitive data in search queries.
 
-Features will be implemented and documented progressively as development advances.
+Always inspect the original database or publisher record before citing an article. Check corrections, retractions, publication type, author order, journal, year, DOI, and the relationship between the article and the scientific claim being supported.
 
-⸻
+ResearchMate must not be used as the sole basis for clinical decisions, research ethics decisions, or claims about the certainty of evidence.
 
-Built with curiosity, scientific integrity, and a commitment to evidence-based knowledge.
+## Technical architecture
+
+- **Frontend:** static HTML/CSS/JavaScript hosted through GitHub Pages.
+- **Cloudflare Worker:** handles the application's OpenAlex and PubMed requests and Crossref DOI metadata checks; it keeps upstream credentials out of the public frontend and applies request controls.
+- **Direct browser requests:** Europe PMC and DOAJ article queries are made from the frontend.
+- **Journal discovery:** Crossref and DOAJ journal metadata APIs.
+- **Link checking:** routed through the Worker for server-side URL checks.
+
+The Worker is a separate deployment from the GitHub Pages frontend. Frontend-only changes do not automatically modify or redeploy the Worker.
+
+## Documentation
+
+- [User guide](docs/docs/USER_GUIDE.md)
+- [Reference verification guide](docs/docs/REFERENCE_VERIFICATION.md)
+- [Archived early PubMed-only prototype page](docs/docs/index.html)
+
+## Research integrity principles
+
+1. Do not fabricate references, identifiers, metadata, or scientific findings.
+2. Preserve a traceable route to the originating record.
+3. Show uncertainty, missing information, and metadata conflicts instead of silently concealing them.
+4. Do not equate database indexing, DOI registration, or link reachability with scientific quality.
+5. Keep human appraisal and responsibility with the researcher.
+6. Distinguish automated metadata checks from reading and evaluating the original evidence.
+
+## Development status and roadmap
+
+**Implemented in the current source:** multi-source article discovery, query interpretation, supported filters and sorting, cross-source deduplication, identity and metadata warnings, Crossref DOI metadata checks, link checks, and journal metadata discovery.
+
+**Further work:** broader regression and real-world source testing, stronger query/export reproducibility, documentation, usability testing, and additional sources only when their metadata and API behavior can be handled transparently.
+
+## Disclaimer
+
+ResearchMate AI is an educational and research-support project. It does not replace professional scientific supervision, peer review, research ethics approval, clinical judgement, or independent critical appraisal.
+
+---
+
+Built with curiosity, scientific integrity, and a commitment to traceable evidence.
 
 Maintained by Iqbal Ibrahim.
