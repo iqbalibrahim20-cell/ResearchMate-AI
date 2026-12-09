@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "instructions": "Copy this file for each run. Remove the example object in records before recording real results. The benchmark seed set must be curated and frozen independently before relevance scoring.",
+  "instructions": "Copy this file for each run. Remove the example object in records before recording real results. The known-item reference set must be curated and frozen independently before relevance scoring. It is a validation-only reference list and must never be used to restrict live application search results.",
   "run": {
     "run_id": "RUN-YYYYMMDD-01",
     "run_date_local": "YYYY-MM-DD",
@@ -51,10 +51,18 @@
       ]
     }
   ],
-  "seed_set": [
+  "reference_set_status": "provisional_reference_set_not_yet_frozen",
+  "reference_set_source_presence_statuses": [
+    "present",
+    "absent",
+    "not_assessed",
+    "uncertain"
+  ],
+  "reference_set": [
     {
+      "reference_id": "NUTR-01-R01",
+      "reference_role": "positive_reference",
       "case_id": "NUTR-01",
-      "seed_id": "NUTR-01-S01",
       "title": "",
       "doi": "",
       "pmid": "",
@@ -64,7 +72,6 @@
       "independently_verified": false,
       "reviewers": [],
       "candidate_status": "provisional_candidate_not_yet_frozen",
-      "seed_kind": "positive_candidate",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
@@ -83,14 +90,8 @@
         "pubmed": null,
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "review_status": "provisional_reference_not_yet_frozen"
     }
-  ],
-  "seed_set_status": "provisional_candidate_not_yet_frozen",
-  "seed_set_source_presence_statuses": [
-    "present",
-    "absent",
-    "not_assessed",
-    "uncertain"
   ]
 }
