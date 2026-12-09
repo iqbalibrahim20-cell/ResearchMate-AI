@@ -277,11 +277,17 @@ function expandTermNode(node) {
   const concepts = [...new Map(matches.map(concept => [concept.id, concept])).values()];
   if (!concepts.length) return node;
 
-  const residual = remaining.trim().split(/\s+/).filter(token =>
+  const normalizedTokens = remaining.trim().split(/\s+/).filter(Boolean);
+  const hasVitaminAQualifier = /\bvitamin\s+a\b/.test(original);
+  const residual = normalizedTokens.filter((token, index) =>
     token &&
-    token.length > 1 &&
-    !STOP_WORDS.has(token) &&
-    !/^\d+$/.test(token)
+    (
+      !STOP_WORDS.has(token) ||
+      (token === "a" && hasVitaminAQualifier)
+    ) &&
+    // Keep numeric and single-letter clinical qualifiers, e.g. stage 2,
+    // vitamin A, T cells, and B cells.
+    (token.length > 1 || /^\d+$/.test(token) || /^[a-z]$/.test(token))
   );
   const children = concepts.map(concept => ({
     type: "concept",
@@ -304,9 +310,11 @@ function quote(value) {
 function splitWords(value) {
   const words = normalizeSearchText(value).split(/\s+/).filter(Boolean);
   const protectedPrepositionPhrases = new Set(["vitro", "vivo", "utero", "situ", "silico"]);
+  const isVitaminA = words.some((word, index) => word === "vitamin" && words[index + 1] === "a");
   return words.filter((word, index) =>
     !STOP_WORDS.has(word) ||
-    (word === "in" && protectedPrepositionPhrases.has(words[index + 1]))
+    (word === "in" && protectedPrepositionPhrases.has(words[index + 1])) ||
+    (word === "a" && isVitaminA && words[index - 1] === "vitamin")
   );
 }
 
