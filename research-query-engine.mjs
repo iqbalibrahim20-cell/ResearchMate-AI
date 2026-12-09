@@ -208,18 +208,29 @@ export function parseResearchQuery(rawQuery, options = {}) {
     throw new QuerySyntaxError("Operator Boolean tidak memiliki istilah di sebelah kiri atau kanan.");
   }
 
-  function parseAnd() {
+  function parseNot() {
     let left = parsePrimary();
-    while (peek()?.kind === "operator" && ["AND", "NOT"].includes(peek().value)) {
-      let operator = consume().value;
-      if (operator === "AND" && peek()?.kind === "operator" && peek().value === "NOT") {
-        consume();
-        operator = "NOT";
-      }
+    while (peek()?.kind === "operator" && peek().value === "NOT") {
+      consume();
       const right = parsePrimary();
-      left = operator === "NOT"
-        ? { type: "not", left, right }
-        : { type: "and", left, right };
+      left = { type: "not", left, right };
+    }
+    return left;
+  }
+
+  function parseAnd() {
+    let left = parseNot();
+    while (peek()?.kind === "operator" && peek().value === "AND") {
+      consume();
+      if (peek()?.kind === "operator" && peek().value === "NOT") {
+        // "A AND NOT B" is accepted as the conventional shorthand "A NOT B".
+        consume();
+        const right = parsePrimary();
+        left = { type: "not", left, right };
+        continue;
+      }
+      const right = parseNot();
+      left = { type: "and", left, right };
     }
     return left;
   }
