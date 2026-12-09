@@ -148,6 +148,10 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 
 - [User guide](docs/docs/USER_GUIDE.md)
 - [Reference verification guide](docs/docs/REFERENCE_VERIFICATION.md)
+- [Scientific validation protocol](docs/PANDUAN_VALIDASI_ILMIAH.md)
+- [20-topic clinical query benchmark](validation/clinical-query-benchmark-v1.json)
+- [Validation results template](validation/results-template.json)
+- [Validation run instructions](validation/README.md)
 - [Archived early PubMed-only prototype page](docs/docs/index.html)
 
 ## Research integrity principles
@@ -163,7 +167,9 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 
 **Implemented in the current source:** multi-source article discovery, query interpretation, supported filters and sorting, cross-source deduplication, identity and metadata warnings, Crossref DOI metadata checks, link checks, and journal metadata discovery.
 
-**Further work:** broader regression and real-world source testing, stronger query/export reproducibility, documentation, usability testing, and additional sources only when their metadata and API behavior can be handled transparently.
+**Validation package prepared (2026-12-09):** a 20-topic clinical benchmark, an Indonesian evaluation protocol, structured run records, and CI checks for query parsing/source translation are available in the links above. This is validation infrastructure only; independent seed sets, reviewer relevance judgements, retrieval measurements, and conclusions have **not** yet been completed.
+
+**Further work:** curate and freeze seed articles, run the benchmark against each source and combined mode, review relevance and identity matching, then prioritize fixes based on observed retrieval errors. Continue broader source/reliability testing, usability testing, and additional sources only when their metadata and API behavior can be handled transparently.
 
 ## Disclaimer
 
