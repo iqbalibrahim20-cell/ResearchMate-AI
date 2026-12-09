@@ -69,7 +69,8 @@ test("Indonesian Boolean operators are supported", () => {
 test("pregnancy qualifier remains mandatory in mapped PubMed concepts", () => {
   const query = buildSearchQuery("hypertension in pregnancy", "pubmed");
   assert.match(query, /"Hypertension"\[MeSH Terms\]/);
-  assert.match(query, /pregnancy\[Title\/Abstract\]/);
+  assert.match(query, /"Pregnancy"\[MeSH Terms\]/);
+  assert.match(query, /"pregnancy"\[Title\/Abstract\]/);
 });
 
 test("gestational diabetes does not expand to type 1 or type 2 diabetes", () => {
@@ -95,7 +96,8 @@ test("unmapped PubMed terms are field-tagged and do not rely on ATM", () => {
 
 test("grammatical stop words do not become mandatory PubMed terms", () => {
   const query = buildSearchQuery("pregnancy in women with type 2 diabetes", "pubmed");
-  assert.match(query, /pregnancy\[Title\/Abstract\]/);
+  assert.match(query, /"Pregnancy"\[MeSH Terms\]/);
+  assert.match(query, /"pregnancy"\[Title\/Abstract\]/);
   assert.match(query, /women\[Title\/Abstract\]/);
   assert.match(query, /"Diabetes Mellitus, Type 2"\[MeSH Terms\]/);
   assert.doesNotMatch(query, /\bin\[Title\/Abstract\]/);
