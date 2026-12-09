@@ -482,11 +482,32 @@ function valuesFromRecord(record, field, normalize) {
   return values;
 }
 
+function normalizeOpenAlexValue(value) {
+  const text = String(value || "").trim();
+  const match = text.match(/^https:\/\/openalex\.org\/(W\d+)\/?$/i) ||
+    text.match(/^(W\d+)$/i);
+  return match ? match[1].toUpperCase() : "";
+}
+
 const ID_NORMALIZERS = {
   doi: normalizeDOIValue,
   pmid: normalizePMIDValue,
-  pmcid: normalizePMCIDValue
+  pmcid: normalizePMCIDValue,
+  openAlexId: normalizeOpenAlexValue
 };
+
+export function findConflictingStrongIdentifierFields(leftRecord, rightRecord) {
+  const fields = Object.keys(ID_NORMALIZERS);
+  return fields.filter(field => {
+    const left = valuesFromRecord(leftRecord, field, ID_NORMALIZERS[field]);
+    const right = valuesFromRecord(rightRecord, field, ID_NORMALIZERS[field]);
+
+    if (!left.size || !right.size) return false;
+    return [...left].some(value =>
+      [...right].some(other => other !== value)
+    );
+  });
+}
 
 export function validateEuropePmcIdentity(article, candidate) {
   const fields = Object.keys(ID_NORMALIZERS);
