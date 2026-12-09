@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
 
-const SEARCH = "hypertension AND (pregnancy OR diabetes)";
+const SEARCH = "hypertension NOT diabetes AND (pregnancy OR preeclampsia)";
 const TIMEOUT_MS = 20_000;
 
 async function fetchJSON(url, label) {
