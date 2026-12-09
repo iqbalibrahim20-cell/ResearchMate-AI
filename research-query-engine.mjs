@@ -341,6 +341,9 @@ function serializeTerm(node, source) {
   const value = String(node.value || "").trim();
   if (!value) throw new QuerySyntaxError("Ada istilah pencarian yang kosong.");
   const words = splitWords(value);
+  if (!node.exact && !words.length) {
+    throw new QuerySyntaxError("Istilah pencarian hanya berisi kata penghubung umum. Tambahkan istilah ilmiah yang bermakna atau gunakan mode frasa persis.");
+  }
 
   if (source === "openalex") {
     if (node.exact) return quote(value);
