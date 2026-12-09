@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
 
-const SEARCH = "hypertension NOT malaria AND (pregnancy OR postpartum)";
+const SEARCH = "anemia NOT malaria AND (nutrition OR metabolic)";
 const TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 2;
 
@@ -12,6 +12,7 @@ async function fetchJSON(url, label) {
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let response;
+    console.log(label + ": request attempt " + attempt + "/" + MAX_ATTEMPTS);
 
     try {
       response = await fetch(url, {
@@ -21,11 +22,15 @@ async function fetchJSON(url, label) {
     } catch (error) {
       lastError = error;
       if (attempt < MAX_ATTEMPTS) {
+        console.warn(label + ": transient network failure (" +
+          String(error?.name || "Error") + ": " +
+          String(error?.message || "no message") + "); retrying once.");
         await new Promise(resolve => setTimeout(resolve, 1_000));
         continue;
       }
       throw new Error(label + " network request failed after " + attempt +
-        " attempts: " + String(error?.message || error));
+        " attempts (" + String(error?.name || "Error") + "): " +
+        String(error?.message || "no message"));
     }
 
     const text = await response.text();
@@ -39,6 +44,8 @@ async function fetchJSON(url, label) {
         (response.status === 429 || response.status >= 500)
       ) {
         lastError = new Error(message);
+        console.warn(label + ": transient HTTP " + response.status +
+          "; retrying once.");
         await new Promise(resolve => setTimeout(resolve, 1_000));
         continue;
       }
@@ -47,7 +54,9 @@ async function fetchJSON(url, label) {
     }
 
     try {
-      return JSON.parse(text);
+      const data = JSON.parse(text);
+      console.log(label + ": success on attempt " + attempt);
+      return data;
     } catch {
       assert.fail(label + " returned a non-JSON response: " + text.slice(0, 500));
     }
@@ -57,7 +66,7 @@ async function fetchJSON(url, label) {
 }
 
 test("PubMed accepts the generated Boolean and MeSH query", async () => {
-  const query = buildSearchQuery(SEARCH, "pubmed");
+  const query = buildSearchQuery("hypertension AND (" + SEARCH + ")", "pubmed");
   const url = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
   url.searchParams.set("db", "pubmed");
   url.searchParams.set("term", query);
