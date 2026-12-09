@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Audit-fix source build documented:** `2026.12.09-r12` (pending merge and deployment)
+**Deployed application build documented:** `2026.12.09-r12` (GitHub Pages; Cloudflare Worker version `#50`)
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
