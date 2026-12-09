@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "instructions": "Copy this file for each run. Remove the example object in records before recording real results. The benchmark seed set must be curated and frozen independently before relevance scoring.",
+  "run": {
+    "run_id": "RUN-YYYYMMDD-01",
+    "run_date_local": "YYYY-MM-DD",
+    "timezone": "Asia/Jakarta",
+    "app_build": "2026.12.09-r13",
+    "worker_version": "#51",
+    "reviewer_ids": [],
+    "notes": ""
+  },
+  "records": [
+    {
+      "case_id": "NUTR-01",
+      "source": "pubmed",
+      "query_variant": "focused",
+      "query_entered": "",
+      "generated_query_preview": "",
+      "filters": {
+        "year_from": null,
+        "year_to": null,
+        "publication_type": null,
+        "open_access": null,
+        "exact_phrase_mode": false,
+        "other": ""
+      },
+      "retrieval_status": "partial",
+      "pages_retrieved": 0,
+      "pagination_exhausted": false,
+      "result_count_shown": 0,
+      "error_or_warning": "Replace this example with the actual source status.",
+      "records": [
+        {
+          "rank": 1,
+          "title": "",
+          "publication_year": null,
+          "doi": "",
+          "pmid": "",
+          "pmcid": "",
+          "openalex_work_id": "",
+          "source_record_url": "",
+          "relevance": "not_assessed",
+          "reviewer_id": "",
+          "seed_match_id": "",
+          "dedupe_group": "",
+          "identifier_checked": false,
+          "identifier_matches_same_article": null,
+          "notes": ""
+        }
+      ]
+    }
+  ],
+  "seed_set": [
+    {
+      "case_id": "NUTR-01",
+      "seed_id": "NUTR-01-S01",
+      "title": "",
+      "doi": "",
+      "pmid": "",
+      "pmcid": "",
+      "source_record_url": "",
+      "relevance_rationale": "",
+      "independently_verified": false,
+      "reviewers": []
+    }
+  ]
+}
