@@ -523,7 +523,7 @@
 </footer>
 
 <script type="module">
-import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup } from "./research-query-engine.mjs";
+import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl } from "./research-query-engine.mjs";
 
 "use strict";
 
@@ -1310,7 +1310,7 @@ function mapArticle(item,source){
   const openAlexId=openAlexWorkId(a.id||"");
   let landing="";
   if(source==="doaj"&&item?.id)landing="https://doaj.org/article/"+encodeURIComponent(item.id);
-  else if(source==="europepmc")landing=pmid?"https://europepmc.org/article/MED/"+encodeURIComponent(pmid):(pmcid?"https://europepmc.org/article/PMC/"+encodeURIComponent(pmcid):"");
+  else if(source==="europepmc")landing=buildEuropePmcRecordUrl(a);
   else landing=safeUrl(a.url||a.link||a.primary_location?.landing_page_url||a.best_oa_location?.landing_page_url||"");
   const link=landing||(pmid?"https://pubmed.ncbi.nlm.nih.gov/"+encodeURIComponent(pmid)+"/":(validDOI(doi)?doiUrl(doi):openAlexId));
   const sourceRecordLink =
