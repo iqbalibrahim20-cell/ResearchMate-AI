@@ -8,6 +8,8 @@ import {
   matchReferenceToRecord,
   eligiblePositiveReferences,
   filterAndSortDoajCandidates,
+  frontendVisibleYear,
+  filterFutureYearRecords,
   summarizeQueryResult
 } from "../validation/run-known-item-retrieval.mjs";
 
@@ -152,4 +154,62 @@ test("matching DOI with a conflicting PMID is not accepted as the same record", 
   }, "openalex");
   assert.equal(result.matched, false);
   assert.equal(result.reason, "strong_identifier_conflict");
+});
+
+
+test("frontend publication-year mapping is replicated for each provider", () => {
+  assert.equal(frontendVisibleYear({ publication_year: 2026 }, "openalex"), 2026);
+  assert.equal(frontendVisibleYear({ pubdate: "2027 Jan" }, "pubmed"), 2027);
+  assert.equal(frontendVisibleYear({ pubYear: "2026" }, "europepmc"), 2026);
+  assert.equal(frontendVisibleYear({ bibjson: { year: "2025" } }, "doaj"), 2025);
+});
+
+test("future-year records are excluded before the visible first page is filled", () => {
+  const rows = [
+    { pmid: "1", pubdate: "2027 Jan" },
+    { pmid: "2", pubdate: "2026 Dec" },
+    { pmid: "3", pubdate: "2025 Nov" }
+  ];
+  assert.deepEqual(
+    filterFutureYearRecords(rows, "pubmed", 2026).map(row => row.pmid),
+    ["2", "3"]
+  );
+});
+
+test("a record without a parsed year remains visible, matching the frontend", () => {
+  const rows = [
+    { pmid: "1", pubdate: "" },
+    { pmid: "2", pubdate: "2027 Jan" }
+  ];
+  assert.deepEqual(
+    filterFutureYearRecords(rows, "pubmed", 2026).map(row => row.pmid),
+    ["1"]
+  );
+});
+
+
+test("pagination cap is reported as incomplete rather than scored as a miss", () => {
+  const referenceSet = { articles: [reference] };
+  const benchmarkCase = { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" };
+  const result = summarizeQueryResult(
+    referenceSet,
+    benchmarkCase,
+    "openalex",
+    "broad",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [],
+      candidate_count_received: 400,
+      unique_candidate_count: 7,
+      pages_fetched: 20,
+      pagination_cap_reached: true,
+      request_url: "https://example.org/query"
+    },
+    ""
+  );
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.retrieved_positive_reference_count, null);
+  assert.equal(result.retrieval_rate_first_page, null);
+  assert.equal(result.not_retrieved_positive_reference_ids, null);
+  assert.equal(result.pagination_cap_reached, true);
 });

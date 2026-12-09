@@ -197,54 +197,152 @@ async function fetchJSON(url, label, options = {}) {
   throw new Error(lastError || `${label} failed after ${MAX_ATTEMPTS} attempts.`);
 }
 
-function workerSearchUrl(source, rawQuery) {
+function workerSearchUrl(source, rawQuery, page = 0, cursor = "") {
   const url = new URL(WORKER_URL);
   url.searchParams.set("source", source);
   url.searchParams.set("search", rawQuery);
   url.searchParams.set("per-page", String(PAGE_SIZE));
-  url.searchParams.set("page", "0");
+  url.searchParams.set("page", String(page));
   url.searchParams.set("sort", "year-desc");
   url.searchParams.set("from-year", String(MIN_YEAR));
   url.searchParams.set("to-year", String(CURRENT_YEAR));
+  if (cursor) url.searchParams.set("cursor", cursor);
   return url.toString();
 }
 
+export function frontendVisibleYear(record, source) {
+  const article = source === "doaj"
+    ? (record?.bibjson || {})
+    : (record?.article && typeof record.article === "object" ? record.article : record);
+  const rawYear = article?.year || article?.publication_year || article?.pubYear || article?.pubdate || article?.publication_date || "";
+  const match = String(rawYear).match(/\b(?:18|19|20)\d{2}\b/);
+  return match ? Number(match[0]) : 0;
+}
+
+export function filterFutureYearRecords(records, source, currentYear = CURRENT_YEAR) {
+  return records.filter(record => frontendVisibleYear(record, source) <= currentYear);
+}
+
+function deduplicateSourceRecords(records, source) {
+  const output = [];
+  const identityIndex = new Map();
+  let duplicateCount = 0;
+  for (const record of records) {
+    const ids = extractRecordIdentifiers(record, source);
+    const keys = [ids.doi ? "doi:" + ids.doi : "", ids.pmid ? "pmid:" + ids.pmid : ""].filter(Boolean);
+    const existingIndexes = new Set(keys.map(key => identityIndex.get(key)).filter(Number.isInteger));
+    if (existingIndexes.size) {
+      const existing = output[[...existingIndexes][0]];
+      const existingIds = extractRecordIdentifiers(existing, source);
+      const sharedMatch = Boolean((ids.doi && existingIds.doi && ids.doi === existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid === existingIds.pmid));
+      const conflict = Boolean((ids.doi && existingIds.doi && ids.doi !== existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid !== existingIds.pmid));
+      if (existingIndexes.size === 1 && sharedMatch && !conflict) { duplicateCount += 1; continue; }
+    }
+    const nextIndex = output.length;
+    output.push(record);
+    for (const key of keys) if (!identityIndex.has(key)) identityIndex.set(key, nextIndex);
+  }
+  return { records: output, duplicate_count: duplicateCount };
+}
+
 async function fetchWorkerSource(source, rawQuery) {
-  const url = workerSearchUrl(source, rawQuery);
-  const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
-  if (!Array.isArray(payload.results)) {
-    throw new Error(`ResearchMate Worker returned no results array for ${source}.`);
+  const records = [];
+  const requestUrls = [];
+  let rawCount = 0;
+  let futureYearFiltered = 0;
+  let providerTotal = null;
+  let hasMore = false;
+  let cursor = "";
+  let page = 0;
+  let duplicateCount = 0;
+  const maxPages = 20;
+  while (records.length < PAGE_SIZE && page < maxPages) {
+    const url = workerSearchUrl(source, rawQuery, page, cursor);
+    requestUrls.push(url);
+    const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
+    if (!Array.isArray(payload.results)) throw new Error("ResearchMate Worker returned no results array for " + source + ".");
+    const raw = payload.results;
+    rawCount += raw.length;
+    if (payload.meta?.count !== undefined) providerTotal = payload.meta.count;
+    const visible = filterFutureYearRecords(raw, source, CURRENT_YEAR);
+    futureYearFiltered += raw.length - visible.length;
+    const combined = [...records, ...visible];
+    const deduped = deduplicateSourceRecords(combined, source);
+    records.splice(0, records.length, ...deduped.records.slice(0, PAGE_SIZE));
+    duplicateCount += deduped.duplicate_count;
+    const nextCursor = String(payload.meta?.next_cursor || "");
+    hasMore = payload.meta?.has_more === true && Boolean(nextCursor) && nextCursor !== cursor && raw.length > 0;
+    if (!hasMore || records.length >= PAGE_SIZE) break;
+    cursor = nextCursor;
+    page += 1;
   }
   return {
-    records: payload.results.slice(0, PAGE_SIZE),
-    candidate_count_received: payload.results.length,
-    provider_total: payload.meta?.count ?? null,
-    has_more: payload.meta?.has_more === true,
-    request_url: url
+    records: records.slice(0, PAGE_SIZE),
+    candidate_count_received: rawCount,
+    candidate_count_after_year_filter: rawCount - futureYearFiltered,
+    unique_candidate_count: records.length,
+    duplicate_records_filtered: duplicateCount,
+    future_year_records_filtered: futureYearFiltered,
+    pages_fetched: requestUrls.length,
+    provider_total: providerTotal,
+    has_more: hasMore,
+    request_urls: requestUrls,
+    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page >= maxPages,
+    request_url: requestUrls[0] || ""
   };
 }
 
 async function fetchEuropePmc(rawQuery) {
   let query = buildSearchQuery(rawQuery, "europepmc");
-  query += ` AND PUB_YEAR:[${MIN_YEAR} TO ${CURRENT_YEAR}]`;
-  const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
-  url.searchParams.set("query", query);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("resultType", "lite");
-  url.searchParams.set("pageSize", String(PAGE_SIZE));
-  url.searchParams.set("cursorMark", "*");
-  url.searchParams.set("sort", "FIRST_PDATE_D desc");
-  const payload = await fetchJSON(url.toString(), "Europe PMC");
-  const records = asArray(payload?.resultList?.result).slice(0, PAGE_SIZE);
+  query += " AND PUB_YEAR:[" + MIN_YEAR + " TO " + CURRENT_YEAR + "]";
+  const allRecords = [];
+  const requestUrls = [];
+  let rawCount = 0;
+  let futureYearFiltered = 0;
+  let providerTotal = null;
+  let cursorMark = "*";
+  let hasMore = false;
+  let duplicateCount = 0;
+  const maxPages = 20;
+  while (allRecords.length < PAGE_SIZE && requestUrls.length < maxPages) {
+    const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+    url.searchParams.set("query", query);
+    url.searchParams.set("format", "json");
+    url.searchParams.set("resultType", "lite");
+    url.searchParams.set("pageSize", String(PAGE_SIZE));
+    url.searchParams.set("cursorMark", cursorMark);
+    url.searchParams.set("sort", "FIRST_PDATE_D desc");
+    requestUrls.push(url.toString());
+    const payload = await fetchJSON(url.toString(), "Europe PMC");
+    const rows = asArray(payload?.resultList?.result);
+    rawCount += rows.length;
+    providerTotal = Number(payload?.hitCount ?? 0);
+    const visible = filterFutureYearRecords(rows, "europepmc", CURRENT_YEAR);
+    futureYearFiltered += rows.length - visible.length;
+    const combined = [...allRecords, ...visible];
+    const deduped = deduplicateSourceRecords(combined, "europepmc");
+    allRecords.splice(0, allRecords.length, ...deduped.records.slice(0, PAGE_SIZE));
+    duplicateCount += deduped.duplicate_count;
+    const nextCursor = String(payload?.nextCursorMark || "");
+    hasMore = Boolean(nextCursor && nextCursor !== cursorMark && rows.length);
+    if (!hasMore || allRecords.length >= PAGE_SIZE) break;
+    cursorMark = nextCursor;
+  }
   return {
-    records,
-    candidate_count_received: records.length,
-    provider_total: Number(payload?.hitCount ?? 0),
-    has_more: Boolean(payload?.nextCursorMark && records.length === PAGE_SIZE),
-    request_url: url.toString()
+    records: allRecords.slice(0, PAGE_SIZE),
+    candidate_count_received: rawCount,
+    candidate_count_after_year_filter: rawCount - futureYearFiltered,
+    unique_candidate_count: allRecords.length,
+    duplicate_records_filtered: duplicateCount,
+    future_year_records_filtered: futureYearFiltered,
+    pages_fetched: requestUrls.length,
+    provider_total: providerTotal,
+    has_more: hasMore,
+    request_urls: requestUrls,
+    pagination_cap_reached: allRecords.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
+    request_url: requestUrls[0] || ""
   };
 }
-
 async function fetchDoaj(rawQuery) {
   const query = buildSearchQuery(rawQuery, "doaj");
   const url = new URL(
@@ -254,11 +352,18 @@ async function fetchDoaj(rawQuery) {
   url.searchParams.set("pageSize", String(DOAJ_CANDIDATE_WINDOW));
   const payload = await fetchJSON(url.toString(), "DOAJ");
   const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
-  const records = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).slice(0, PAGE_SIZE);
+  const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
+  const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
+  const sortedUnique = filterAndSortDoajCandidates(deduped.records, MIN_YEAR, CURRENT_YEAR);
+  const records = sortedUnique.slice(0, PAGE_SIZE);
   return {
     records,
     candidate_count_received: candidates.length,
-    candidate_count_after_year_filter: filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).length,
+    candidate_count_after_year_filter: yearFiltered.length,
+    unique_candidate_count: deduped.records.length,
+    duplicate_records_filtered: deduped.duplicate_count,
+    future_year_records_filtered: candidates.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length,
+    pages_fetched: 1,
     provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
     has_more: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0) > candidates.length,
     request_url: url.toString()
@@ -286,7 +391,7 @@ function candidateYear(record, source) {
     : source === "doaj"
       ? record?.bibjson?.year
       : source === "europepmc"
-        ? (record?.pubYear || record?.firstPublicationDate)
+        ? record?.pubYear
         : (record?.pubdate || record?.sortpubdate);
   const match = String(raw || "").match(/\b(?:18|19|20)\d{2}\b/);
   return match ? Number(match[0]) : null;
@@ -367,6 +472,12 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       boundary_probe_ids: boundary.map(item => item.reference_id),
       boundary_probe_retrieved_ids: [],
       candidate_count_received: null,
+      candidate_count_after_year_filter: null,
+      unique_candidate_count: null,
+      duplicate_records_filtered: null,
+      future_year_records_filtered: null,
+      pages_fetched: null,
+      pagination_cap_reached: false,
       result_count_first_page: null,
       provider_total: null
     };
@@ -386,17 +497,23 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     source,
     query_type: queryType,
     query,
-    status: "completed",
+    status: fetchResult.pagination_cap_reached ? "incomplete" : "completed",
     eligible_positive_reference_ids: eligible.map(item => item.reference_id),
     eligible_positive_reference_count: eligible.length,
     retrieved_positive_reference_ids: [...matched],
-    not_retrieved_positive_reference_ids: missing,
-    retrieved_positive_reference_count: matched.size,
-    retrieval_rate_first_page: eligible.length ? Number((matched.size / eligible.length).toFixed(4)) : null,
+    not_retrieved_positive_reference_ids: fetchResult.pagination_cap_reached ? null : missing,
+    retrieved_positive_reference_count: fetchResult.pagination_cap_reached ? null : matched.size,
+    retrieval_rate_first_page: fetchResult.pagination_cap_reached || !eligible.length ? null : Number((matched.size / eligible.length).toFixed(4)),
     boundary_probe_ids: boundary.map(item => item.reference_id),
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
     candidate_identifier_coverage: candidateIdentifierCoverage(records, source),
+    unique_candidate_count: fetchResult.unique_candidate_count ?? records.length,
+    duplicate_records_filtered: fetchResult.duplicate_records_filtered ?? null,
+    future_year_records_filtered: fetchResult.future_year_records_filtered ?? 0,
+    pages_fetched: fetchResult.pages_fetched ?? 1,
+    pagination_cap_reached: fetchResult.pagination_cap_reached === true,
+    request_urls: fetchResult.request_urls || [fetchResult.request_url],
     first_page_candidates: records.map(record => summarizeCandidate(record, source)),
     candidate_count_received: fetchResult.candidate_count_received,
     candidate_count_after_year_filter: fetchResult.candidate_count_after_year_filter ?? null,
@@ -415,18 +532,20 @@ function aggregateSummary(results, referenceSet) {
       const rows = results.filter(item => item.source === source && item.query_type === queryType);
       const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
       const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
-      const failedRows = rows.filter(item => item.status !== "completed");
+      const failedRows = rows.filter(item => item.status === "error");
+      const incompleteRows = rows.filter(item => item.status === "incomplete");
       const eligibleCount = eligibleIds.size;
       const retrievedCount = retrievedIds.size;
       summary[source][queryType] = {
         cases_tested: rows.length,
         cases_with_errors: failedRows.map(item => item.case_id),
+        cases_incomplete: incompleteRows.map(item => item.case_id),
         eligible_positive_reference_count: eligibleCount,
-        retrieved_positive_reference_count: failedRows.length ? null : retrievedCount,
-        not_retrieved_positive_reference_ids: failedRows.length
+        retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedCount,
+        not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length
           ? null
           : [...eligibleIds].filter(id => !retrievedIds.has(id)),
-        retrieval_rate_first_page: failedRows.length || !eligibleCount
+        retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount
           ? null
           : Number((retrievedCount / eligibleCount).toFixed(4))
       };
@@ -459,7 +578,7 @@ function toMarkdown(report) {
   lines.push("| Case | Provider | Query | Eligible | Retrieved | Not retrieved | Boundary probe | Status |");
   lines.push("|---|---|---|---:|---:|---|---|---|");
   for (const row of report.results) {
-    lines.push(`| ${row.case_id} | ${row.source} | ${row.query_type} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "—"} | ${(row.not_retrieved_positive_reference_ids || []).join(", ") || "—"} | ${row.boundary_probe_retrieved_ids?.join(", ") || "—"} | ${row.status} |`);
+    lines.push(`| ${row.case_id} | ${row.source} | ${row.query_type} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "—"} | ${(row.not_retrieved_positive_reference_ids || []).join(", ") || "—"} | ${row.pages_fetched ?? "—"} | ${row.future_year_records_filtered ?? "—"} | ${row.boundary_probe_retrieved_ids?.join(", ") || "—"} | ${row.status} |`);
   }
   lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   return lines.join("\n");
@@ -515,6 +634,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
+      future_year_policy: "Discard records whose mapped publication year exceeds current UTC year, matching index.html addUniqueArticles(). OpenAlex, PubMed and Europe PMC continue cursor pages until 20 unique year-valid records are collected or pagination ends.",
       source_page_sizes: {
         openalex: PAGE_SIZE,
         pubmed: PAGE_SIZE,
