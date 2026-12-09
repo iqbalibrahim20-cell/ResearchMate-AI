@@ -157,7 +157,9 @@ async function fetchJSON(url, label, options = {}) {
       }
       if (!response.ok) {
         const message = `${label} HTTP ${response.status}: ${raw.slice(0, 350)}`;
-        if (attempt < MAX_ATTEMPTS && (response.status === 429 || response.status >= 500)) {
+        const error = new Error(message);
+        error.retryable = response.status === 429 || response.status >= 500;
+        if (error.retryable && attempt < MAX_ATTEMPTS) {
           const retryAfter = Number(response.headers.get("retry-after") || 0);
           const delay = response.status === 429
             ? Math.min(Math.max(retryAfter * 1000, 1000 * attempt), 30_000)
@@ -165,7 +167,7 @@ async function fetchJSON(url, label, options = {}) {
           await sleep(delay);
           continue;
         }
-        throw new Error(message);
+        throw error;
       }
       if (!data || typeof data !== "object") {
         throw new Error(`${label} returned a non-JSON response: ${raw.slice(0, 250)}`);
@@ -178,7 +180,9 @@ async function fetchJSON(url, label, options = {}) {
       lastError = error?.name === "AbortError"
         ? `${label} timed out after ${TIMEOUT_MS} ms`
         : String(error?.message || error);
-      if (attempt < MAX_ATTEMPTS) await sleep(750 * attempt);
+      if (attempt < MAX_ATTEMPTS && error?.retryable !== false && !/HTTP 4\\d\\d:/.test(lastError)) {
+        await sleep(750 * attempt);
+      }
     } finally {
       clearTimeout(timer);
     }
@@ -283,7 +287,7 @@ function matchResults(references, records, source) {
   return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
 }
 
-function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, query, fetchResult, error) {
+export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, query, fetchResult, error) {
   const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
   const eligible = eligiblePositiveReferences(referenceSet, benchmarkCase.id, source);
   const boundary = caseReferences.filter(item => item.reference_role === "boundary_probe");
@@ -299,7 +303,7 @@ function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, qu
       eligible_positive_reference_ids: eligible.map(item => item.reference_id),
       eligible_positive_reference_count: eligible.length,
       retrieved_positive_reference_ids: [],
-      not_retrieved_positive_reference_ids: eligible.map(item => item.reference_id),
+      not_retrieved_positive_reference_ids: null,
       retrieved_positive_reference_count: null,
       retrieval_rate_first_page: null,
       boundary_probe_ids: boundary.map(item => item.reference_id),
@@ -401,7 +405,7 @@ function toMarkdown(report) {
   return lines.join("\n");
 }
 
-export async function runRetrievalBenchmark(referenceSet, benchmark, options = {}) {
+export async function runRetrievalBenchmark(referenceSet, benchmark) {
   const selectedCases = benchmark.cases.filter(testCase =>
     referenceSet.articles.some(item => item.case_id === testCase.id)
   );
