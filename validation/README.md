@@ -77,7 +77,7 @@ Hasil lengkap dan status per artikel: [provider-presence-audit-2026-12-09.json](
 
 ## Pilot known-item retrieval halaman pertama
 
-Workflow `Known-item first-page retrieval pilot` menguji lima topik pertama yang sudah memiliki artikel acuan. Setiap topik dijalankan dengan `broad_query` dan `focused_query`, secara terpisah pada OpenAlex, PubMed, Europe PMC, dan DOAJ. Ini menghasilkan hingga 40 permintaan provider (5 topik × 2 bentuk query × 4 provider).
+Workflow `Known-item first-page retrieval pilot` menguji lima topik pertama yang sudah memiliki artikel acuan. Setiap topik dijalankan dengan `broad_query` dan `focused_query`, secara terpisah pada OpenAlex, PubMed, Europe PMC, dan DOAJ, untuk dua mode pengurutan: `year-desc` dan `relevance`. Ini menghasilkan hingga 80 permintaan provider (5 topik × 2 query × 4 provider × 2 mode pengurutan).
 
 Workflow meniru konfigurasi halaman pertama frontend pada dua mode pengurutan:
 - Tahun publikasi 2010 sampai tahun berjalan UTC; urutan terbaru lebih dahulu.
