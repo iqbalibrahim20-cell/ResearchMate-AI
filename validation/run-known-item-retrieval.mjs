@@ -11,6 +11,7 @@ const REPORT_PATH = path.join(ROOT, "validation", "known-item-retrieval-results-
 
 const SOURCES = ["openalex", "pubmed", "europepmc", "doaj"];
 const QUERY_TYPES = ["broad", "focused"];
+const SORT_MODES = ["year-desc", "relevance"];
 const PAGE_SIZE = 20;
 const DOAJ_CANDIDATE_WINDOW = 100;
 const MIN_YEAR = 2010;
@@ -197,13 +198,13 @@ async function fetchJSON(url, label, options = {}) {
   throw new Error(lastError || `${label} failed after ${MAX_ATTEMPTS} attempts.`);
 }
 
-function workerSearchUrl(source, rawQuery, page = 0, cursor = "") {
+function workerSearchUrl(source, rawQuery, page = 0, cursor = "", sortMode = "year-desc") {
   const url = new URL(WORKER_URL);
   url.searchParams.set("source", source);
   url.searchParams.set("search", rawQuery);
   url.searchParams.set("per-page", String(PAGE_SIZE));
   url.searchParams.set("page", String(page));
-  url.searchParams.set("sort", "year-desc");
+  url.searchParams.set("sort", sortMode);
   url.searchParams.set("from-year", String(MIN_YEAR));
   url.searchParams.set("to-year", String(CURRENT_YEAR));
   if (cursor) url.searchParams.set("cursor", cursor);
@@ -245,7 +246,7 @@ function deduplicateSourceRecords(records, source) {
   return { records: output, duplicate_count: duplicateCount };
 }
 
-async function fetchWorkerSource(source, rawQuery) {
+async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
   const records = [];
   const requestUrls = [];
   let rawCount = 0;
@@ -257,7 +258,7 @@ async function fetchWorkerSource(source, rawQuery) {
   let duplicateCount = 0;
   const maxPages = 20;
   while (records.length < PAGE_SIZE && page < maxPages) {
-    const url = workerSearchUrl(source, rawQuery, page, cursor);
+    const url = workerSearchUrl(source, rawQuery, page, cursor, sortMode);
     requestUrls.push(url);
     const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
     if (!Array.isArray(payload.results)) throw new Error("ResearchMate Worker returned no results array for " + source + ".");
@@ -292,7 +293,7 @@ async function fetchWorkerSource(source, rawQuery) {
   };
 }
 
-async function fetchEuropePmc(rawQuery) {
+async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
   let query = buildSearchQuery(rawQuery, "europepmc");
   query += " AND PUB_YEAR:[" + MIN_YEAR + " TO " + CURRENT_YEAR + "]";
   const allRecords = [];
@@ -311,7 +312,7 @@ async function fetchEuropePmc(rawQuery) {
     url.searchParams.set("resultType", "lite");
     url.searchParams.set("pageSize", String(PAGE_SIZE));
     url.searchParams.set("cursorMark", cursorMark);
-    url.searchParams.set("sort", "FIRST_PDATE_D desc");
+    if (sortMode === "year-desc") url.searchParams.set("sort", "FIRST_PDATE_D desc");
     requestUrls.push(url.toString());
     const payload = await fetchJSON(url.toString(), "Europe PMC");
     const rows = asArray(payload?.resultList?.result);
@@ -343,39 +344,95 @@ async function fetchEuropePmc(rawQuery) {
     request_url: requestUrls[0] || ""
   };
 }
-async function fetchDoaj(rawQuery) {
+async function fetchDoaj(rawQuery, sortMode = "year-desc") {
   const query = buildSearchQuery(rawQuery, "doaj");
-  const url = new URL(
-    "https://doaj.org/api/search/articles/" + encodeURIComponent(query)
-  );
-  url.searchParams.set("page", "1");
-  url.searchParams.set("pageSize", String(DOAJ_CANDIDATE_WINDOW));
-  const payload = await fetchJSON(url.toString(), "DOAJ");
-  const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
-  const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
-  const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
-  const sortedUnique = filterAndSortDoajCandidates(deduped.records, MIN_YEAR, CURRENT_YEAR);
-  const records = sortedUnique.slice(0, PAGE_SIZE);
+  const requestUrls = [];
+
+  if (sortMode === "year-desc") {
+    const url = new URL(
+      "https://doaj.org/api/search/articles/" + encodeURIComponent(query)
+    );
+    url.searchParams.set("page", "1");
+    url.searchParams.set("pageSize", String(DOAJ_CANDIDATE_WINDOW));
+    requestUrls.push(url.toString());
+    const payload = await fetchJSON(url.toString(), "DOAJ");
+    const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
+    const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
+    const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
+    const sortedUnique = filterAndSortDoajCandidates(deduped.records, MIN_YEAR, CURRENT_YEAR);
+    const records = sortedUnique.slice(0, PAGE_SIZE);
+    return {
+      records,
+      candidate_count_received: candidates.length,
+      candidate_count_after_year_filter: yearFiltered.length,
+      unique_candidate_count: deduped.records.length,
+      duplicate_records_filtered: deduped.duplicate_count,
+      future_year_records_filtered: candidates.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length,
+      pages_fetched: 1,
+      provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
+      has_more: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0) > candidates.length,
+      request_urls: requestUrls,
+      request_url: url.toString()
+    };
+  }
+
+  // Relevance mode keeps DOAJ ranking; request additional pages only when year filtering
+  // or deduplication leaves fewer than 20 visible records.
+  const records = [];
+  let rawCount = 0;
+  let afterYearCount = 0;
+  let futureYearFiltered = 0;
+  let duplicateCount = 0;
+  let providerTotal = 0;
+  let hasMore = false;
+  let page = 1;
+  const maxPages = 50;
+  while (records.length < PAGE_SIZE && page <= maxPages) {
+    const url = new URL(
+      "https://doaj.org/api/search/articles/" + encodeURIComponent(query)
+    );
+    url.searchParams.set("page", String(page));
+    url.searchParams.set("pageSize", String(PAGE_SIZE));
+    requestUrls.push(url.toString());
+    const payload = await fetchJSON(url.toString(), "DOAJ");
+    const rows = asArray(payload?.results);
+    rawCount += rows.length;
+    providerTotal = Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0);
+    const yearFiltered = rows.filter(record => {
+      const year = frontendVisibleYear(record, "doaj");
+      return year >= MIN_YEAR && year <= CURRENT_YEAR;
+    });
+    afterYearCount += yearFiltered.length;
+    futureYearFiltered += rows.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length;
+    const combined = [...records, ...yearFiltered];
+    const deduped = deduplicateSourceRecords(combined, "doaj");
+    records.splice(0, records.length, ...deduped.records.slice(0, PAGE_SIZE));
+    duplicateCount += deduped.duplicate_count;
+    hasMore = providerTotal > page * PAGE_SIZE && rows.length > 0;
+    if (!hasMore || records.length >= PAGE_SIZE) break;
+    page += 1;
+  }
   return {
-    records,
-    candidate_count_received: candidates.length,
-    candidate_count_after_year_filter: yearFiltered.length,
-    unique_candidate_count: deduped.records.length,
-    duplicate_records_filtered: deduped.duplicate_count,
-    future_year_records_filtered: candidates.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length,
-    pages_fetched: 1,
-    provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
-    has_more: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0) > candidates.length,
-    request_url: url.toString()
+    records: records.slice(0, PAGE_SIZE),
+    candidate_count_received: rawCount,
+    candidate_count_after_year_filter: afterYearCount,
+    unique_candidate_count: records.length,
+    duplicate_records_filtered: duplicateCount,
+    future_year_records_filtered: futureYearFiltered,
+    pages_fetched: requestUrls.length,
+    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page > maxPages,
+    provider_total: providerTotal,
+    has_more: hasMore,
+    request_urls: requestUrls,
+    request_url: requestUrls[0] || ""
   };
 }
-
-async function fetchSource(source, rawQuery) {
+async function fetchSource(source, rawQuery, sortMode = "year-desc") {
   if (source === "openalex" || source === "pubmed") {
-    return fetchWorkerSource(source, rawQuery);
+    return fetchWorkerSource(source, rawQuery, sortMode);
   }
-  if (source === "europepmc") return fetchEuropePmc(rawQuery);
-  if (source === "doaj") return fetchDoaj(rawQuery);
+  if (source === "europepmc") return fetchEuropePmc(rawQuery, sortMode);
+  if (source === "doaj") return fetchDoaj(rawQuery, sortMode);
   throw new Error(`Unsupported source: ${source}`);
 }
 
@@ -450,7 +507,7 @@ function matchResults(references, records, source) {
   return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
 }
 
-export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, query, fetchResult, error) {
+export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, sortMode, query, fetchResult, error) {
   const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
   const eligible = eligiblePositiveReferences(referenceSet, benchmarkCase.id, source);
   const boundary = caseReferences.filter(item => item.reference_role === "boundary_probe");
@@ -460,6 +517,7 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       topic: benchmarkCase.topic,
       source,
       query_type: queryType,
+      sort_mode: sortMode,
       query,
       status: "error",
       error,
@@ -496,6 +554,7 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     topic: benchmarkCase.topic,
     source,
     query_type: queryType,
+    sort_mode: sortMode,
     query,
     status: fetchResult.pagination_cap_reached ? "incomplete" : "completed",
     eligible_positive_reference_ids: eligible.map(item => item.reference_id),
@@ -524,143 +583,124 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
   };
 }
 
-function aggregateSummary(results, referenceSet) {
+function aggregateSummary(results) {
   const summary = {};
   for (const source of SOURCES) {
     summary[source] = {};
-    for (const queryType of QUERY_TYPES) {
-      const rows = results.filter(item => item.source === source && item.query_type === queryType);
-      const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
-      const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
-      const failedRows = rows.filter(item => item.status === "error");
-      const incompleteRows = rows.filter(item => item.status === "incomplete");
-      const eligibleCount = eligibleIds.size;
-      const retrievedCount = retrievedIds.size;
-      summary[source][queryType] = {
-        cases_tested: rows.length,
-        cases_with_errors: failedRows.map(item => item.case_id),
-        cases_incomplete: incompleteRows.map(item => item.case_id),
-        eligible_positive_reference_count: eligibleCount,
-        retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedCount,
-        not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length
-          ? null
-          : [...eligibleIds].filter(id => !retrievedIds.has(id)),
-        retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount
-          ? null
-          : Number((retrievedCount / eligibleCount).toFixed(4))
-      };
+    for (const sortMode of SORT_MODES) {
+      summary[source][sortMode] = {};
+      for (const queryType of QUERY_TYPES) {
+        const rows = results.filter(item => item.source === source && item.sort_mode === sortMode && item.query_type === queryType);
+        const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
+        const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
+        const failedRows = rows.filter(item => item.status === "error");
+        const incompleteRows = rows.filter(item => item.status === "incomplete");
+        const eligibleCount = eligibleIds.size;
+        const retrievedCount = retrievedIds.size;
+        summary[source][sortMode][queryType] = {
+          cases_tested: rows.length,
+          cases_with_errors: failedRows.map(item => item.case_id),
+          cases_incomplete: incompleteRows.map(item => item.case_id),
+          eligible_positive_reference_count: eligibleCount,
+          retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedCount,
+          not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length ? null : [...eligibleIds].filter(id => !retrievedIds.has(id)),
+          retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount ? null : Number((retrievedCount / eligibleCount).toFixed(4))
+        };
+      }
     }
   }
   return summary;
 }
-
 function toMarkdown(report) {
   const lines = [
     "# ResearchMate known-item retrieval pilot",
     "",
-    `Run date: ${report.generated_at}`,
-    `Reference set: ${report.reference_set_id}`,
-    `Benchmark: ${report.benchmark_id}`,
-    `Worker endpoint: ${report.worker_endpoint}`,
+    "Run date: " + report.generated_at,
+    "Reference set: " + report.reference_set_id,
+    "Benchmark: " + report.benchmark_id,
+    "Worker endpoint: " + report.worker_endpoint,
     "",
     "This tests the first visible results page for the current frontend request path. It is not an exhaustive search and does not evaluate relevance, risk of bias, or clinical evidence quality.",
     "",
-    "| Provider | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors |",
-    "|---|---|---:|---:|---:|---|"
+    "| Provider | Sort mode | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors | Incomplete |",
+    "|---|---|---|---:|---:|---:|---|---|"
   ];
   for (const source of SOURCES) {
-    for (const queryType of QUERY_TYPES) {
-      const row = report.summary[source][queryType];
-      lines.push(`| ${source} | ${queryType} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "not scored"} | ${row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%"} | ${row.cases_with_errors.join(", ") || "none"} |`);
-    }
-  }
-  lines.push("", "## Case-level results", "");
-  lines.push("| Case | Provider | Query | Eligible | Retrieved | Not retrieved | Boundary probe | Status |");
-  lines.push("|---|---|---|---:|---:|---|---|---|");
-  for (const row of report.results) {
-    lines.push(`| ${row.case_id} | ${row.source} | ${row.query_type} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "—"} | ${(row.not_retrieved_positive_reference_ids || []).join(", ") || "—"} | ${row.pages_fetched ?? "—"} | ${row.future_year_records_filtered ?? "—"} | ${row.boundary_probe_retrieved_ids?.join(", ") || "—"} | ${row.status} |`);
-  }
-  lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
-  return lines.join("\n");
-}
-
-export async function runRetrievalBenchmark(referenceSet, benchmark) {
-  const selectedCases = benchmark.cases.filter(testCase =>
-    referenceSet.articles.some(item => item.case_id === testCase.id)
-  );
-  const results = [];
-  const delayMs = {
-    openalex: 300,
-    pubmed: 650,
-    europepmc: 500,
-    doaj: 650
-  };
-
-  for (const source of SOURCES) {
-    for (const benchmarkCase of selectedCases) {
+    for (const sortMode of SORT_MODES) {
       for (const queryType of QUERY_TYPES) {
-        const query = benchmarkCase[`${queryType}_query`];
-        if (!query) continue;
-        let fetchResult = null;
-        let error = "";
-        try {
-          fetchResult = await fetchSource(source, query);
-        } catch (caught) {
-          error = String(caught?.message || caught);
-        }
-        results.push(
-          summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, query, fetchResult, error)
-        );
-        await sleep(delayMs[source]);
+        const row = report.summary[source][sortMode][queryType];
+        lines.push("| " + source + " | " + sortMode + " | " + queryType + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + (row.cases_with_errors.join(", ") || "none") + " | " + (row.cases_incomplete.join(", ") || "none") + " |");
       }
     }
   }
-
+  lines.push("", "## Case-level results", "");
+  lines.push("| Case | Provider | Sort | Query | Eligible | Retrieved | Not retrieved | Pages | Future filtered | Boundary probe | Status |");
+  lines.push("|---|---|---|---|---:|---:|---|---:|---:|---|---|");
+  for (const row of report.results) {
+    lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
+  }
+  lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
+  return lines.join("\\n");
+}
+export async function runRetrievalBenchmark(referenceSet, benchmark) {
+  const selectedCases = benchmark.cases.filter(testCase => referenceSet.articles.some(item => item.case_id === testCase.id));
+  const results = [];
+  const delayMs = { openalex: 300, pubmed: 650, europepmc: 500, doaj: 650 };
+  for (const source of SOURCES) {
+    for (const sortMode of SORT_MODES) {
+      for (const benchmarkCase of selectedCases) {
+        for (const queryType of QUERY_TYPES) {
+          const query = benchmarkCase[queryType + "_query"];
+          if (!query) continue;
+          let fetchResult = null;
+          let error = "";
+          try {
+            fetchResult = await fetchSource(source, query, sortMode);
+          } catch (caught) {
+            error = String(caught?.message || caught);
+          }
+          results.push(summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, sortMode, query, fetchResult, error));
+          await sleep(delayMs[source]);
+        }
+      }
+    }
+  }
   const report = {
-    schema_version: "1.0.0",
-    audit_type: "known_item_first_page_retrieval",
+    schema_version: "1.1.0",
+    audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
     benchmark_id: benchmark.benchmark_id,
     benchmark_version: benchmark.version,
     worker_endpoint: WORKER_URL,
     query_types: QUERY_TYPES,
+    sort_modes: SORT_MODES,
     sources: SOURCES,
     frontend_request_model: {
       year_from: MIN_YEAR,
       year_to: CURRENT_YEAR,
-      sort: "year-desc",
+      sort_modes: {
+        "year-desc": "Newest-first ordering; DOAJ fetches up to 100 relevance-ranked candidates, filters by year, deduplicates, sorts locally by year descending, then selects up to 20.",
+        relevance: "Provider relevance ordering; OpenAlex, PubMed, Europe PMC and DOAJ preserve provider ranking and fetch additional pages only when year filtering or deduplication leaves fewer than 20 unique visible records."
+      },
       exact_phrase: false,
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
-      future_year_policy: "Discard records whose mapped publication year exceeds current UTC year, matching index.html addUniqueArticles(). OpenAlex, PubMed and Europe PMC continue cursor pages until 20 unique year-valid records are collected or pagination ends.",
-      source_page_sizes: {
-        openalex: PAGE_SIZE,
-        pubmed: PAGE_SIZE,
-        europepmc: PAGE_SIZE,
-        doaj: DOAJ_CANDIDATE_WINDOW
-      },
-      doaj_behavior: "Fetch up to 100 relevance-ranked candidates, filter by publication year, sort locally by year descending, then take the first 20."
+      future_year_policy: "Discard records whose mapped publication year exceeds current UTC year, matching index.html addUniqueArticles(). Continue provider cursors until 20 unique year-valid records are collected or pagination ends.",
+      source_page_sizes: { openalex: PAGE_SIZE, pubmed: PAGE_SIZE, europepmc: PAGE_SIZE, doaj: { "year-desc": DOAJ_CANDIDATE_WINDOW, relevance: PAGE_SIZE } }
     },
     reference_eligibility: {
       positive_references: referenceSet.articles.filter(item => item.reference_role === "positive_reference").length,
       boundary_probes: referenceSet.articles.filter(item => item.reference_role === "boundary_probe").length,
-      eligible_by_source: Object.fromEntries(SOURCES.map(source => [
-        source,
-        referenceSet.articles.filter(item =>
-          item.reference_role === "positive_reference" &&
-          item.source_presence?.[source] === "present"
-        ).length
-      ]))
+      eligible_by_source: Object.fromEntries(SOURCES.map(source => [source, referenceSet.articles.filter(item => item.reference_role === "positive_reference" && item.source_presence?.[source] === "present").length]))
     },
     summary: {},
     results
   };
-  report.summary = aggregateSummary(results, referenceSet);
+  report.summary = aggregateSummary(results);
   return report;
 }
-
 async function main() {
   const [referenceSet, benchmark] = await Promise.all([
     readFile(REFERENCE_PATH, "utf8").then(JSON.parse),
