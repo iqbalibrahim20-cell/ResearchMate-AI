@@ -86,6 +86,21 @@ test("common scientific phrases preserve meaningful in-phrases", () => {
   assert.match(query, /fertilization\[Title\/Abstract\]/);
 });
 
+test("numeric clinical qualifiers are preserved after concept expansion", () => {
+  const query = buildSearchQuery("hypertension stage 2", "pubmed");
+  assert.match(query, /"Hypertension"\[MeSH Terms\]/);
+  assert.match(query, /stage\[Title\/Abstract\]/);
+  assert.match(query, /2\[Title\/Abstract\]/);
+});
+
+test("vitamin A is not reduced to vitamin when another concept is expanded", () => {
+  const query = buildSearchQuery("hypertension AND vitamin A deficiency", "pubmed");
+  assert.match(query, /"Hypertension"\[MeSH Terms\]/);
+  assert.match(query, /vitamin\[Title\/Abstract\]/);
+  assert.match(query, /a\[Title\/Abstract\]/);
+  assert.match(query, /deficiency\[Title\/Abstract\]/);
+});
+
 test("exact phrase mode applies one whole-phrase search", () => {
   const query = buildSearchQuery("chronic kidney disease", "pubmed", true);
   assert.equal(query, '"chronic kidney disease"[Title/Abstract]');
