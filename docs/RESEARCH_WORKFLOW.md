@@ -65,7 +65,7 @@ Build the search from the main concepts in the research question:
 * Use controlled vocabulary such as MeSH where the database supports it.
 * Combine alternatives with OR.
 * Combine distinct required concepts with AND.
-* Use NOT cautiously because it can exclude relevant records.
+* Use NOT cautiously because it can exclude relevant records. NOT binds before AND; AND binds before OR. Add parentheses to document the intended logic.
 * Use parentheses whenever OR groups are combined with AND or NOT.
 
 Example:
