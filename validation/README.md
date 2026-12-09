@@ -108,3 +108,21 @@ Workflow [run #4](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions
 Pada PubMed relevance, boundary probe NUTR-03-R05 muncul pada peringkat 15 (broad) dan 20 (focused). Ini bukan artikel positif untuk anemia defisiensi besi karena topiknya suplementasi pada wanita hamil dengan status besi normal; karena itu dikeluarkan dari skor positif. Kemunculan boundary probe adalah informasi berguna untuk reviewer, bukan hit positif.
 
 Seluruh angka ini hanya menunjukkan keberadaan artikel acuan di 20 hasil pertama dari query yang diuji. Tidak ditemukannya artikel pada halaman pertama tidak membuktikan artikel tidak ada di provider atau tidak akan ditemukan pada halaman berikutnya. Query, lima topik, dan reference set masih memerlukan adjudikasi manusia sebelum perbandingan lebih luas.
+
+
+## Pemetaan konsep klinis dan MeSH
+
+Query engine sekarang memiliki pemetaan istilah klinis tambahan untuk mendukung topik nutrisi dan perawatan klinis. Untuk PubMed, istilah yang dikenali dapat diperluas menjadi MeSH resmi dan sinonim Title/Abstract; provider lain menerima ekspansi frasa sesuai sintaksnya masing-masing. Pemetaan ini bukan thesaurus lengkap atau pengganti review strategi pencarian oleh peneliti.
+
+Pemetaan tambahan yang dipakai pada benchmark awal meliputi:
+- Kehamilan: `Pregnancy`
+- Anemia defisiensi besi dan defisiensi besi: `Anemia, Iron-Deficiency`, `Iron Deficiencies`
+- Kalsium diet/suplementasi: `Calcium, Dietary`
+- Terapi nutrisi: `Nutrition Therapy`
+- Malnutrisi dan pasien rawat inap: `Malnutrition`, `Inpatients`
+- Penyakit kritis dan ICU: `Critical Illness`, `Intensive Care Units`
+- Protein diet, dukungan nutrisi, dan nutrisi enteral: `Dietary Proteins`, `Nutritional Support`, `Enteral Nutrition`
+
+Semua istilah descriptor di atas diverifikasi terhadap MeSH Browser NLM 2026. Lihat [MeSH Browser](https://meshb.nlm.nih.gov/) untuk definisi dan entry terms. Kata sinonim yang dipetakan ke descriptor yang sama pada ekspresi OR identik akan dideduplikasi agar query tidak mengulang klausa yang sama.
+
+**Batasan:** pemetaan konsep hanya aktif bila alias istilah dikenali. Istilah baru yang tidak dipetakan tetap diproses sebagai teks pencarian generik. Pengguna tetap perlu menilai sensitivitas/spesifisitas strategi, menambah sinonim domain yang relevan, memilih batasan, dan melakukan screening artikel secara manual.
