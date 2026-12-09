@@ -57,6 +57,6 @@ test("live frontend and Worker do not import the validation reference set", () =
 
 test("README explicitly states that reference articles do not restrict live searches", () => {
   const readme = read("../README.md");
-  assert.match(readme, /not an allowlist or limit on live searches/i);
+  assert.match(readme, /not a whitelist or limit on live searches/i);
   assert.match(readme, /any matching records supplied by the selected databases/i);
 });
