@@ -869,7 +869,7 @@ function showFilterLimitations() {
     messages.push("Filter ini mengikuti definisi masing-masing database. PubMed memakai subset Free full text, yang tidak otomatis berarti artikel memiliki lisensi open-access untuk penggunaan ulang; status tautan juga tetap perlu diperiksa.");
   }
   if (state.sources.includes("doaj") && state.openAccess) {
-    messages.push("DOAJ mengindeks jurnal open access, tetapi tautan full text atau PDF setiap artikel tetap dapat tidak tersedia atau tidak aktif.");
+    messages.push("Untuk DOAJ, filter ini mencerminkan status jurnal open access; bukan validasi bahwa setiap artikel memiliki lisensi OA atau tautan full text/PDF yang tersedia dan aktif.");
   }
   if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
     messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");
