@@ -25,8 +25,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run query engine and identity regression tests
-        run: node --test tests/research-query-engine.test.mjs
+      - name: Run query, coverage, and UI contract regression tests
+        run: node --test tests/research-query-engine.test.mjs tests/search-coverage.test.mjs tests/ui-contracts.test.mjs
 
       - name: Smoke-test generated queries against upstream databases
         run: node --test tests/live-query-smoke.test.mjs
