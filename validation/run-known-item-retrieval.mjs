@@ -640,7 +640,7 @@ function toMarkdown(report) {
     lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
   }
   lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 export async function runRetrievalBenchmark(referenceSet, benchmark) {
   const selectedCases = benchmark.cases.filter(testCase => referenceSet.articles.some(item => item.case_id === testCase.id));
