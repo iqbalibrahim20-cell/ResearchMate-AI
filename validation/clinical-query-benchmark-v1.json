@@ -1,0 +1,305 @@
+{
+  "benchmark_id": "RESEARCHMATE-CLINICAL-SEARCH-V1",
+  "version": "1.0.0",
+  "status": "starter_cases_not_yet_seeded_or_validated",
+  "created_for": "manual scientific search-quality pilot",
+  "scope": {
+    "discovery_sources": [
+      "openalex",
+      "pubmed",
+      "europepmc",
+      "doaj"
+    ],
+    "auxiliary_services_not_counted_as_article_search_sources": [
+      "crossref"
+    ],
+    "note": "Cases are starting test topics, not validated database-specific strategies and not exhaustive searches."
+  },
+  "instructions": [
+    "Curate and freeze 3–5 independently selected seed records per case before scoring search output.",
+    "Run broad_query and focused_query separately. Run phrase_probe only when non-empty.",
+    "Test each source individually and in combined mode.",
+    "Keep filters and date settings fixed within a comparison and record all generated query previews.",
+    "Review relevance manually; do not infer relevance from keyword match alone."
+  ],
+  "cases": [
+    {
+      "id": "NUTR-01",
+      "domain": "clinical_nutrition",
+      "topic": "Gestational diabetes and nutrition therapy",
+      "broad_query": "gestational diabetes nutrition therapy",
+      "focused_query": "\"gestational diabetes\" AND (nutrition therapy OR medical nutrition therapy OR diet)",
+      "phrase_probe": "\"medical nutrition therapy\"",
+      "expected_concepts": [
+        "gestational diabetes",
+        "diet",
+        "nutrition therapy"
+      ],
+      "watch_for": "Do not mix gestational diabetes with type 1 or type 2 diabetes unless the article explicitly covers both."
+    },
+    {
+      "id": "NUTR-02",
+      "domain": "clinical_nutrition",
+      "topic": "Calcium supplementation and pre-eclampsia prevention",
+      "broad_query": "calcium supplementation preeclampsia pregnancy",
+      "focused_query": "pregnancy AND preeclampsia AND (calcium OR supplementation)",
+      "phrase_probe": "pre-eclampsia",
+      "expected_concepts": [
+        "pregnancy",
+        "pre-eclampsia",
+        "calcium supplementation"
+      ],
+      "watch_for": "Separate prevention in high-risk/low-calcium-intake populations from treatment of established pre-eclampsia."
+    },
+    {
+      "id": "NUTR-03",
+      "domain": "clinical_nutrition",
+      "topic": "Iron supplementation and iron-deficiency anaemia in pregnancy",
+      "broad_query": "pregnancy iron deficiency anemia iron supplementation",
+      "focused_query": "pregnancy AND (iron deficiency OR iron-deficiency anemia) AND (iron supplementation OR oral iron)",
+      "phrase_probe": "iron deficiency anemia",
+      "expected_concepts": [
+        "pregnancy",
+        "iron deficiency",
+        "iron supplementation"
+      ],
+      "watch_for": "Distinguish iron deficiency from anaemia of other causes and oral from intravenous iron."
+    },
+    {
+      "id": "NUTR-04",
+      "domain": "clinical_nutrition",
+      "topic": "Hospital malnutrition in adults",
+      "broad_query": "adult hospital malnutrition screening treatment",
+      "focused_query": "(hospitalized adults OR inpatients) AND (malnutrition OR undernutrition) AND (screening OR nutrition support)",
+      "phrase_probe": "hospital malnutrition",
+      "expected_concepts": [
+        "adult inpatients",
+        "malnutrition",
+        "screening or nutrition support"
+      ],
+      "watch_for": "Do not conflate screening tools, diagnostic criteria, and nutrition interventions."
+    },
+    {
+      "id": "NUTR-05",
+      "domain": "clinical_nutrition",
+      "topic": "Protein delivery and nutrition support in critical illness",
+      "broad_query": "critical illness protein intake nutrition support",
+      "focused_query": "(critically ill OR intensive care) AND (protein intake OR protein delivery) AND (nutrition support OR enteral nutrition)",
+      "phrase_probe": "protein delivery",
+      "expected_concepts": [
+        "critical illness",
+        "protein",
+        "nutrition support"
+      ],
+      "watch_for": "Record whether studies are ICU-specific and distinguish prescribed from delivered protein."
+    },
+    {
+      "id": "NUTR-06",
+      "domain": "clinical_nutrition",
+      "topic": "Refeeding syndrome in adults at risk of malnutrition",
+      "broad_query": "refeeding syndrome adults malnutrition prevention",
+      "focused_query": "adults AND \"refeeding syndrome\" AND (malnutrition OR starvation OR nutrition support)",
+      "phrase_probe": "refeeding syndrome",
+      "expected_concepts": [
+        "refeeding syndrome",
+        "adult",
+        "risk or prevention"
+      ],
+      "watch_for": "Do not treat hypophosphataemia alone as equivalent to the full clinical syndrome."
+    },
+    {
+      "id": "NUTR-07",
+      "domain": "clinical_nutrition",
+      "topic": "Protein supplementation and sarcopenia in older adults",
+      "broad_query": "older adults sarcopenia protein supplementation",
+      "focused_query": "(older adults OR elderly) AND sarcopenia AND (protein supplementation OR dietary protein OR resistance training)",
+      "phrase_probe": "protein supplementation",
+      "expected_concepts": [
+        "older adults",
+        "sarcopenia",
+        "protein or exercise intervention"
+      ],
+      "watch_for": "Distinguish muscle mass, strength, and physical performance outcomes."
+    },
+    {
+      "id": "NUTR-08",
+      "domain": "clinical_nutrition",
+      "topic": "Dietary protein intake in chronic kidney disease",
+      "broad_query": "chronic kidney disease dietary protein intake",
+      "focused_query": "(chronic kidney disease OR CKD) AND (dietary protein OR protein restriction OR low protein diet)",
+      "phrase_probe": "low protein diet",
+      "expected_concepts": [
+        "chronic kidney disease",
+        "protein intake or restriction"
+      ],
+      "watch_for": "Record CKD stage and dialysis status; avoid pooling materially different populations without noting it."
+    },
+    {
+      "id": "NUTR-09",
+      "domain": "clinical_nutrition",
+      "topic": "Mediterranean dietary pattern in type 2 diabetes",
+      "broad_query": "type 2 diabetes Mediterranean diet glycemic control",
+      "focused_query": "\"type 2 diabetes\" AND (\"Mediterranean diet\" OR Mediterranean dietary pattern) AND (HbA1c OR glycemic control OR cardiovascular)",
+      "phrase_probe": "Mediterranean diet",
+      "expected_concepts": [
+        "type 2 diabetes",
+        "Mediterranean dietary pattern",
+        "glycaemic or cardiovascular outcome"
+      ],
+      "watch_for": "Separate type 2 diabetes evidence from gestational diabetes and type 1 diabetes."
+    },
+    {
+      "id": "NUTR-10",
+      "domain": "clinical_nutrition",
+      "topic": "Weight-loss interventions and cardiometabolic outcomes in obesity",
+      "broad_query": "obesity weight loss intervention cardiovascular outcomes",
+      "focused_query": "obesity AND (weight loss OR weight management) AND (cardiovascular risk OR cardiometabolic outcomes)",
+      "phrase_probe": "weight management",
+      "expected_concepts": [
+        "obesity",
+        "weight intervention",
+        "cardiometabolic outcome"
+      ],
+      "watch_for": "Distinguish intentional weight-loss interventions from observational associations and unintentional weight loss."
+    },
+    {
+      "id": "NUTR-11",
+      "domain": "clinical_nutrition",
+      "topic": "Nutrition support and cancer cachexia",
+      "broad_query": "cancer cachexia nutrition support intervention",
+      "focused_query": "(cancer OR neoplasm) AND cachexia AND (nutrition support OR nutritional intervention OR oral nutritional supplement)",
+      "phrase_probe": "cancer cachexia",
+      "expected_concepts": [
+        "cancer",
+        "cachexia",
+        "nutrition intervention"
+      ],
+      "watch_for": "Separate cachexia from simple reduced intake or malnutrition without a cachexia diagnosis."
+    },
+    {
+      "id": "NUTR-12",
+      "domain": "clinical_nutrition",
+      "topic": "Complementary feeding and childhood stunting",
+      "broad_query": "complementary feeding child stunting growth",
+      "focused_query": "(infant OR child OR toddler) AND (\"complementary feeding\" OR complementary foods) AND (stunting OR linear growth)",
+      "phrase_probe": "complementary feeding",
+      "expected_concepts": [
+        "infant or child",
+        "complementary feeding",
+        "stunting or linear growth"
+      ],
+      "watch_for": "Record child age range and distinguish cross-sectional associations from intervention effects."
+    },
+    {
+      "id": "NUTR-13",
+      "domain": "clinical_nutrition",
+      "topic": "Vitamin D status and maternal or pregnancy outcomes",
+      "broad_query": "vitamin D deficiency pregnancy maternal outcomes",
+      "focused_query": "pregnancy AND (vitamin D deficiency OR vitamin D status OR vitamin D supplementation) AND (maternal OR pregnancy outcomes)",
+      "phrase_probe": "vitamin D deficiency",
+      "expected_concepts": [
+        "pregnancy",
+        "vitamin D",
+        "maternal or pregnancy outcomes"
+      ],
+      "watch_for": "Separate observational vitamin D status studies from supplementation trials."
+    },
+    {
+      "id": "NUTR-14",
+      "domain": "clinical_nutrition",
+      "topic": "Nutrition and metabolic dysfunction-associated steatotic liver disease",
+      "broad_query": "MASLD NAFLD diet nutrition intervention",
+      "focused_query": "(MASLD OR NAFLD OR fatty liver) AND (diet OR nutrition OR dietary intervention OR Mediterranean diet)",
+      "phrase_probe": "nonalcoholic fatty liver disease",
+      "expected_concepts": [
+        "MASLD or NAFLD",
+        "dietary or nutrition intervention"
+      ],
+      "watch_for": "Terminology has changed over time; preserve legacy NAFLD terms and newer MASLD terminology."
+    },
+    {
+      "id": "CLIN-15",
+      "domain": "general_clinical",
+      "topic": "Dietary sodium restriction in heart failure",
+      "broad_query": "heart failure dietary sodium restriction",
+      "focused_query": "\"heart failure\" AND (dietary sodium OR sodium restriction OR salt restriction) AND (hospitalization OR mortality OR symptoms)",
+      "phrase_probe": "sodium restriction",
+      "expected_concepts": [
+        "heart failure",
+        "dietary sodium",
+        "clinical outcomes"
+      ],
+      "watch_for": "Distinguish sodium restriction from fluid restriction and note heart failure phenotype when available."
+    },
+    {
+      "id": "CLIN-16",
+      "domain": "general_clinical",
+      "topic": "Dysphagia and nutrition after stroke",
+      "broad_query": "stroke dysphagia nutrition enteral feeding",
+      "focused_query": "stroke AND dysphagia AND (nutrition OR enteral feeding OR swallowing assessment)",
+      "phrase_probe": "post-stroke dysphagia",
+      "expected_concepts": [
+        "stroke",
+        "dysphagia",
+        "nutrition or feeding"
+      ],
+      "watch_for": "Distinguish screening, swallowing therapy, feeding route, and nutritional outcomes."
+    },
+    {
+      "id": "CLIN-17",
+      "domain": "general_clinical",
+      "topic": "Early enteral nutrition in acute pancreatitis",
+      "broad_query": "acute pancreatitis early enteral nutrition",
+      "focused_query": "\"acute pancreatitis\" AND (early enteral nutrition OR enteral feeding OR nutritional support)",
+      "phrase_probe": "acute pancreatitis",
+      "expected_concepts": [
+        "acute pancreatitis",
+        "enteral nutrition or feeding"
+      ],
+      "watch_for": "Distinguish enteral from parenteral nutrition and mild from severe pancreatitis."
+    },
+    {
+      "id": "CLIN-18",
+      "domain": "general_clinical",
+      "topic": "Enteral nutrition in sepsis and critical care",
+      "broad_query": "sepsis enteral nutrition critically ill",
+      "focused_query": "(sepsis OR septic shock) AND (enteral nutrition OR early feeding OR nutrition support) AND (intensive care OR critically ill)",
+      "phrase_probe": "enteral nutrition",
+      "expected_concepts": [
+        "sepsis or septic shock",
+        "critical care",
+        "nutrition support"
+      ],
+      "watch_for": "Record timing, route, disease severity, and whether the study is specific to sepsis."
+    },
+    {
+      "id": "CLIN-19",
+      "domain": "general_clinical",
+      "topic": "Malnutrition and nutritional intervention in COPD",
+      "broad_query": "COPD malnutrition nutritional supplementation",
+      "focused_query": "(COPD OR chronic obstructive pulmonary disease) AND (malnutrition OR cachexia OR low body weight) AND (nutrition intervention OR oral nutritional supplement)",
+      "phrase_probe": "chronic obstructive pulmonary disease",
+      "expected_concepts": [
+        "COPD",
+        "malnutrition or low body weight",
+        "nutrition intervention"
+      ],
+      "watch_for": "Do not conflate COPD with asthma; capture disease severity and intervention type."
+    },
+    {
+      "id": "CLIN-20",
+      "domain": "general_clinical",
+      "topic": "Micronutrient deficiencies after bariatric surgery",
+      "broad_query": "bariatric surgery micronutrient deficiency follow-up",
+      "focused_query": "(bariatric surgery OR gastric bypass OR sleeve gastrectomy) AND (micronutrient deficiency OR iron OR vitamin B12 OR folate OR vitamin D)",
+      "phrase_probe": "bariatric surgery",
+      "expected_concepts": [
+        "bariatric procedure",
+        "micronutrients",
+        "deficiency or monitoring"
+      ],
+      "watch_for": "Separate procedure types and postoperative time points; do not assume all nutrient deficiencies are interchangeable."
+    }
+  ],
+  "seed_sets": []
+}
