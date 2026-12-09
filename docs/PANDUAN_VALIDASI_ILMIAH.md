@@ -166,3 +166,11 @@ Jangan menyimpulkan bahwa perubahan meningkatkan kualitas hanya dari satu pencar
 - Instruksi operasional: `validation/README.md`
 
 **Status saat dokumen dibuat:** protokol dan kasus uji awal disiapkan. Artikel acuan, penilaian reviewer, hasil metrik, dan kesimpulan validasi belum diisi.
+
+### Hasil audit keberadaan artikel di provider (9 Desember 2026)
+
+Audit exact-identifier selesai di [GitHub Actions run #1](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527): OpenAlex 20/20 present; Europe PMC 19 present dan 1 uncertain; DOAJ 4 present, 15 absent dari indeks artikel DOAJ, dan 1 uncertain. Total ini mencakup satu boundary probe; setelah boundary probe dikeluarkan, jumlah positive reference yang eligible untuk uji retrieval adalah OpenAlex 19, Europe PMC 18, dan DOAJ 3.
+
+Hasil `uncertain` tidak dihitung sebagai `absent`: satu record Europe PMC gagal diperiksa karena gangguan request, dan satu record DOAJ belum memiliki DOI yang terverifikasi. DOAJ `absent` hanya berarti DOI tidak menghasilkan record pada indeks artikel DOAJ saat audit, bukan artikel tidak ada di database ilmiah lain. DOAJ mengindeks jurnal open access dan metadata artikel yang diserahkan penerbit; lihat [dokumentasi DOAJ API](https://doaj.org/docs/api/) dan [ringkasan cakupan DOAJ](https://graph.openaire.eu/docs/graph-production-workflow/aggregation/non-compatible-sources/doaj/).
+
+**Penting:** hasil audit ini bukan retrieval score ResearchMate. Retrieval score baru dapat dihitung setelah query benchmark dijalankan dan kecocokan identifier hasil app diperiksa. Laporan ringkas: `validation/provider-presence-audit-2026-12-09.json`.
