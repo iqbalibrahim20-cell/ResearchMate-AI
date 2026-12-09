@@ -8,6 +8,8 @@ import {
   matchReferenceToRecord,
   eligiblePositiveReferences,
   filterAndSortDoajCandidates,
+  frontendVisibleYear,
+  filterFutureYearRecords,
   summarizeQueryResult
 } from "../validation/run-known-item-retrieval.mjs";
 
@@ -152,4 +154,35 @@ test("matching DOI with a conflicting PMID is not accepted as the same record", 
   }, "openalex");
   assert.equal(result.matched, false);
   assert.equal(result.reason, "strong_identifier_conflict");
+});
+
+
+test("frontend publication-year mapping is replicated for each provider", () => {
+  assert.equal(frontendVisibleYear({ publication_year: 2026 }, "openalex"), 2026);
+  assert.equal(frontendVisibleYear({ pubdate: "2027 Jan" }, "pubmed"), 2027);
+  assert.equal(frontendVisibleYear({ pubYear: "2026" }, "europepmc"), 2026);
+  assert.equal(frontendVisibleYear({ bibjson: { year: "2025" } }, "doaj"), 2025);
+});
+
+test("future-year records are excluded before the visible first page is filled", () => {
+  const rows = [
+    { pmid: "1", pubdate: "2027 Jan" },
+    { pmid: "2", pubdate: "2026 Dec" },
+    { pmid: "3", pubdate: "2025 Nov" }
+  ];
+  assert.deepEqual(
+    filterFutureYearRecords(rows, "pubmed", 2026).map(row => row.pmid),
+    ["2", "3"]
+  );
+});
+
+test("a record without a parsed year remains visible, matching the frontend", () => {
+  const rows = [
+    { pmid: "1", pubdate: "" },
+    { pmid: "2", pubdate: "2027 Jan" }
+  ];
+  assert.deepEqual(
+    filterFutureYearRecords(rows, "pubmed", 2026).map(row => row.pmid),
+    ["1"]
+  );
 });
