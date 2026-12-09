@@ -1342,7 +1342,13 @@ function mapArticle(item,source){
   return {
     sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",authors,journal:journal||"Jurnal/sumber tidak tersedia",
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
-    doi,pmid,pmcid,openAlexId,link:safeUrl(link),
+    doi,pmid,pmcid,openAlexId,
+    rawIdentityCandidates: {
+      doi: doiCandidates.filter(Boolean),
+      pmid: pmidCandidates.filter(Boolean),
+      pmcid: pmcidCandidates.filter(Boolean)
+    },
+    link:safeUrl(link),
     sourceLinks:safeUrl(sourceRecordLink)?[{source,url:safeUrl(sourceRecordLink)}]:[],
     accessLinks:uniqueAccessLinks(accessLinks),
     abstract:a.abstractText||a.abstract||"",
@@ -1531,13 +1537,28 @@ function ensureIdentityProvenance(article) {
       article.identityProvenance[config.field] = [];
     }
 
-    if (!article.identityProvenance[config.field].length && article[config.field]) {
+    // Preserve the selected display value and every identifier candidate from
+    // the raw provider record. Multiple conflicting IDs within one record must
+    // remain visible instead of being silently hidden by first-value selection.
+    if (article[config.field]) {
       addIdentityProvenanceValue(
         article,
         config.field,
         article[config.field],
         article.sources || []
       );
+    }
+
+    const rawCandidates = article.rawIdentityCandidates?.[config.field];
+    if (Array.isArray(rawCandidates)) {
+      for (const candidate of rawCandidates) {
+        addIdentityProvenanceValue(
+          article,
+          config.field,
+          candidate,
+          article.sources || []
+        );
+      }
     }
   }
 }
@@ -2406,39 +2427,99 @@ function accessStatusLabel(result){
   return {label:value[0]+(result.http_status?" (HTTP "+result.http_status+")":""),className:value[1]};
 }
 
-async function checkFullText(article){
-  if(article.fullTextChecking)return;
-  if(articleHasIdentityConflict(article)){
-    article.accessNote="Pencarian full text otomatis dinonaktifkan karena ditemukan konflik identitas atau metadata. Periksa rekaman pada masing-masing sumber terlebih dahulu.";
-    article.fullTextChecked=true;
+async function checkFullText(article) {
+  if (article.fullTextChecking) return;
+
+  if (articleHasIdentityConflict(article)) {
+    article.accessNote =
+      "Pemeriksaan full text otomatis dihentikan karena satu atau lebih identifier artikel saling bertentangan. Periksa metadata DOI, PMID, dan PMCID pada sumber asal.";
+    article.fullTextChecked = true;
     render();
     return;
   }
-  const q=article.pmid?"EXT_ID:"+article.pmid:(article.doi&&validDOI(article.doi)?"DOI:"+article.doi:'TITLE:"'+String(article.title||"").replace(/["\\]/g," ").trim()+'"');
-  if(!q||q==='TITLE:""'){article.accessNote="Identitas artikel belum cukup untuk pencarian full text.";article.fullTextChecked=true;render();return;}
-  article.fullTextChecking=true;article.accessNote="Memeriksa metadata full text di Europe PMC...";render();
-  try{
-    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:"5"});
-    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),EUROPE_PMC_TIMEOUT_MS,"Europe PMC");
-    const rows=asArray(d?.resultList?.result);
-    if(articleHasIdentityConflict(article)){
-      article.accessNote="Pencarian full text dihentikan karena konflik identitas/metadata terdeteksi saat permintaan berlangsung. Tidak ada PMCID atau tautan full text yang ditambahkan.";
-    }else{
-      const match=rows.find(x=>(article.pmid&&String(x?.pmid||"")===String(article.pmid))||(article.doi&&normalizeDOI(x?.doi||"").toLowerCase()===article.doi.toLowerCase()))
-        ||rows.find(x=>normalizeTitle(x?.title||"")===normalizeTitle(article.title)&&(!yearOf(article.year)||!yearOf(x?.pubYear)||yearOf(article.year)===yearOf(x?.pubYear)));
-      if (!match) {
-        article.accessNote="Europe PMC tidak menemukan rekaman yang cocok persis. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali DOI/PMID dan situs penerbit.";
-      } else {
-        if(!article.pmcid&&match.pmcid)article.pmcid=String(match.pmcid).replace(/^PMC/i,"");
-        const found=europePMCOpenLinks(match);
-        article.accessLinks=uniqueAccessLinks([...(article.accessLinks||[]),...found]);
-        article.accessNote=found.length
-          ?"Europe PMC mencantumkan "+found.length+" tautan full text yang ditandai bebas diakses. Ini berdasarkan metadata sumber, bukan uji koneksi langsung dari perangkat pengguna."
-          :"Rekaman ditemukan di Europe PMC, tetapi tidak ada tautan full text gratis yang tercantum pada metadata ini.";
+
+  const query = buildEuropePmcIdentityLookup(article);
+  if (!query) {
+    article.accessNote =
+      "Identitas artikel belum cukup untuk pencarian full text. Perlu DOI, PMID, PMCID, atau kombinasi judul dan tahun yang dapat diverifikasi.";
+    article.fullTextChecked = true;
+    render();
+    return;
+  }
+
+  article.fullTextChecking = true;
+  article.accessNote = "Memeriksa metadata full text di Europe PMC...";
+  render();
+
+  try {
+    const params = new URLSearchParams({
+      query,
+      format: "json",
+      resultType: "core",
+      pageSize: "10"
+    });
+    const data = await fetchJSON(
+      "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params.toString(),
+      EUROPE_PMC_TIMEOUT_MS,
+      "Europe PMC"
+    );
+    const rows = asArray(data?.resultList?.result);
+
+    if (articleHasIdentityConflict(article)) {
+      article.accessNote =
+        "Pemeriksaan dihentikan karena konflik identitas terdeteksi selama permintaan. Tidak ada PMCID atau tautan full text yang ditambahkan.";
+      return;
+    }
+
+    const evaluations = rows.map(candidate => ({
+      candidate,
+      validation: validateEuropePmcIdentity(article, candidate)
+    }));
+    const match = evaluations.find(item => item.validation.ok);
+
+    if (!match) {
+      const reasons = [...new Set(evaluations.map(item => item.validation.reason))];
+      article.accessNote = rows.length
+        ? "Europe PMC mengembalikan rekaman, tetapi identitasnya tidak cocok secara ketat dengan DOI/PMID/PMCID artikel. PMCID dan tautan full text tidak ditambahkan. " +
+          (reasons.length ? "Alasan pemeriksaan: " + reasons.join(", ") + "." : "")
+        : "Europe PMC tidak menemukan rekaman yang cocok. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali identifier dan situs penerbit.";
+      return;
+    }
+
+    const row = match.candidate;
+    if (row.pmcid) {
+      const normalizedPMCID = normalizePMCID(row.pmcid);
+      if (normalizedPMCID) {
+        addIdentityProvenanceValue(article, "pmcid", normalizedPMCID, ["Europe PMC"]);
+        article.pmcid = article.pmcid || normalizedPMCID;
       }
     }
-  }catch(e){article.accessNote="Pemeriksaan Europe PMC gagal: "+String(e?.message||e);}
-  finally{article.fullTextChecking=false;article.fullTextChecked=true;render();}
+
+    if (articleHasIdentityConflict(article)) {
+      article.accessNote =
+        "PMCID dari Europe PMC bertentangan dengan metadata yang sudah tercatat. PMCID baru dan tautan full text tidak ditambahkan.";
+      return;
+    }
+
+    const found = europePMCOpenLinks(row);
+    article.accessLinks = uniqueAccessLinks([
+      ...(article.accessLinks || []),
+      ...found
+    ]);
+    article.accessNote = found.length
+      ? "Identitas rekaman Europe PMC cocok berdasarkan " +
+        match.validation.matchedBy.join(" dan ") +
+        ". Metadata sumber mencantumkan " + found.length +
+        " tautan full text bebas diakses; isi artikel belum diperiksa."
+      : "Identitas rekaman Europe PMC cocok, tetapi tidak ada tautan full text gratis yang tercantum pada metadata.";
+  } catch (error) {
+    article.accessNote =
+      "Pemeriksaan Europe PMC gagal: " + String(error?.message || error);
+  } finally {
+    article.fullTextChecking = false;
+    article.fullTextChecked = true;
+    render();
+  }
 }
 
 /* =========================================
