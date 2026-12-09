@@ -33,6 +33,25 @@ test("NOT is a Boolean exclusion operator", () => {
   assert.doesNotMatch(query, /not\[Title\/Abstract\]/i);
 });
 
+test("NOT binds tighter than AND, which binds tighter than OR", () => {
+  assert.equal(
+    describeResearchQuery("hypertension NOT diabetes AND pregnancy"),
+    "((hypertension NOT diabetes) AND pregnancy)"
+  );
+  assert.equal(
+    describeResearchQuery("hypertension OR diabetes NOT pregnancy"),
+    "(hypertension OR (diabetes NOT pregnancy))"
+  );
+  assert.equal(
+    describeResearchQuery("hypertension NOT (diabetes AND pregnancy)"),
+    "(hypertension NOT (diabetes AND pregnancy))"
+  );
+  assert.equal(
+    describeResearchQuery("hypertension AND NOT diabetes"),
+    "(hypertension NOT diabetes)"
+  );
+});
+
 test("Indonesian Boolean operators are supported", () => {
   assert.equal(
     describeResearchQuery("hipertensi DAN (kehamilan ATAU diabetes)"),
