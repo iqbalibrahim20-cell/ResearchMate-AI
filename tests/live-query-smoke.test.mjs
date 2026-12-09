@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
 
-const SEARCH = "hypertension NOT diabetes AND (pregnancy OR preeclampsia)";
+const SEARCH = "hypertension NOT malaria AND (pregnancy OR postpartum)";
 const TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 2;
 
