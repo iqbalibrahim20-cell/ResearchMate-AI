@@ -40,7 +40,7 @@ ResearchMate uses one shared, rule-based query parser in the frontend and Cloudf
 - Nested parentheses, for example `hypertension AND (pregnancy OR diabetes)`.
 - Explicit quoted phrases. The exact-phrase control treats the entire input as one phrase rather than interpreting its Boolean operators.
 
-The parser applies AND precedence over OR and preserves explicit parentheses. Unsupported or malformed Boolean syntax is rejected before database requests; it is not silently flattened. Commas/semicolons are treated as AND separators, a spaced slash as OR, and plus as AND. For multiword concepts, the parser retains meaningful clinical qualifiers while omitting common grammatical stop words from non-exact free-text terms. Common research phrases such as `in vitro` are preserved.
+The parser applies NOT before AND before OR and preserves explicit parentheses. For example, `A NOT B AND C` is interpreted as `(A NOT B) AND C`; use parentheses to make a different intention explicit. Unsupported or malformed Boolean syntax is rejected before database requests; it is not silently flattened. Commas/semicolons are treated as AND separators, a spaced slash as OR, and plus as AND. For multiword concepts, the parser retains meaningful clinical qualifiers while omitting common grammatical stop words from non-exact free-text terms. Common research phrases such as `in vitro` are preserved.
 
 The current medical synonym map is deliberately limited to:
 - General hypertension.
