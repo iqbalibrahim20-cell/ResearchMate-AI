@@ -6,7 +6,8 @@ import {
   describeResearchQuery,
   parseResearchQuery,
   validateEuropePmcIdentity,
-  buildEuropePmcIdentityLookup
+  buildEuropePmcIdentityLookup,
+  buildEuropePmcRecordUrl
 } from "../research-query-engine.mjs";
 
 test("nested Boolean parentheses are preserved", () => {
@@ -151,6 +152,26 @@ test("all database builders retain Boolean grouping", () => {
     assert.match(query, /\) AND /);
     assert.match(query, /pregnancy/);
   }
+});
+
+test("Europe PMC source records receive a source-specific record URL", () => {
+  assert.equal(
+    buildEuropePmcRecordUrl({ source: "MED", id: "12345678", pmid: "12345678" }),
+    "https://europepmc.org/article/MED/12345678"
+  );
+  assert.equal(
+    buildEuropePmcRecordUrl({ source: "AGR", id: "ADL88035909" }),
+    "https://europepmc.org/article/AGR/ADL88035909"
+  );
+  assert.equal(
+    buildEuropePmcRecordUrl({ source: "PMC", id: "PMC1234567" }),
+    "https://europepmc.org/article/PMC/PMC1234567"
+  );
+});
+
+test("Europe PMC record URL rejects unknown sources and unsafe IDs", () => {
+  assert.equal(buildEuropePmcRecordUrl({ source: "UNKNOWN", id: "123" }), "");
+  assert.equal(buildEuropePmcRecordUrl({ source: "MED", id: "../123" }), "");
 });
 
 test("Europe PMC full-text lookup scopes PMID to MED records", () => {
