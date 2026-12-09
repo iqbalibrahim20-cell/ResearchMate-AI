@@ -120,7 +120,7 @@ Pemetaan tambahan yang dipakai pada benchmark awal meliputi:
 - Kalsium diet/suplementasi: `Calcium, Dietary`
 - Terapi nutrisi: `Nutrition Therapy`
 - Malnutrisi dan pasien rawat inap: `Malnutrition`, `Inpatients`
-- Penyakit kritis dan ICU: `Critical Illness`, `Intensive Care Units`
+- Penyakit kritis, layanan perawatan kritis, dan unit ICU: `Critical Illness`, `Critical Care`, `Intensive Care Units`
 - Protein diet, dukungan nutrisi, dan nutrisi enteral: `Dietary Proteins`, `Nutritional Support`, `Enteral Nutrition`
 
 Semua istilah descriptor di atas diverifikasi terhadap MeSH Browser NLM 2026. Lihat [MeSH Browser](https://meshb.nlm.nih.gov/) untuk definisi dan entry terms. Kata sinonim yang dipetakan ke descriptor yang sama pada ekspresi OR identik akan dideduplikasi agar query tidak mengulang klausa yang sama.
@@ -134,8 +134,8 @@ Referensi descriptor utama di MeSH Browser NLM 2026:
 - [Calcium, Dietary](https://meshb.nlm.nih.gov/record/ui?ui=D002136)
 - [Nutrition Therapy](https://meshb.nlm.nih.gov/record/ui?ui=D044623)
 - [Malnutrition](https://meshb.nlm.nih.gov/record/ui?ui=D044342) dan [Inpatients](https://meshb.nlm.nih.gov/record/ui?name=Inpatients)
-- [Critical Illness](https://meshb.nlm.nih.gov/record/ui?ui=D016638) dan [Intensive Care Units](https://meshb.nlm.nih.gov/record/ui?name=Intensive+Care+Units)
+- [Critical Illness](https://meshb.nlm.nih.gov/record/ui?ui=D016638), [Critical Care](https://meshb.nlm.nih.gov/record/ui?ui=D003422), dan [Intensive Care Units](https://meshb.nlm.nih.gov/record/ui?name=Intensive+Care+Units)
 - [Dietary Proteins](https://meshb.nlm.nih.gov/record/ui?dcmsLinks=true&ui=D004044)
 - [Nutritional Support](https://meshb.nlm.nih.gov/record/ui?ui=D018529) dan [Enteral Nutrition](https://meshb.nlm.nih.gov/record/ui?dcmsLinks=true&ui=D004750)
 
-Descriptor dipilih berdasarkan definisi dan entry terms yang ditampilkan NLM. Beberapa istilah seperti protein delivery atau hospitalized adults masih dipertahankan sebagai teks bebas bila tidak identik dengan entry term terkontrol; penambahan MeSH tidak boleh menghapus istilah yang digunakan peneliti.
+Descriptor dipilih berdasarkan definisi dan entry terms yang ditampilkan NLM. `Critical Illness` menunjuk kondisi pasien, `Critical Care` menunjuk pelayanan, sedangkan `Intensive Care Units` menunjuk unit fasilitas; ketiganya tidak dipertukarkan. Istilah `protein dosing` dipertahankan sebagai free text dan tidak dipetakan ke `Dietary Proteins`. Beberapa istilah seperti protein delivery atau hospitalized adults masih dipertahankan sebagai teks bebas bila tidak identik dengan entry term terkontrol; penambahan MeSH tidak boleh menghapus istilah yang digunakan peneliti.

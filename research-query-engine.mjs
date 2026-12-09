@@ -119,17 +119,24 @@ const CONCEPTS = [
     mesh: "Critical Illness"
   },
   {
+    id: "critical_care",
+    label: "perawatan kritis",
+    aliases: ["critical care", "intensive care"],
+    terms: ["critical care", "intensive care"],
+    mesh: "Critical Care"
+  },
+  {
     id: "intensive_care_units",
     label: "unit perawatan intensif",
-    aliases: ["intensive care units", "intensive care unit", "intensive care", "icu"],
-    terms: ["intensive care units", "intensive care unit", "intensive care", "ICU"],
+    aliases: ["intensive care units", "intensive care unit", "icu"],
+    terms: ["intensive care units", "intensive care unit", "ICU"],
     mesh: "Intensive Care Units"
   },
   {
     id: "dietary_proteins",
     label: "protein diet",
-    aliases: ["dietary proteins", "dietary protein", "protein intake", "protein dosing"],
-    terms: ["dietary proteins", "dietary protein", "protein intake", "protein dosing"],
+    aliases: ["dietary proteins", "dietary protein", "protein intake"],
+    terms: ["dietary proteins", "dietary protein", "protein intake"],
     mesh: "Dietary Proteins"
   },
   {
