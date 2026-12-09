@@ -462,12 +462,11 @@ function normalizePMIDValue(value) {
 
 export function extractPubMedIdentifier(value) {
   const text = String(value || "").trim();
-  const explicit = text.match(/^PMID\\s*:\\s*(\\d{1,10})$/i);
+  const explicit = text.match(/^PMID\s*:\s*(\d{1,10})$/i);
   const digits = explicit?.[1] ||
-    (/^\\d{6,10}$/.test(text) ? text : "");
+    (/^\d{6,10}$/.test(text) ? text : "");
   return normalizePMIDValue(digits);
 }
-
 function normalizePMCIDValue(value) {
   let text = String(value || "").trim();
   const match = text.match(/^https?:\/\/(?:www\.)?(?:ncbi\.nlm\.nih\.gov\/pmc\/articles|pmc\.ncbi\.nlm\.nih\.gov\/articles)\/(?:PMC)?(\d+)(?:\.\d+)?(?:\/|$)/i);
