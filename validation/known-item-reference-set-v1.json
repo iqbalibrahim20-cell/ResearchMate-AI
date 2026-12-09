@@ -1,6 +1,6 @@
 {
   "benchmark_id": "RESEARCHMATE-CLINICAL-SEARCH-V1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "created_at": "2026-12-09",
   "status": "provisional_reference_set_not_yet_frozen",
   "purpose": "Known-item reference article set for testing whether ResearchMate can retrieve independently identified scholarly records. This set is used only for validation; it is not imported by the live application, is not an article allowlist, and does not restrict what users may search for or which matching records may be returned by the connected databases.",
@@ -18,8 +18,8 @@
       "not_assessed": "No provider-specific presence check has yet been performed.",
       "uncertain": "A lookup was attempted but the result is ambiguous, incomplete, or cannot establish presence/absence."
     },
-    "current_baseline": "Provider-specific indexing audit was completed on 2026-12-09. Across all 20 references (including one boundary probe): OpenAlex 20 present; Europe PMC 19 present and 1 uncertain due to a transient lookup failure; DOAJ 4 present, 15 absent in the DOAJ article index, and 1 uncertain because the reference has no verified DOI. PubMed remains present for all 20. For positive-reference retrieval testing, exclude the boundary probe: 19 OpenAlex-eligible, 18 Europe PMC-eligible, and only 3 DOAJ-eligible known items. See validation/provider-presence-audit-2026-12-09.json.",
-    "scoring_rule": "For a provider-specific known-item retrieval rate, use only positive_reference rows with source_presence[provider] === 'present' as the denominator. Boundary probes are excluded. Provider-absent records are outside the denominator; uncertain and not_assessed records are unresolved and must not be counted as retrieval misses. Current eligible positive references: OpenAlex 19, Europe PMC 18, DOAJ 3. The DOAJ set is too small for a meaningful provider-specific score. A presence audit is not itself a retrieval test; later run the app query benchmark against each eligible source and record which known items were actually retrieved. Do not publish a provider-specific score when its eligible reference set is too small or not reviewer-adjudicated."
+    "current_baseline": "Provider-specific indexing audit was first completed on 2026-12-09 against reference-set version 1.0.0. At that time, across all 20 references (including one boundary probe): OpenAlex 20 present; Europe PMC 19 present and 1 uncertain due to a transient lookup failure; DOAJ 4 present, 15 absent in the DOAJ article index, and 1 uncertain because NUTR-02-R02 had no DOI recorded in the reference file. On 2026-12-10, PubMed metadata verification established the DOI for NUTR-02-R02 (10.1016/j.cpcardiol.2023.102217). Its DOAJ presence must be rechecked using the exact DOI before changing the status. Europe PMC NUTR-03-R02 also remains uncertain pending a successful retry. Until the repeat provider audit is reviewed, retain the previous conservative eligible positive counts: OpenAlex 19, Europe PMC 18, and DOAJ 3. See validation/provider-presence-audit-2026-12-09.json for the historical version 1.0.0 snapshot.",
+    "scoring_rule": "For a provider-specific known-item retrieval rate, use only positive_reference rows with source_presence[provider] === 'present' as the denominator. Boundary probes are excluded. Provider-absent records are outside the denominator; uncertain and not_assessed records are unresolved and must not be counted as retrieval misses. The current working eligible positive counts remain OpenAlex 19, Europe PMC 18, and DOAJ 3 pending the exact-DOI DOAJ re-audit for NUTR-02-R02 and a successful Europe PMC retry for NUTR-03-R02. The DOAJ set is too small for a meaningful provider-specific score. A presence audit is not itself a retrieval test; later run the app query benchmark against each eligible source and record which known items were actually retrieved. Do not publish a provider-specific score when its eligible reference set is too small or not reviewer-adjudicated."
   },
   "reviewer_workflow": [
     "Review the benchmark question scope and expected concepts for each test case.",
@@ -252,16 +252,16 @@
       "case_id": "NUTR-02",
       "reference_role": "positive_reference",
       "title": "Association between calcium supplementation and gestational hypertension, and preeclampsia: A Meta-analysis of 26 randomized controlled trials",
-      "publication_year": 2023,
-      "publication_date": "2023",
-      "journal": null,
-      "doi": null,
+      "publication_year": 2024,
+      "publication_date": "2024-03",
+      "journal": "Current Problems in Cardiology",
+      "doi": "10.1016/j.cpcardiol.2023.102217",
       "pmid": "38013011",
       "pmcid": null,
-      "relevance_rationale": "Meta-analysis 26 RCT yang menilai kalsium dan risiko gestational hypertension/pre-eclampsia.",
-      "reviewer_note": "DOI dan detail jurnal belum terverifikasi dalam pencatatan awal; reviewer wajib melengkapi/memeriksa sebelum artikel acuan dibekukan.",
+      "relevance_rationale": "Meta-analysis of 26 randomized controlled trials evaluating calcium supplementation and the risk of gestational hypertension and pre-eclampsia; relevant to the prevention component of this benchmark topic.",
+      "reviewer_note": "PubMed records the issue publication as March 2024 and the online-first article date as 2023-11-25; use 2024 as the issue-based publication year and preserve the online-first date here. Reviewer should assess applicability to prevention populations and distinguish calcium supplementation effects from treatment of established hypertensive disease.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/38013011/",
-      "doi_resolver_url": null,
+      "doi_resolver_url": "https://doi.org/10.1016/j.cpcardiol.2023.102217",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "present",
@@ -403,7 +403,7 @@
       "pmid": "42776532",
       "pmcid": "PMC13602006",
       "relevance_rationale": "Systematic review/meta-analysis 29 RCT untuk terapi IDA kehamilan, membandingkan besi intravena dengan oral; kandidat mutakhir yang sangat langsung.",
-      "reviewer_note": "Ini untuk pengobatan IDA yang sudah ada, bukan profilaksis suplementasi rutin.",
+      "reviewer_note": "This review addresses treatment of established pregnancy IDA, not routine prophylaxis. The PubMed abstract notes that one RCT included in the previous review had been retracted; reviewer should inspect how the updated review handled the retracted trial and assess the certainty of the pooled evidence.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/42776532/",
       "doi_resolver_url": "https://doi.org/10.1001/jamanetworkopen.2026.30657",
       "reviewer_decision": "pending",
@@ -655,7 +655,7 @@
       "pmid": "36708732",
       "pmcid": null,
       "relevance_rationale": "RCT multicenter membandingkan dosis protein tinggi vs dosis biasa pada pasien kritis berisiko nutrisi tinggi.",
-      "reviewer_note": "Periksa erratum/koreksi dan interpretasi subgroup AKI; jangan menyimpulkan bahwa dosis protein tinggi selalu bermanfaat.",
+      "reviewer_note": "PubMed links a published erratum to the primary EFFORT Protein trial (PMID 36965961; DOI 10.1016/S0140-6736(23)00585-8); reviewer should consult the corrected article version. Also assess the subgroup findings for acute kidney injury and higher organ failure scores; do not infer that higher protein doses are universally beneficial.",
       "pubmed_record_url": "https://pubmed.ncbi.nlm.nih.gov/36708732/",
       "doi_resolver_url": "https://doi.org/10.1016/S0140-6736(22)02469-2",
       "reviewer_decision": "pending",
@@ -834,5 +834,18 @@
       "artifact_id": 16245050514,
       "expires_at": "2027-01-08T03:11:57Z"
     }
-  }
+  },
+  "updated_at": "2026-12-10",
+  "change_log": [
+    {
+      "version": "1.0.1",
+      "date": "2026-12-10",
+      "changes": [
+        "Corrected NUTR-02-R02 DOI and journal from its PubMed record.",
+        "Aligned NUTR-02-R02 publication_year/publication_date to the 2024 issue date while recording its 2023-11-25 online-first date in reviewer_note.",
+        "Added explicit reviewer warnings for the PubMed-linked erratum on EFFORT Protein and the retracted-trial note in the 2026 pregnancy IDA meta-analysis."
+      ],
+      "validation_note": "Provider-presence status for NUTR-02-R02 remains uncertain until the exact DOI-based DOAJ audit is rerun. Europe PMC NUTR-03-R02 also remains uncertain pending a successful repeat lookup."
+    }
+  ]
 }

@@ -53,7 +53,7 @@ Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul 
 
 ## Status reference set awal
 
-`known-item-reference-set-v1.json` berisi 20 artikel acuan pengujian sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed dan OpenAlex yang terkonfirmasi; 19 terkonfirmasi di Europe PMC dan satu masih `uncertain`; 4 tercatat `present` di DOAJ, 15 `absent` dari indeks artikel DOAJ, dan satu `uncertain` karena DOI belum terverifikasi. Satu item adalah boundary probe dan bukan referensi positif. Seluruh artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
+`known-item-reference-set-v1.json` versi 1.0.1 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed dan OpenAlex yang terkonfirmasi; 19 terkonfirmasi di Europe PMC dan satu masih `uncertain`; snapshot DOAJ 9 Desember 2026 mencatat 4 `present`, 15 `absent`, dan satu `uncertain`. Untuk NUTR-02-R02, DOI dan jurnal sudah diverifikasi dari PubMed pada 10 Desember 2026; status DOAJ dari audit lama tidak boleh dianggap final sebelum exact-DOI lookup diulang. Satu item adalah boundary probe dan bukan referensi positif. Seluruh artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
 
 ## Ruang lingkup
 
@@ -70,9 +70,9 @@ Workflow audit provider berhasil dijalankan: [run #1](https://github.com/iqbalib
 | Europe PMC | 19 | 0 | 1 | 18 |
 | DOAJ | 4 | 15 | 1 | 3 |
 
-Angka pada tiga kolom status mencakup 19 `positive_reference` dan satu `boundary_probe`. Boundary probe NUTR-03-R05 ditemukan di ketiga provider, tetapi harus dikeluarkan dari denominator penilaian retrieval positif. Europe PMC NUTR-03-R02 tetap `uncertain` karena request mengalami gangguan jaringan; DOAJ NUTR-02-R02 tetap `uncertain` karena DOI belum terverifikasi. Keduanya bukan hasil `absent`.
+Angka pada tiga kolom status adalah snapshot reference-set versi 1.0.0 dan mencakup 19 `positive_reference` serta satu `boundary_probe`. Boundary probe NUTR-03-R05 ditemukan di ketiga provider, tetapi harus dikeluarkan dari denominator penilaian retrieval positif. Europe PMC NUTR-03-R02 tetap `uncertain` karena request mengalami gangguan jaringan. DOAJ NUTR-02-R02 juga `uncertain` pada audit lama karena DOI belum tercatat; PubMed telah mengonfirmasi DOI-nya pada 10 Desember 2026, sehingga exact-DOI DOAJ lookup harus diulang sebelum status atau denominator diubah. Keduanya bukan hasil `absent`.
 
-Hasil lengkap dan status per artikel: [provider-presence-audit-2026-12-09.json](provider-presence-audit-2026-12-09.json). Audit ini mengukur keterindeksan artikel acuan, bukan keberhasilan query pengguna atau recall ResearchMate. Hanya artikel positif yang berstatus `present` pada provider terkait boleh menjadi denominator uji retrieval berikutnya. Dengan tiga artikel positif yang memenuhi syarat, DOAJ belum layak diberi skor retrieval tersendiri.
+Hasil lengkap dan status per artikel pada snapshot historis versi 1.0.0: [provider-presence-audit-2026-12-09.json](provider-presence-audit-2026-12-09.json). Reference set sekarang versi 1.0.1; audit provider baru akan diperlakukan sebagai baseline aktif setelah workflow dijalankan ulang dan hasilnya ditinjau. Audit ini mengukur keterindeksan artikel acuan, bukan keberhasilan query pengguna atau recall ResearchMate. Hanya artikel positif yang berstatus `present` pada provider terkait boleh menjadi denominator uji retrieval berikutnya. Dengan tiga artikel positif yang memenuhi syarat, DOAJ belum layak diberi skor retrieval tersendiri.
 
 
 ## Pilot known-item retrieval halaman pertama
