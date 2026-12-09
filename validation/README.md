@@ -126,3 +126,16 @@ Pemetaan tambahan yang dipakai pada benchmark awal meliputi:
 Semua istilah descriptor di atas diverifikasi terhadap MeSH Browser NLM 2026. Lihat [MeSH Browser](https://meshb.nlm.nih.gov/) untuk definisi dan entry terms. Kata sinonim yang dipetakan ke descriptor yang sama pada ekspresi OR identik akan dideduplikasi agar query tidak mengulang klausa yang sama.
 
 **Batasan:** pemetaan konsep hanya aktif bila alias istilah dikenali. Istilah baru yang tidak dipetakan tetap diproses sebagai teks pencarian generik. Pengguna tetap perlu menilai sensitivitas/spesifisitas strategi, menambah sinonim domain yang relevan, memilih batasan, dan melakukan screening artikel secara manual.
+
+
+Referensi descriptor utama di MeSH Browser NLM 2026:
+- [Pregnancy](https://meshb.nlm.nih.gov/record/ui?ui=D011247)
+- [Anemia, Iron-Deficiency](https://meshb.nlm.nih.gov/record/ui?name=Anemia%2C+Iron-Deficiency) dan [Iron Deficiencies](https://meshb.nlm.nih.gov/record/ui?name=Iron+Deficiencies)
+- [Calcium, Dietary](https://meshb.nlm.nih.gov/record/ui?ui=D002136)
+- [Nutrition Therapy](https://meshb.nlm.nih.gov/record/ui?ui=D044623)
+- [Malnutrition](https://meshb.nlm.nih.gov/record/ui?ui=D044342) dan [Inpatients](https://meshb.nlm.nih.gov/record/ui?name=Inpatients)
+- [Critical Illness](https://meshb.nlm.nih.gov/record/ui?ui=D016638) dan [Intensive Care Units](https://meshb.nlm.nih.gov/record/ui?name=Intensive+Care+Units)
+- [Dietary Proteins](https://meshb.nlm.nih.gov/record/ui?dcmsLinks=true&ui=D004044)
+- [Nutritional Support](https://meshb.nlm.nih.gov/record/ui?ui=D018529) dan [Enteral Nutrition](https://meshb.nlm.nih.gov/record/ui?dcmsLinks=true&ui=D004750)
+
+Descriptor dipilih berdasarkan definisi dan entry terms yang ditampilkan NLM. Beberapa istilah seperti protein delivery atau hospitalized adults masih dipertahankan sebagai teks bebas bila tidak identik dengan entry term terkontrol; penambahan MeSH tidak boleh menghapus istilah yang digunakan peneliti.
