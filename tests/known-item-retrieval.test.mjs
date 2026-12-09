@@ -186,3 +186,30 @@ test("a record without a parsed year remains visible, matching the frontend", ()
     ["1"]
   );
 });
+
+
+test("pagination cap is reported as incomplete rather than scored as a miss", () => {
+  const referenceSet = { articles: [reference] };
+  const benchmarkCase = { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" };
+  const result = summarizeQueryResult(
+    referenceSet,
+    benchmarkCase,
+    "openalex",
+    "broad",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [],
+      candidate_count_received: 400,
+      unique_candidate_count: 7,
+      pages_fetched: 20,
+      pagination_cap_reached: true,
+      request_url: "https://example.org/query"
+    },
+    ""
+  );
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.retrieved_positive_reference_count, null);
+  assert.equal(result.retrieval_rate_first_page, null);
+  assert.equal(result.not_retrieved_positive_reference_ids, null);
+  assert.equal(result.pagination_cap_reached, true);
+});
