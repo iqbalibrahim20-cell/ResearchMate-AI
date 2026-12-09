@@ -51,29 +51,42 @@ Workflow `Known-item reference provider presence audit` berjalan ketika file ref
 
 Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul yang belum pasti, atau pencarian tanpa identifier kuat sebagai `absent`. Status `uncertain` tidak masuk denominator. Perbarui status dalam reference set hanya setelah memeriksa laporan dan bukti provider.
 
-## Status reference set awal
+## Status reference set terbaru
 
-`known-item-reference-set-v1.json` versi 1.0.1 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed dan OpenAlex yang terkonfirmasi; 19 terkonfirmasi di Europe PMC dan satu masih `uncertain`; snapshot DOAJ 9 Desember 2026 mencatat 4 `present`, 15 `absent`, dan satu `uncertain`. Untuk NUTR-02-R02, DOI dan jurnal sudah diverifikasi dari PubMed pada 10 Desember 2026; status DOAJ dari audit lama tidak boleh dianggap final sebelum exact-DOI lookup diulang. Satu item adalah boundary probe dan bukan referensi positif. Seluruh artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
+Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed, OpenAlex, dan Europe PMC yang terkonfirmasi. Audit ulang 10 Desember 2026 mencatat 4 present dan 16 absent pada indeks artikel DOAJ, tanpa status uncertain pada tiga provider yang diaudit ulang. Satu item adalah boundary probe dan bukan referensi positif. Semua artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
 
 ## Ruang lingkup
 
 Hasil validasi hanya berlaku untuk benchmark, tanggal, build, konfigurasi, dan sumber yang benar-benar diuji. Hasil tidak membuktikan recall absolut, kelengkapan seluruh literatur, mutu metodologi artikel, atau validitas kesimpulan klinis.
 
 
-## Hasil audit keterindeksan provider (9 Desember 2026)
+## Snapshot historis audit keterindeksan provider (9 Desember 2026)
 
-Workflow audit provider berhasil dijalankan: [run #1](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527).
+Workflow audit provider awal: [run #1](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527). Hasil ini berlaku untuk reference-set versi 1.0.0 dan dipertahankan sebagai catatan historis.
 
-| Provider | Present (20 total) | Absent | Uncertain | Positive references eligible for retrieval test |
+| Provider | Present (20 total) | Absent | Uncertain | Positive references eligible saat itu |
 |---|---:|---:|---:|---:|
 | OpenAlex | 20 | 0 | 0 | 19 |
 | Europe PMC | 19 | 0 | 1 | 18 |
 | DOAJ | 4 | 15 | 1 | 3 |
 
-Angka pada tiga kolom status adalah snapshot reference-set versi 1.0.0 dan mencakup 19 `positive_reference` serta satu `boundary_probe`. Boundary probe NUTR-03-R05 ditemukan di ketiga provider, tetapi harus dikeluarkan dari denominator penilaian retrieval positif. Europe PMC NUTR-03-R02 tetap `uncertain` karena request mengalami gangguan jaringan. DOAJ NUTR-02-R02 juga `uncertain` pada audit lama karena DOI belum tercatat; PubMed telah mengonfirmasi DOI-nya pada 10 Desember 2026, sehingga exact-DOI DOAJ lookup harus diulang sebelum status atau denominator diubah. Keduanya bukan hasil `absent`.
+Pada snapshot tersebut, Europe PMC NUTR-03-R02 mengalami gangguan request. DOAJ NUTR-02-R02 berstatus uncertain karena DOI belum tercatat pada reference-set versi 1.0.0. Keduanya bukan hasil absent.
 
-Hasil lengkap dan status per artikel pada snapshot historis versi 1.0.0: [provider-presence-audit-2026-12-09.json](provider-presence-audit-2026-12-09.json). Reference set sekarang versi 1.0.1; audit provider baru akan diperlakukan sebagai baseline aktif setelah workflow dijalankan ulang dan hasilnya ditinjau. Audit ini mengukur keterindeksan artikel acuan, bukan keberhasilan query pengguna atau recall ResearchMate. Hanya artikel positif yang berstatus `present` pada provider terkait boleh menjadi denominator uji retrieval berikutnya. Dengan tiga artikel positif yang memenuhi syarat, DOAJ belum layak diberi skor retrieval tersendiri.
+## Audit ulang keterindeksan provider (10 Desember 2026)
 
+Workflow [run #3](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48434174669) selesai pada reference-set versi 1.0.1. DOI NUTR-02-R02 sudah dikoreksi sebelum audit ulang.
+
+| Provider | Present (20 total) | Absent | Uncertain | Positive references eligible |
+|---|---:|---:|---:|---:|
+| OpenAlex | 20 | 0 | 0 | 19 |
+| Europe PMC | 20 | 0 | 0 | 19 |
+| DOAJ | 4 | 16 | 0 | 3 |
+
+Europe PMC NUTR-03-R02 kini terkonfirmasi present melalui PMID 39163033 dengan judul dan DOI yang sesuai. DOAJ NUTR-02-R02 kini absent dari indeks artikel DOAJ melalui exact DOI lookup; ini tidak berarti artikel tidak tersedia di PubMed, OpenAlex, Europe PMC, atau literatur ilmiah lain. Boundary probe NUTR-03-R05 tetap present di semua provider dan dikeluarkan dari denominator positif.
+
+PubMed tetap memiliki 20 record langsung untuk seluruh reference set; seluruh 19 artikel positif eligible untuk retrieval test PubMed. Denominator kerja terbaru adalah OpenAlex 19, PubMed 19, Europe PMC 19, dan DOAJ 3. DOAJ masih terlalu kecil untuk klaim performa tersendiri.
+
+Rincian per artikel dan bukti lookup: [provider-presence-audit-2026-12-10.json](provider-presence-audit-2026-12-10.json). Snapshot 9 Desember tetap tersedia sebagai arsip historis, bukan baseline terkini.
 
 ## Pilot known-item retrieval halaman pertama
 
