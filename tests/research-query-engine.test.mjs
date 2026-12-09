@@ -71,6 +71,21 @@ test("unmapped PubMed terms are field-tagged and do not rely on ATM", () => {
   assert.match(query, /disease\[Title\/Abstract\]/);
 });
 
+test("grammatical stop words do not become mandatory PubMed terms", () => {
+  const query = buildSearchQuery("pregnancy in women with type 2 diabetes", "pubmed");
+  assert.match(query, /pregnancy\[Title\/Abstract\]/);
+  assert.match(query, /women\[Title\/Abstract\]/);
+  assert.match(query, /"Diabetes Mellitus, Type 2"\[MeSH Terms\]/);
+  assert.doesNotMatch(query, /\bin\[Title\/Abstract\]/);
+});
+
+test("common scientific phrases preserve meaningful in-phrases", () => {
+  const query = buildSearchQuery("in vitro fertilization", "pubmed");
+  assert.match(query, /in\[Title\/Abstract\]/);
+  assert.match(query, /vitro\[Title\/Abstract\]/);
+  assert.match(query, /fertilization\[Title\/Abstract\]/);
+});
+
 test("exact phrase mode applies one whole-phrase search", () => {
   const query = buildSearchQuery("chronic kidney disease", "pubmed", true);
   assert.equal(query, '"chronic kidney disease"[Title/Abstract]');
