@@ -1,0 +1,310 @@
+{
+  "schema_version": "1.0.0",
+  "audit_id": "RESEARCHMATE-PROVIDER-PRESENCE-2026-12-10-RUN-3",
+  "audited_at": "2026-12-09T23:50:55.420Z",
+  "checked_on_local_date": "2026-12-10",
+  "workflow_run_url": "https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48434174669",
+  "reference_set_id": "RESEARCHMATE-KNOWN-ITEM-REFERENCE-V1",
+  "reference_set_version_at_audit": "1.0.1",
+  "reference_set_version_after_adjudication": "1.0.2",
+  "reference_count": 20,
+  "positive_reference_count": 19,
+  "boundary_probe_count": 1,
+  "providers_audited": [
+    "openalex",
+    "europepmc",
+    "doaj"
+  ],
+  "method": "Provider-specific exact identifier lookup. OpenAlex by PMID with concordant title; Europe PMC by PMID scoped to SRC:MED with concordant title; DOAJ by exact DOI and concordant title. Failed or ambiguous lookups remain uncertain.",
+  "status_counts": {
+    "openalex": {
+      "present": 20,
+      "absent": 0,
+      "uncertain": 0,
+      "not_assessed": 0
+    },
+    "europepmc": {
+      "present": 20,
+      "absent": 0,
+      "uncertain": 0,
+      "not_assessed": 0
+    },
+    "doaj": {
+      "present": 4,
+      "absent": 16,
+      "uncertain": 0,
+      "not_assessed": 0
+    }
+  },
+  "pubmed_reference_baseline": {
+    "present": 20,
+    "absent": 0,
+    "uncertain": 0,
+    "not_assessed": 0,
+    "note": "All 20 reference records have direct PubMed records. PubMed was used for initial independent article identification and bibliographic verification; workflow run #3 specifically rechecked OpenAlex, Europe PMC, and DOAJ."
+  },
+  "positive_reference_eligibility": {
+    "openalex": {
+      "present": 19,
+      "absent": 0,
+      "uncertain": 0,
+      "eligible_for_later_retrieval_test": 19
+    },
+    "europepmc": {
+      "present": 19,
+      "absent": 0,
+      "uncertain": 0,
+      "eligible_for_later_retrieval_test": 19
+    },
+    "doaj": {
+      "present": 3,
+      "absent": 16,
+      "uncertain": 0,
+      "eligible_for_later_retrieval_test": 3
+    }
+  },
+  "boundary_probe": {
+    "reference_id": "NUTR-03-R05",
+    "source_presence": {
+      "openalex": "present",
+      "pubmed": "present",
+      "europepmc": "present",
+      "doaj": "present"
+    },
+    "excluded_from_positive_retrieval_metrics": true
+  },
+  "changed_statuses": [
+    {
+      "reference_id": "NUTR-03-R02",
+      "provider": "europepmc",
+      "previous_status": "uncertain",
+      "new_status": "present",
+      "evidence_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39163033+AND+SRC%3AMED&format=json&resultType=core&pageSize=2",
+      "note": "Exact MED/PMID record returned with the matching title and DOI."
+    },
+    {
+      "reference_id": "NUTR-02-R02",
+      "provider": "doaj",
+      "previous_status": "uncertain",
+      "new_status": "absent",
+      "evidence_url": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.cpcardiol.2023.102217?page=1&pageSize=10",
+      "note": "The exact DOI lookup returned zero DOAJ article records; this means absent from the DOAJ article index only."
+    }
+  ],
+  "unresolved": {},
+  "per_reference": [
+    {
+      "reference_id": "NUTR-01-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R04",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R05",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-02-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-02-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-02-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R04",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R05",
+      "reference_role": "boundary_probe",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-04-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-04-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-04-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R04",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    }
+  ],
+  "interpretation": [
+    "This audit establishes indexing presence in the audited provider indices, not ResearchMate retrieval success or search recall.",
+    "Only positive_reference rows with source_presence[provider] equal to present may enter that provider's later known-item retrieval denominator.",
+    "Absent, uncertain, boundary_probe, and not_assessed records must not be counted as positive retrieval misses.",
+    "DOAJ absent means no exact DOI match in the DOAJ article index at audit time; it does not mean the article is absent from other scholarly databases.",
+    "Europe PMC NUTR-03-R02 is now confirmed present, increasing the eligible positive-reference denominator from 18 to 19.",
+    "DOAJ NUTR-02-R02 is now confirmed absent from the DOAJ article index by exact DOI lookup; the eligible positive-reference denominator remains 3."
+  ],
+  "raw_report_artifact": {
+    "name": "known-item-provider-presence-report",
+    "artifact_id": 16348626474,
+    "expires_at": "2027-01-08T23:50:54Z"
+  }
+}
