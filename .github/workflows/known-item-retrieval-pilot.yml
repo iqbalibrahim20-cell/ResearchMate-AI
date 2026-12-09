@@ -8,6 +8,7 @@ on:
       - "validation/known-item-reference-set-v1.json"
       - "validation/clinical-query-benchmark-v1.json"
       - "validation/run-known-item-retrieval.mjs"
+      - "research-query-engine.mjs"
       - ".github/workflows/known-item-retrieval-pilot.yml"
   workflow_dispatch:
 
