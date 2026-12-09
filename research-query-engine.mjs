@@ -526,7 +526,7 @@ export function buildEuropePmcIdentityLookup(article) {
   const pmcid = valuesFromRecord(article, "pmcid", normalizePMCIDValue);
 
   if (pmid.size === 1) return "EXT_ID:" + [...pmid][0] + " AND SRC:MED";
-  if (doi.size === 1) return "DOI:" + [...doi][0];
+  if (doi.size === 1) return "DOI:" + quote([...doi][0]);
   if (pmcid.size === 1) return "PMCID:PMC" + [...pmcid][0];
 
   const title = String(article?.title || "").replace(/"/g, " ").trim();
