@@ -2467,14 +2467,15 @@ async function checkFullText(article){
     }else{
       const match=rows.find(x=>(article.pmid&&String(x?.pmid||"")===String(article.pmid))||(article.doi&&normalizeDOI(x?.doi||"").toLowerCase()===article.doi.toLowerCase()))
         ||rows.find(x=>normalizeTitle(x?.title||"")===normalizeTitle(article.title)&&(!yearOf(article.year)||!yearOf(x?.pubYear)||yearOf(article.year)===yearOf(x?.pubYear)));
-      if(!match)article.accessNote="Europe PMC tidak menemukan rekaman yang cocok persis. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali DOI/PMID dan situs penerbit.";
-    else{
-      if(!article.pmcid&&match.pmcid)article.pmcid=String(match.pmcid).replace(/^PMC/i,"");
-      const found=europePMCOpenLinks(match);
-      article.accessLinks=uniqueAccessLinks([...(article.accessLinks||[]),...found]);
-      article.accessNote=found.length
-        ?"Europe PMC mencantumkan "+found.length+" tautan full text yang ditandai bebas diakses. Ini berdasarkan metadata sumber, bukan uji koneksi langsung dari perangkat pengguna."
-        :"Rekaman ditemukan di Europe PMC, tetapi tidak ada tautan full text gratis yang tercantum pada metadata ini.";
+      if (!match) {
+        article.accessNote="Europe PMC tidak menemukan rekaman yang cocok persis. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali DOI/PMID dan situs penerbit.";
+      } else {
+        if(!article.pmcid&&match.pmcid)article.pmcid=String(match.pmcid).replace(/^PMC/i,"");
+        const found=europePMCOpenLinks(match);
+        article.accessLinks=uniqueAccessLinks([...(article.accessLinks||[]),...found]);
+        article.accessNote=found.length
+          ?"Europe PMC mencantumkan "+found.length+" tautan full text yang ditandai bebas diakses. Ini berdasarkan metadata sumber, bukan uji koneksi langsung dari perangkat pengguna."
+          :"Rekaman ditemukan di Europe PMC, tetapi tidak ada tautan full text gratis yang tercantum pada metadata ini.";
       }
     }
   }catch(e){article.accessNote="Pemeriksaan Europe PMC gagal: "+String(e?.message||e);}
@@ -2640,7 +2641,7 @@ function renderArticle(article) {
       holder.appendChild(line);
     });
     accessPanel.appendChild(holder);
-  }else{
+  }else if(!hasIdentityIssue){
     accessPanel.appendChild(el("p","access-note","Belum ada URL artikel atau full text yang dapat diperiksa dari metadata sumber."));
   }
   const checkLabel = hasIdentityIssue
