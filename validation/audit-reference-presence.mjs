@@ -7,7 +7,6 @@ const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v
 const REPORT_PATH = path.join(ROOT, "known-item-provider-presence-report.json");
 const PROVIDERS = ["openalex", "europepmc", "doaj"];
 const USER_AGENT = "ResearchMate-Known-Item-Validation/1.0 (https://github.com/iqbalibrahim20-cell/ResearchMate-AI)";
-const VALID_STATUS = new Set(["present", "absent", "not_assessed", "uncertain"]);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -221,7 +220,7 @@ async function fetchJson(url, provider, retryCount = 3) {
         return { status: responseValue.status, payload: null, error: "Retry limit reached after transient upstream status." };
       }
       if (!responseValue.ok) {
-        return { status: responseValue.status, payload: null, error: responseValue.statusText || "HTTP request failed." };
+        return { status: responseValue.status, payload: null, error: responseValue.status === 404 ? "" : (responseValue.statusText || "HTTP request failed.") };
       }
       const payload = await responseValue.json();
       return { status: responseValue.status, payload, error: "" };
@@ -273,7 +272,9 @@ async function checkOne(provider, reference, index) {
   const url = requestUrlFor(provider, reference);
   const { status, payload, error } = await fetchJson(url, provider);
   let classified;
-  if (error || !payload) {
+  if (provider === "openalex" && status === 404 && !error) {
+    classified = classifyOpenAlex(reference, status, null);
+  } else if (error || !payload) {
     classified = response("uncertain", `${provider} lookup failed or was incomplete: ${error || "no JSON response"}`, {
       http_status: status,
       request_url: url
@@ -343,9 +344,9 @@ export async function runAudit(referenceSet) {
   const articles = referenceSet.articles;
   const results = [];
   const settings = {
-    openalex: { concurrency: 4, delay_ms: 100 },
-    europepmc: { concurrency: 4, delay_ms: 100 },
-    doaj: { concurrency: 2, delay_ms: 550 }
+    openalex: { concurrency: 2, delay_ms: 300 },
+    europepmc: { concurrency: 2, delay_ms: 300 },
+    doaj: { concurrency: 1, delay_ms: 550 }
   };
   for (const provider of PROVIDERS) {
     const setting = settings[provider];
