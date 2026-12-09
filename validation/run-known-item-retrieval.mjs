@@ -236,7 +236,7 @@ function deduplicateSourceRecords(records, source) {
       const existingIds = extractRecordIdentifiers(existing, source);
       const sharedMatch = Boolean((ids.doi && existingIds.doi && ids.doi === existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid === existingIds.pmid));
       const conflict = Boolean((ids.doi && existingIds.doi && ids.doi !== existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid !== existingIds.pmid));
-      if (sharedMatch && !conflict) { duplicateCount += 1; continue; }
+      if (existingIndexes.size === 1 && sharedMatch && !conflict) { duplicateCount += 1; continue; }
     }
     const nextIndex = output.length;
     output.push(record);
@@ -287,6 +287,7 @@ async function fetchWorkerSource(source, rawQuery) {
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
+    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page >= maxPages,
     request_url: requestUrls[0] || ""
   };
 }
@@ -338,6 +339,7 @@ async function fetchEuropePmc(rawQuery) {
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
+    pagination_cap_reached: allRecords.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
     request_url: requestUrls[0] || ""
   };
 }
@@ -350,13 +352,16 @@ async function fetchDoaj(rawQuery) {
   url.searchParams.set("pageSize", String(DOAJ_CANDIDATE_WINDOW));
   const payload = await fetchJSON(url.toString(), "DOAJ");
   const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
-  const records = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).slice(0, PAGE_SIZE);
+  const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
+  const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
+  const sortedUnique = filterAndSortDoajCandidates(deduped.records, MIN_YEAR, CURRENT_YEAR);
+  const records = sortedUnique.slice(0, PAGE_SIZE);
   return {
     records,
     candidate_count_received: candidates.length,
-    candidate_count_after_year_filter: filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).length,
-    unique_candidate_count: records.length,
-    duplicate_records_filtered: candidates.length - records.length,
+    candidate_count_after_year_filter: yearFiltered.length,
+    unique_candidate_count: deduped.records.length,
+    duplicate_records_filtered: deduped.duplicate_count,
     future_year_records_filtered: candidates.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length,
     pages_fetched: 1,
     provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
@@ -472,6 +477,7 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       duplicate_records_filtered: null,
       future_year_records_filtered: null,
       pages_fetched: null,
+      pagination_cap_reached: false,
       result_count_first_page: null,
       provider_total: null
     };
@@ -491,13 +497,13 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     source,
     query_type: queryType,
     query,
-    status: "completed",
+    status: fetchResult.pagination_cap_reached ? "incomplete" : "completed",
     eligible_positive_reference_ids: eligible.map(item => item.reference_id),
     eligible_positive_reference_count: eligible.length,
     retrieved_positive_reference_ids: [...matched],
-    not_retrieved_positive_reference_ids: missing,
-    retrieved_positive_reference_count: matched.size,
-    retrieval_rate_first_page: eligible.length ? Number((matched.size / eligible.length).toFixed(4)) : null,
+    not_retrieved_positive_reference_ids: fetchResult.pagination_cap_reached ? null : missing,
+    retrieved_positive_reference_count: fetchResult.pagination_cap_reached ? null : matched.size,
+    retrieval_rate_first_page: fetchResult.pagination_cap_reached || !eligible.length ? null : Number((matched.size / eligible.length).toFixed(4)),
     boundary_probe_ids: boundary.map(item => item.reference_id),
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
@@ -506,6 +512,7 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     duplicate_records_filtered: fetchResult.duplicate_records_filtered ?? null,
     future_year_records_filtered: fetchResult.future_year_records_filtered ?? 0,
     pages_fetched: fetchResult.pages_fetched ?? 1,
+    pagination_cap_reached: fetchResult.pagination_cap_reached === true,
     request_urls: fetchResult.request_urls || [fetchResult.request_url],
     first_page_candidates: records.map(record => summarizeCandidate(record, source)),
     candidate_count_received: fetchResult.candidate_count_received,
@@ -525,18 +532,20 @@ function aggregateSummary(results, referenceSet) {
       const rows = results.filter(item => item.source === source && item.query_type === queryType);
       const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
       const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
-      const failedRows = rows.filter(item => item.status !== "completed");
+      const failedRows = rows.filter(item => item.status === "error");
+      const incompleteRows = rows.filter(item => item.status === "incomplete");
       const eligibleCount = eligibleIds.size;
       const retrievedCount = retrievedIds.size;
       summary[source][queryType] = {
         cases_tested: rows.length,
         cases_with_errors: failedRows.map(item => item.case_id),
+        cases_incomplete: incompleteRows.map(item => item.case_id),
         eligible_positive_reference_count: eligibleCount,
-        retrieved_positive_reference_count: failedRows.length ? null : retrievedCount,
-        not_retrieved_positive_reference_ids: failedRows.length
+        retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedCount,
+        not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length
           ? null
           : [...eligibleIds].filter(id => !retrievedIds.has(id)),
-        retrieval_rate_first_page: failedRows.length || !eligibleCount
+        retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount
           ? null
           : Number((retrievedCount / eligibleCount).toFixed(4))
       };
@@ -569,7 +578,7 @@ function toMarkdown(report) {
   lines.push("| Case | Provider | Query | Eligible | Retrieved | Not retrieved | Boundary probe | Status |");
   lines.push("|---|---|---|---:|---:|---|---|---|");
   for (const row of report.results) {
-    lines.push(`| ${row.case_id} | ${row.source} | ${row.query_type} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "—"} | ${(row.not_retrieved_positive_reference_ids || []).join(", ") || "—"} | ${row.boundary_probe_retrieved_ids?.join(", ") || "—"} | ${row.status} |`);
+    lines.push(`| ${row.case_id} | ${row.source} | ${row.query_type} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "—"} | ${(row.not_retrieved_positive_reference_ids || []).join(", ") || "—"} | ${row.pages_fetched ?? "—"} | ${row.future_year_records_filtered ?? "—"} | ${row.boundary_probe_retrieved_ids?.join(", ") || "—"} | ${row.status} |`);
   }
   lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   return lines.join("\n");
