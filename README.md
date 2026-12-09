@@ -10,7 +10,7 @@ It is designed to support literature discovery and reference checking. It does *
 
 - **Live application:** https://iqbalibrahim20-cell.github.io/ResearchMate-AI/
 - **Repository:** https://github.com/iqbalibrahim20-cell/ResearchMate-AI
-- **Current frontend build in `main`:** `2026.12.09-r11`
+- **Audit-fix source build in this branch:** `2026.12.09-r12` (not yet merged or deployed)
 - **Project status:** Working prototype under active validation
 
 The version shown in the repository describes the current source code. A GitHub Pages deployment can lag behind a merge; confirm the deployed page and its footer before relying on a new build.
@@ -32,16 +32,30 @@ Users can search a selected source or combine the available article-search sourc
 
 ### 2. Query interpretation
 
-The application can interpret common Boolean connectors:
+ResearchMate uses one shared, rule-based query parser in the frontend and Cloudflare Worker. It supports:
 
-- `AND` / `dan` combines concepts.
-- `OR` / `atau` represents alternatives.
-- Some supported medical concepts have predefined synonyms.
-- PubMed queries can include mapped MeSH terms for concepts covered by the application's mapping rules.
-- Terms that the application does not recognize are retained as user-provided text; ResearchMate does not invent synonyms for them.
+- `AND` / `dan`: both sides are required.
+- `OR` / `atau`: either side can match.
+- `NOT` / `bukan`: exclude the term or group on the right.
+- Nested parentheses, for example `hypertension AND (pregnancy OR diabetes)`.
+- Explicit quoted phrases. The exact-phrase control treats the entire input as one phrase rather than interpreting its Boolean operators.
 
-Each database has its own syntax, indexing, field coverage, and matching behavior. The application translates the user's query separately for each source. The resulting queries are **not guaranteed to be equivalent**.
+The parser applies NOT before AND before OR and preserves explicit parentheses. For example, `A NOT B AND C` is interpreted as `(A NOT B) AND C`; use parentheses to make a different intention explicit. Unsupported or malformed Boolean syntax is rejected before database requests; it is not silently flattened. Commas/semicolons are treated as AND separators, a spaced slash as OR, and plus as AND. For multiword concepts, the parser retains meaningful clinical qualifiers while omitting common grammatical stop words from non-exact free-text terms. Common research phrases such as `in vitro` are preserved.
 
+The current medical synonym map is deliberately limited to:
+- General hypertension.
+- General/unspecified diabetes mellitus.
+- Type 1 diabetes.
+- Type 2 diabetes.
+- Gestational diabetes.
+- Pregnancy-induced / gestational hypertension.
+- Pre-eclampsia.
+
+PubMed receives Title/Abstract field tags for free-text terms, so the application does not depend on PubMed Automatic Term Mapping for those terms. Supported mapped concepts also receive their relevant MeSH descriptor. Unrecognized concepts are not expanded into invented clinical synonyms.
+
+The query preview displays the database-specific core query generated for each selected source and provides a copy action. Year, publication-type, and access filters may be additional API parameters rather than part of that core query. Query syntax, searchable fields, controlled vocabulary, indexing, and matching behavior still differ by database; the four searches are not guaranteed to be equivalent.
+
+This is a transparent lexical rule engine, not a clinical semantic model. It does not automatically infer PICO/PECO, determine study design, identify all relevant synonyms, or build a validated systematic-review search strategy.
 ### 3. Filters and sorting
 
 Available controls include publication-year range, publication type where supported, an open-access filter, exact-phrase mode, and sorting by relevance or publication year.
@@ -104,6 +118,11 @@ ResearchMate is a literature-discovery aid, not a systematic-review platform or 
 9. **Link reachability is not full-text appraisal.** ResearchMate does not infer the contents or scientific meaning of a PDF merely because a link can be opened.
 10. **Search output is not a reproducible systematic-search record by itself.** For a systematic review, users must develop, document, test, and report database-specific search strategies, dates, fields, limits, deduplication methods, and screening decisions independently.
 
+11. **Query expansion is intentionally limited.** The rule map covers selected hypertension, diabetes, pregnancy-related hypertension, and pre-eclampsia concepts; it is not a general medical ontology and does not automatically construct PICO/PECO strategies.
+12. **Upstream timeouts can make a search incomplete.** When OpenAlex reports `meta.timed_out=true`, ResearchMate displays a warning that the returned records may be incomplete.
+13. **Publication-date semantics differ.** Europe PMC sorts by first publication date (electronic or print); OpenAlex exposes publication year and PubMed uses its publication-date rules. Combined newest/oldest sorting is finally compared at publication-year level, not guaranteed to be an exact cross-database day-level chronology.
+14. **Journal discovery is a bounded first-page lookup.** It currently retrieves at most 10 initial records from Crossref and 10 from DOAJ, without pagination. A journal not shown in the combined list is not necessarily absent from either directory.
+
 ## Responsible use and privacy
 
 Search terms are sent to the relevant external database services. Do not place patient names, medical record numbers, dates of birth, identifiable case details, confidential clinical information, passwords, or unpublished sensitive data in search queries.
@@ -121,6 +140,9 @@ ResearchMate must not be used as the sole basis for clinical decisions, research
 - **Link checking:** routed through the Worker for server-side URL checks.
 
 The Worker is a separate deployment from the GitHub Pages frontend. Frontend-only changes do not automatically modify or redeploy the Worker.
+
+- **Shared query engine:** `research-query-engine.mjs` is imported by both the browser frontend and the Cloudflare Worker so that query parsing and source translation use the same implementation.
+- **Regression tests:** `tests/research-query-engine.test.mjs` exercises Boolean grouping, source query generation, clinical concept mapping, malformed syntax handling, and Europe PMC identity matching. GitHub Actions runs the test file on pushes and pull requests.
 
 ## Documentation
 

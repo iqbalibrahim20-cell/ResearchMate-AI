@@ -507,7 +507,7 @@
   Sumber artikel: OpenAlex, NCBI PubMed, Europe PMC, dan DOAJ. Crossref digunakan untuk metadata DOI dan jurnal, bukan pencarian artikel.
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
-  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.09-r11</small>
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.09-r12</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
@@ -522,7 +522,9 @@
   </details>
 </footer>
 
-<script>
+<script type="module">
+import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields } from "./research-query-engine.mjs";
+
 "use strict";
 
 /* =========================================
@@ -721,6 +723,7 @@ function createSourceState() {
     filteredCount: 0,
     yearCandidateCount: 0,
     hasMore: true,
+    timedOut: false,
     loaded: false,
     loading: false,
     error: ""
@@ -871,6 +874,9 @@ function showFilterLimitations() {
   if (state.sources.includes("doaj") && state.openAccess) {
     messages.push("Untuk DOAJ, filter ini mencerminkan status jurnal open access; bukan validasi bahwa setiap artikel memiliki lisensi OA atau tautan full text/PDF yang tersedia dan aktif.");
   }
+  if (state.sources.includes("europepmc") && (state.sort === "year-desc" || state.sort === "year-asc")) {
+    messages.push("Europe PMC mengurutkan berdasarkan FIRST_PDATE (tanggal publikasi pertama, elektronik atau cetak). OpenAlex memakai publication_year dan PubMed memakai publication date; definisi tanggal antar-database tidak sepenuhnya identik, sehingga posisi publikasi yang sama dapat sedikit berbeda.");
+  }
   if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
     messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");
   }
@@ -997,176 +1003,10 @@ async function fetchJSON(url, timeoutMs, requestLabel) {
 }
 
 
-const SEARCH_STOP_WORDS = new Set([
-  "yang","yg","berkaitan","terkait","dengan","pada","terhadap","untuk","dari","dan","atau","di","ke","dalam","oleh","sebagai","antara","serta",
-  "the","a","an","and","or","with","in","on","of","for","to","by","from","among","between","related","associated","association","regarding","about","involving"
-]);
-
-const RESEARCH_CONCEPTS = [
-  {
-    id: "hypertension",
-    label: "hipertensi",
-    aliases: ["high blood pressure","tekanan darah tinggi","hypertension","hypertensive","hipertensi","htn"],
-    terms: ["hypertension","hipertensi","hypertensive","HTN","high blood pressure","tekanan darah tinggi"]
-  },
-  {
-    id: "diabetes",
-    label: "diabetes",
-    aliases: ["type 2 diabetes","type 1 diabetes","diabetes mellitus","diabetes melitus","kencing manis","diabetes","diabetic","t2dm","t1dm"],
-    terms: ["diabetes","diabetes mellitus","diabetes melitus","diabetic","type 2 diabetes","type 1 diabetes","T2DM","T1DM","kencing manis"]
-  }
-];
-
-function normalizeResearchText(value) {
-  return String(value || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[-–—]/g, " ")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function prepareResearchBooleanText(rawQuery) {
-  let text = String(rawQuery || "").normalize("NFKC").toLowerCase();
-  text = text
-    .replace(/[,;]+/g, " and ")
-    .replace(/\s*&\s*/g, " and ")
-    .replace(/\s+\/\s+/g, " or ")
-    .replace(/\s*\+\s*/g, " and ");
-
-  const prefixRules = [
-    /^(?:relationship|association|correlation)\s+between\s+/,
-    /^(?:relationship|association|correlation)\s+of\s+/,
-    /^(?:hubungan|korelasi|asosiasi)\s+antara\s+/,
-    /^(?:hubungan|korelasi|asosiasi)\s+/,
-    /^(?:effect|impact|influence)\s+of\s+/,
-    /^(?:pengaruh|dampak|efek)\s+/
-  ];
-  let relationTarget = false;
-  for (const pattern of prefixRules) {
-    if (pattern.test(text)) {
-      relationTarget = /^(?:effect|impact|influence|pengaruh|dampak|efek)\b/.test(text);
-      text = text.replace(pattern, "");
-      break;
-    }
-  }
-
-  text = text
-    .replace(/\b(?:in relation to|related to|associated with|correlated with|linked to|associated to|related with)\b/g, " and ")
-    .replace(/\b(?:berkaitan dengan|berhubungan dengan|terkait dengan|berasosiasi dengan|berkorelasi dengan)\b/g, " and ")
-    .replace(/\b(?:terkait|berkaitan|berhubungan)\b/g, " and ")
-    .replace(/\b(?:dengan|with)\b/g, " and ");
-
-  if (relationTarget) {
-    text = text.replace(/\s+(?:on|upon|toward|towards|against|terhadap|pada)\s+/g, " and ");
-  }
-
-  text = text.toLowerCase()
-    .replace(/\b(?:and|dan)\s+(?:and|dan)\b/g, " and ")
-    .replace(/\b(?:or|atau)\s+(?:or|atau)\b/g, " or ");
-
-  return normalizeResearchText(text);
-}
-
-function escapeRegexText(value) {
-  return String(value).replace(/[.*+?^\$()|[\]\\]/g, "\\$&");
-}
-
-function buildGroupsForPhrase(phrase) {
-  const original = normalizeResearchText(phrase)
-    .replace(/\b(?:yang|that|is|are|was|were|which|who)\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!original) return [];
-
-  let remaining = " " + original + " ";
-  const matches = [];
-
-  for (const concept of RESEARCH_CONCEPTS) {
-    for (const alias of [...concept.aliases].sort((a, b) => b.length - a.length)) {
-      const patternText = alias.split(/\s+/).map(escapeRegexText).join("\\s+");
-      const pattern = new RegExp("(^|\\s)(" + patternText + ")(?=\\s|$)", "g");
-
-      if (pattern.test(remaining)) {
-        matches.push({ concept, alias });
-        remaining = remaining.replace(pattern, " ");
-        break;
-      }
-    }
-  }
-
-  const uniqueConcepts = [...new Map(matches.map(item => [item.concept.id, item])).values()];
-
-  if (uniqueConcepts.length === 1) {
-    const { concept, alias } = uniqueConcepts[0];
-    const pattern = new RegExp(
-      "(^|\\s)" + alias.split(/\s+/).map(escapeRegexText).join("\\s+") + "(?=\\s|$)"
-    );
-    const terms = concept.terms.map(term =>
-      normalizeResearchText(original.replace(pattern, (match, prefix) => prefix + term))
-    );
-
-    return [{
-      id: concept.id,
-      label: concept.label,
-      terms: [...new Set(terms.filter(Boolean))]
-    }];
-  }
-
-  if (uniqueConcepts.length > 1) {
-    const groups = uniqueConcepts.map(({ concept }) => ({
-      id: concept.id,
-      label: concept.label,
-      terms: concept.terms
-    }));
-    const residual = remaining.trim().split(/\s+/).filter(token =>
-      token.length > 1 &&
-      !SEARCH_STOP_WORDS.has(token) &&
-      !/^\d+$/.test(token)
-    );
-
-    if (residual.length) {
-      groups.push({
-        id: "term",
-        label: residual.join(" "),
-        terms: [residual.join(" ")]
-      });
-    }
-    return groups;
-  }
-
-  return [{ id: "term", label: original, terms: [original] }];
-}
-
-function buildResearchSearchGroups(rawQuery, exact = false) {
-  const original = String(rawQuery || "").trim();
-  if (exact) {
-    return [[{ id: "exact", label: original, terms: [original] }]];
-  }
-
-  const prepared = prepareResearchBooleanText(original);
-  // OR has lower precedence than AND: A OR B AND C => A OR (B AND C).
-  const orParts = prepared.split(/\s+(?:or|atau)\s+/).filter(Boolean);
-  const branches = orParts
-    .map(part => part
-      .split(/\s+(?:and|dan)\s+/)
-      .filter(Boolean)
-      .flatMap(buildGroupsForPhrase)
-    )
-    .filter(branch => branch.length);
-
-  return branches.length
-    ? branches
-    : [[{ id: "fallback", label: original, terms: [original] }]];
-}
-
 function renderQueryInterpretation() {
   if (!queryInterpretationBox) return;
 
   const query = queryInput.value.trim();
-
   if (!query || searchModeSelect.value !== "articles") {
     queryInterpretationBox.classList.add("hidden");
     queryInterpretationBox.replaceChildren();
@@ -1174,19 +1014,6 @@ function renderQueryInterpretation() {
   }
 
   const selectedSource = sourceSelect.value;
-  const sourceScope = {
-    openalex:
-      "OpenAlex: Worker menerjemahkan logika Boolean ke pencarian judul, abstrak, dan kata kunci.",
-    pubmed:
-      "PubMed: Worker menyusun query Title/Abstract dan menambahkan MeSH untuk konsep yang memiliki pemetaan terkontrol.",
-    europepmc:
-      "Europe PMC: frontend menyusun query Boolean pada judul dan abstrak.",
-    doaj:
-      "DOAJ: frontend menyusun query Boolean pada judul dan kata kunci metadata.",
-    all:
-      "Semua sumber: logika konsep diterjemahkan oleh Worker untuk OpenAlex/PubMed dan oleh frontend untuk Europe PMC/DOAJ. Sintaks dan cakupan field tiap database berbeda, sehingga hasilnya tidak dijamin identik."
-  }[selectedSource] || "Setiap database dapat menerapkan sintaks dan cakupan field yang berbeda.";
-
   const normalizedDOI = normalizeDOI(query);
   const isDOI = validDOI(normalizedDOI);
   const pmidIdentifier = extractPMIDIdentifier(query);
@@ -1196,98 +1023,96 @@ function renderQueryInterpretation() {
   queryInterpretationBox.replaceChildren();
 
   if (isIdentifier) {
-    queryInterpretationBox.appendChild(
-      el(
-        "p",
-        "",
-        "Query dikenali sebagai kemungkinan " + (isDOI ? "DOI" : "PMID") +
-          ". Kecocokan identifier tetap harus diperiksa pada rekaman sumber."
-      )
-    );
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "",
+      "Query dikenali sebagai kemungkinan " + (isDOI ? "DOI" : "PMID") +
+      ". Pencarian identifier memakai rute khusus pada sumber yang mendukung; DOAJ tetap menelusuri metadata judul/kata kunci."
+    ));
+    queryInterpretationBox.appendChild(el(
+      "small",
+      "",
+      "Filter tahun, jenis publikasi, dan open access dilewati pada rute identifier yang didukung agar rekaman tepat tidak tersembunyi."
+    ));
+    queryInterpretationBox.classList.remove("hidden");
+    return;
+  }
 
-    const identifierScope = selectedSource === "doaj"
-      ? "DOAJ tidak memakai rute lookup DOI/PMID khusus pada implementasi ini; pencarian tetap melalui metadata judul/kata kunci."
-      : selectedSource === "openalex" && isPMID
-        ? "OpenAlex tidak menggunakan PMID sebagai identifier khusus pada implementasi ini."
-        : selectedSource === "all" && isPMID
-          ? "PubMed dan Europe PMC memakai rute PMID/ID khusus; OpenAlex dan DOAJ tidak memakai PMID sebagai lookup khusus."
-          : selectedSource === "all" && isDOI
-            ? "OpenAlex, PubMed, dan Europe PMC memiliki penanganan DOI khusus; DOAJ tetap mencari melalui metadata judul/kata kunci."
-            : "";
+  if (/^\d{1,5}$/.test(query)) {
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "",
+      "Angka ini masih ambigu: bisa berupa tahun atau PMID lama. Gunakan PMID:" + query + " untuk lookup eksplisit."
+    ));
+    queryInterpretationBox.classList.remove("hidden");
+    return;
+  }
 
-    if (identifierScope) {
-      queryInterpretationBox.appendChild(el("small", "", identifierScope));
+  let sources = selectedSource === "all"
+    ? ["openalex", "pubmed", "europepmc", "doaj"]
+    : [selectedSource];
+
+  try {
+    const description = describeResearchQuery(query, controls.exact.checked);
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "",
+      "Struktur Boolean: " + description
+    ));
+
+    const note = controls.exact.checked
+      ? "Mode frasa persis aktif: seluruh teks diperlakukan sebagai satu frasa yang dikutip pada setiap database. Field pencarian tetap mengikuti kemampuan masing-masing sumber."
+      : "AND menggabungkan syarat, OR memperluas alternatif, NOT mengecualikan istilah di sebelah kanan, dan tanda kurung mempertahankan kelompok. Sinonim klinis yang dikenali diterjemahkan secara terbatas; istilah lain dicari sebagai teks.";
+    queryInterpretationBox.appendChild(el("small", "", note));
+
+    const previews = sources.map(source => ({
+      source,
+      query: buildSearchQuery(query, source, controls.exact.checked)
+    }));
+
+    for (const preview of previews) {
+      const section = el("div", "query-preview-source");
+      const heading = el("strong", "", sourceName(preview.source) + " — query inti");
+      const code = el("pre", "query-preview-code", preview.query);
+      code.style.whiteSpace = "pre-wrap";
+      code.style.overflowWrap = "anywhere";
+      code.style.maxHeight = "180px";
+      code.style.overflow = "auto";
+      section.appendChild(heading);
+      section.appendChild(code);
+      queryInterpretationBox.appendChild(section);
     }
 
-    const supportsIdentifierLookup =
-      selectedSource === "all" ||
-      selectedSource === "pubmed" ||
-      selectedSource === "europepmc" ||
-      (selectedSource === "openalex" && isDOI);
+    queryInterpretationBox.appendChild(el(
+      "small",
+      "",
+      "Catatan: rentang tahun, jenis publikasi, dan status akses dapat dikirim sebagai filter terpisah dari query inti. PubMed menggunakan tag [Title/Abstract] pada istilah bebas sehingga Automatic Term Mapping tidak dipakai untuk istilah bebas yang dibentuk aplikasi; konsep tertentu juga mendapat padanan MeSH."
+    ));
 
-    if (supportsIdentifierLookup) {
-      queryInterpretationBox.appendChild(el(
-        "small",
-        "",
-        "Pada sumber yang mendukung lookup identifier, filter tahun, jenis publikasi, dan open access dilewati agar rekaman tepat tidak tersembunyi oleh filter pencarian umum."
-      ));
-    }
-  } else if (/^\d{1,5}$/.test(query)) {
-    queryInterpretationBox.appendChild(
-      el("p", "", "Angka ini masih ambigu: bisa berupa tahun atau PMID lama.")
-    );
-    queryInterpretationBox.appendChild(
-      el("small", "", "Untuk mencari PMID lama dengan 1–5 digit, gunakan format eksplisit PMID:" + query + ". Contoh: PMID:1000.")
-    );
-  } else if (controls.exact.checked) {
-    queryInterpretationBox.appendChild(
-      el("p", "", "Mode frasa persis: " + query)
-    );
-    queryInterpretationBox.appendChild(
-      el(
-        "small",
-        "",
-        "Pratinjau tidak memecah query menjadi konsep. Setiap database menerapkan pencarian frasa sesuai dukungan API-nya. " +
-          sourceScope
-      )
-    );
-  } else {
-    const branches = buildResearchSearchGroups(query, false);
-    const expression = branches
-      .map(branch => branch.map(group => group.label).join(" AND "))
-      .join(" OR ");
-
-    const singlePhrase =
-      branches.length === 1 &&
-      branches[0].length === 1;
-
-    queryInterpretationBox.appendChild(
-      el(
-        "p",
-        "",
-        (singlePhrase ? "Dipahami sebagai satu topik/frasa: " : "Pratinjau logika konsep: ") +
-          expression
-      )
-    );
-    queryInterpretationBox.appendChild(
-      el(
-        "small",
-        "",
-        "Sinonim yang dikenali dicari sebagai alternatif (OR). Konsep yang digabung dengan AND harus sama-sama tercakup. " +
-          sourceScope +
-          " Pratinjau ini menjelaskan struktur konsep, bukan query literal yang sama persis untuk semua API."
-      )
-    );
+    const copyButton = el("button", "secondary small", "Salin semua query");
+    copyButton.type = "button";
+    copyButton.addEventListener("click", async () => {
+      const text = previews.map(item =>
+        sourceName(item.source) + "\n" + item.query
+      ).join("\n\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        statusBox.textContent = "Query inti per database berhasil disalin.";
+      } catch {
+        statusBox.textContent = "Clipboard tidak tersedia. Pilih dan salin query dari pratinjau secara manual.";
+      }
+    });
+    queryInterpretationBox.appendChild(copyButton);
+  } catch (error) {
+    queryInterpretationBox.appendChild(el(
+      "p",
+      "notice",
+      "Query tidak dapat diproses: " + String(error?.message || error)
+    ));
   }
 
   queryInterpretationBox.classList.remove("hidden");
 }
-
-function quoteSearchPhrase(value) {
-  const text = String(value || "").trim().replace(/["\\]/g, " ");
-  return /\s/.test(text) ? '"' + text + '"' : text;
-}
-
 
 function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
   const currentYear = CURRENT_UTC_YEAR;
@@ -1304,36 +1129,11 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
   }
 
-  const branches = buildResearchSearchGroups(rawQuery, state.exact);
-  const fieldNames = ["bibjson.title", "bibjson.keywords"];
-  const branchClauses = branches.map(branch => {
-    const groupClauses = branch.map(group => {
-      const alternatives = group.terms.flatMap(term => {
-        const phrase = quoteSearchPhrase(term);
-        return fieldNames.map(field => field + ":" + phrase);
-      });
-      return "(" + alternatives.join(" OR ") + ")";
-    });
-    return "(" + groupClauses.join(" AND ") + ")";
-  });
-
-  return branchClauses.join(" OR ") || String(rawQuery || "").trim();
+  return buildSearchQuery(rawQuery, "doaj", state.exact);
 }
 
 function buildEuropePMCQuery(rawQuery, exact) {
-  const branches = buildResearchSearchGroups(rawQuery, exact);
-  const branchClauses = branches.map(branch => {
-    const groupClauses = branch.map(group => {
-      const alternatives = group.terms.flatMap(term => {
-        const phrase = quoteSearchPhrase(term);
-        return ["TITLE:" + phrase, "ABSTRACT:" + phrase];
-      });
-      return "(" + alternatives.join(" OR ") + ")";
-    });
-    return "(" + groupClauses.join(" AND ") + ")";
-  });
-
-  return branchClauses.join(" OR ") || String(rawQuery || "").trim();
+  return buildSearchQuery(rawQuery, "europepmc", exact);
 }
 
 function matchesDOAJMetadataFilters(row) {
@@ -1442,7 +1242,7 @@ async function fetchPage(source,item,id){
     // Search bibliographic title/abstract fields, not arbitrary full-text sections.
     const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
-      p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
+      p.set("sort","FIRST_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
     const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),EUROPE_PMC_TIMEOUT_MS,"Europe PMC");
     if(id!==requestId)return null;
@@ -1510,7 +1310,7 @@ function mapArticle(item,source){
   const openAlexId=openAlexWorkId(a.id||"");
   let landing="";
   if(source==="doaj"&&item?.id)landing="https://doaj.org/article/"+encodeURIComponent(item.id);
-  else if(source==="europepmc")landing=pmid?"https://europepmc.org/article/MED/"+encodeURIComponent(pmid):(pmcid?"https://europepmc.org/article/PMC/"+encodeURIComponent(pmcid):"");
+  else if(source==="europepmc")landing=buildEuropePmcRecordUrl(a);
   else landing=safeUrl(a.url||a.link||a.primary_location?.landing_page_url||a.best_oa_location?.landing_page_url||"");
   const link=landing||(pmid?"https://pubmed.ncbi.nlm.nih.gov/"+encodeURIComponent(pmid)+"/":(validDOI(doi)?doiUrl(doi):openAlexId));
   const sourceRecordLink =
@@ -1546,7 +1346,13 @@ function mapArticle(item,source){
   return {
     sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",authors,journal:journal||"Jurnal/sumber tidak tersedia",
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
-    doi,pmid,pmcid,openAlexId,link:safeUrl(link),
+    doi,pmid,pmcid,openAlexId,
+    rawIdentityCandidates: {
+      doi: doiCandidates.filter(Boolean),
+      pmid: pmidCandidates.filter(Boolean),
+      pmcid: pmcidCandidates.filter(Boolean)
+    },
+    link:safeUrl(link),
     sourceLinks:safeUrl(sourceRecordLink)?[{source,url:safeUrl(sourceRecordLink)}]:[],
     accessLinks:uniqueAccessLinks(accessLinks),
     abstract:a.abstractText||a.abstract||"",
@@ -1735,13 +1541,28 @@ function ensureIdentityProvenance(article) {
       article.identityProvenance[config.field] = [];
     }
 
-    if (!article.identityProvenance[config.field].length && article[config.field]) {
+    // Preserve the selected display value and every identifier candidate from
+    // the raw provider record. Multiple conflicting IDs within one record must
+    // remain visible instead of being silently hidden by first-value selection.
+    if (article[config.field]) {
       addIdentityProvenanceValue(
         article,
         config.field,
         article[config.field],
         article.sources || []
       );
+    }
+
+    const rawCandidates = article.rawIdentityCandidates?.[config.field];
+    if (Array.isArray(rawCandidates)) {
+      for (const candidate of rawCandidates) {
+        addIdentityProvenanceValue(
+          article,
+          config.field,
+          candidate,
+          article.sources || []
+        );
+      }
     }
   }
 }
@@ -1849,14 +1670,7 @@ function allNormalizedIdentityValues(article, field) {
 }
 
 function conflictingIdentifierFields(a, b) {
-  const fields = ["doi", "pmid", "pmcid", "openAlexId"];
-  return fields.filter(field => {
-    const left = allNormalizedIdentityValues(a, field);
-    const right = allNormalizedIdentityValues(b, field);
-
-    if (!left.size || !right.size) return false;
-    return [...left].some(value => [...right].some(other => value !== other));
-  });
+  return findConflictingStrongIdentifierFields(a, b);
 }
 
 function indexedMatches(keys) {
@@ -2121,6 +1935,19 @@ function addUniqueArticles(raw, source) {
 
     if (strongMatches.size === 1) {
       const existing = [...strongMatches][0];
+      const conflictingFields = conflictingIdentifierFields(existing, article);
+
+      if (conflictingFields.length) {
+        const note =
+          "Rekaman berbagi sebagian identifier, tetapi identifier kuat lain berbeda (" +
+          conflictingFields.map(field => field.toUpperCase()).join(", ") +
+          "). Penggabungan otomatis dibatalkan; periksa rekaman sumber.";
+        addIdentityCollisionNote(existing, note);
+        addIdentityCollisionNote(article, note);
+        storeNewArticle(article, allKeys);
+        continue;
+      }
+
       mergeArticle(existing, article);
       registerArticleKeys(existing, [
         ...articleIdentifierKeys(existing),
@@ -2296,7 +2123,11 @@ async function loadSourcePage(source, id) {
     }
 
     item.limitReached = meta.limit_reached === true;
-    item.limitNote = String(meta.limit_note || "");
+    item.timedOut = item.timedOut || meta.timed_out === true;
+    const timeoutNote = item.timedOut
+      ? sourceName(source) + " melaporkan batas waktu pencarian upstream (timed_out=true); hasil yang dikembalikan mungkin tidak lengkap."
+      : "";
+    item.limitNote = [String(meta.limit_note || ""), timeoutNote].filter(Boolean).join(" ");
     item.partitioned = meta.partitioned === true;
     item.page++;
 
@@ -2492,6 +2323,7 @@ async function verifyDOI(article) {
 
   if (article.verifying) return;
 
+  const requestedDOI = normalizeDOI(article.doi);
   article.verifying = true;
   article.verification = {
     type: "info",
@@ -2504,13 +2336,24 @@ async function verifyDOI(article) {
     const url =
       WORKER_URL +
       "?verify-doi=" +
-      encodeURIComponent(article.doi);
+      encodeURIComponent(requestedDOI);
 
     const data = await fetchJSON(
       url,
       DOI_TIMEOUT_MS,
       "Crossref"
     );
+
+    if (
+      articleHasIdentityConflict(article) ||
+      normalizeDOI(article.doi).toLowerCase() !== requestedDOI.toLowerCase()
+    ) {
+      article.verification = {
+        type: "warning",
+        message: "Verifikasi DOI dihentikan karena identitas atau DOI artikel berubah selama permintaan berlangsung. Jalankan ulang setelah metadata stabil."
+      };
+      return;
+    }
 
     const message = data?.message;
 
@@ -2551,6 +2394,14 @@ async function verifyDOI(article) {
     const message = String(error?.message || error);
 
     if (
+      articleHasIdentityConflict(article) ||
+      normalizeDOI(article.doi).toLowerCase() !== requestedDOI.toLowerCase()
+    ) {
+      article.verification = {
+        type: "warning",
+        message: "Verifikasi DOI tidak digunakan karena identitas atau DOI artikel berubah selama permintaan berlangsung."
+      };
+    } else if (
       message.includes("HTTP 404") ||
       message.includes("Resource not found")
     ) {
@@ -2610,39 +2461,99 @@ function accessStatusLabel(result){
   return {label:value[0]+(result.http_status?" (HTTP "+result.http_status+")":""),className:value[1]};
 }
 
-async function checkFullText(article){
-  if(article.fullTextChecking)return;
-  if(articleHasIdentityConflict(article)){
-    article.accessNote="Pencarian full text otomatis dinonaktifkan karena ditemukan konflik identitas atau metadata. Periksa rekaman pada masing-masing sumber terlebih dahulu.";
-    article.fullTextChecked=true;
+async function checkFullText(article) {
+  if (article.fullTextChecking) return;
+
+  if (articleHasIdentityConflict(article)) {
+    article.accessNote =
+      "Pemeriksaan full text otomatis dihentikan karena satu atau lebih identifier artikel saling bertentangan. Periksa metadata DOI, PMID, dan PMCID pada sumber asal.";
+    article.fullTextChecked = true;
     render();
     return;
   }
-  const q=article.pmid?"EXT_ID:"+article.pmid:(article.doi&&validDOI(article.doi)?"DOI:"+article.doi:'TITLE:"'+String(article.title||"").replace(/["\\]/g," ").trim()+'"');
-  if(!q||q==='TITLE:""'){article.accessNote="Identitas artikel belum cukup untuk pencarian full text.";article.fullTextChecked=true;render();return;}
-  article.fullTextChecking=true;article.accessNote="Memeriksa metadata full text di Europe PMC...";render();
-  try{
-    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:"5"});
-    const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),EUROPE_PMC_TIMEOUT_MS,"Europe PMC");
-    const rows=asArray(d?.resultList?.result);
-    if(articleHasIdentityConflict(article)){
-      article.accessNote="Pencarian full text dihentikan karena konflik identitas/metadata terdeteksi saat permintaan berlangsung. Tidak ada PMCID atau tautan full text yang ditambahkan.";
-    }else{
-      const match=rows.find(x=>(article.pmid&&String(x?.pmid||"")===String(article.pmid))||(article.doi&&normalizeDOI(x?.doi||"").toLowerCase()===article.doi.toLowerCase()))
-        ||rows.find(x=>normalizeTitle(x?.title||"")===normalizeTitle(article.title)&&(!yearOf(article.year)||!yearOf(x?.pubYear)||yearOf(article.year)===yearOf(x?.pubYear)));
-      if (!match) {
-        article.accessNote="Europe PMC tidak menemukan rekaman yang cocok persis. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali DOI/PMID dan situs penerbit.";
-      } else {
-        if(!article.pmcid&&match.pmcid)article.pmcid=String(match.pmcid).replace(/^PMC/i,"");
-        const found=europePMCOpenLinks(match);
-        article.accessLinks=uniqueAccessLinks([...(article.accessLinks||[]),...found]);
-        article.accessNote=found.length
-          ?"Europe PMC mencantumkan "+found.length+" tautan full text yang ditandai bebas diakses. Ini berdasarkan metadata sumber, bukan uji koneksi langsung dari perangkat pengguna."
-          :"Rekaman ditemukan di Europe PMC, tetapi tidak ada tautan full text gratis yang tercantum pada metadata ini.";
+
+  const query = buildEuropePmcIdentityLookup(article);
+  if (!query) {
+    article.accessNote =
+      "Identitas artikel belum cukup untuk pencarian full text. Perlu DOI, PMID, PMCID, atau kombinasi judul dan tahun yang dapat diverifikasi.";
+    article.fullTextChecked = true;
+    render();
+    return;
+  }
+
+  article.fullTextChecking = true;
+  article.accessNote = "Memeriksa metadata full text di Europe PMC...";
+  render();
+
+  try {
+    const params = new URLSearchParams({
+      query,
+      format: "json",
+      resultType: "core",
+      pageSize: "10"
+    });
+    const data = await fetchJSON(
+      "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + params.toString(),
+      EUROPE_PMC_TIMEOUT_MS,
+      "Europe PMC"
+    );
+    const rows = asArray(data?.resultList?.result);
+
+    if (articleHasIdentityConflict(article)) {
+      article.accessNote =
+        "Pemeriksaan dihentikan karena konflik identitas terdeteksi selama permintaan. Tidak ada PMCID atau tautan full text yang ditambahkan.";
+      return;
+    }
+
+    const evaluations = rows.map(candidate => ({
+      candidate,
+      validation: validateEuropePmcIdentity(article, candidate)
+    }));
+    const match = evaluations.find(item => item.validation.ok);
+
+    if (!match) {
+      const reasons = [...new Set(evaluations.map(item => item.validation.reason))];
+      article.accessNote = rows.length
+        ? "Europe PMC mengembalikan rekaman, tetapi identitasnya tidak cocok secara ketat dengan DOI/PMID/PMCID artikel. PMCID dan tautan full text tidak ditambahkan. " +
+          (reasons.length ? "Alasan pemeriksaan: " + reasons.join(", ") + "." : "")
+        : "Europe PMC tidak menemukan rekaman yang cocok. Ini tidak membuktikan artikel palsu atau tidak tersedia; periksa kembali identifier dan situs penerbit.";
+      return;
+    }
+
+    const row = match.candidate;
+    if (row.pmcid) {
+      const normalizedPMCID = normalizePMCID(row.pmcid);
+      if (normalizedPMCID) {
+        addIdentityProvenanceValue(article, "pmcid", normalizedPMCID, ["Europe PMC"]);
+        article.pmcid = article.pmcid || normalizedPMCID;
       }
     }
-  }catch(e){article.accessNote="Pemeriksaan Europe PMC gagal: "+String(e?.message||e);}
-  finally{article.fullTextChecking=false;article.fullTextChecked=true;render();}
+
+    if (articleHasIdentityConflict(article)) {
+      article.accessNote =
+        "PMCID dari Europe PMC bertentangan dengan metadata yang sudah tercatat. PMCID baru dan tautan full text tidak ditambahkan.";
+      return;
+    }
+
+    const found = europePMCOpenLinks(row);
+    article.accessLinks = uniqueAccessLinks([
+      ...(article.accessLinks || []),
+      ...found
+    ]);
+    article.accessNote = found.length
+      ? "Identitas rekaman Europe PMC cocok berdasarkan " +
+        match.validation.matchedBy.join(" dan ") +
+        ". Metadata sumber mencantumkan " + found.length +
+        " tautan full text bebas diakses; isi artikel belum diperiksa."
+      : "Identitas rekaman Europe PMC cocok, tetapi tidak ada tautan full text gratis yang tercantum pada metadata.";
+  } catch (error) {
+    article.accessNote =
+      "Pemeriksaan Europe PMC gagal: " + String(error?.message || error);
+  } finally {
+    article.fullTextChecking = false;
+    article.fullTextChecked = true;
+    render();
+  }
 }
 
 /* =========================================
@@ -3105,10 +3016,16 @@ function updateStatus() {
   );
 
   const total = state.articles.length;
+  const timedOutSources = state.sources.filter(source => state.bySource[source].timedOut);
+  const timeoutWarning = timedOutSources.length
+    ? " PERINGATAN: " + timedOutSources.map(sourceName).join(", ") +
+      " melaporkan timeout pencarian; hasil sumber tersebut mungkin tidak lengkap dan tidak boleh dianggap exhaustif."
+    : "";
 
   if (successful.length === 0) {
     statusBox.textContent =
-      "Pencarian gagal pada semua sumber. Periksa koneksi atau konfigurasi Worker, kemudian coba lagi.";
+      "Pencarian gagal pada semua sumber. Periksa koneksi atau konfigurasi Worker, kemudian coba lagi." +
+      timeoutWarning;
 
     return;
   }
@@ -3118,7 +3035,7 @@ function updateStatus() {
       "Menampilkan " + total +
       " artikel unik. Sebagian sumber gagal: " +
       failed.map(sourceName).join(", ") +
-      ". Gunakan tombol Coba lagi.";
+      ". Gunakan tombol Coba lagi." + timeoutWarning;
 
     return;
   }
@@ -3131,9 +3048,9 @@ function updateStatus() {
   if (pending.length) {
     statusBox.textContent = total
       ? "Menampilkan " + total + " artikel sementara. Masih menunggu: " +
-        pending.map(sourceName).join(", ") + "."
+        pending.map(sourceName).join(", ") + "." + timeoutWarning
       : "Sedang mengambil publikasi dari " +
-        pending.map(sourceName).join(", ") + "...";
+        pending.map(sourceName).join(", ") + "..." + timeoutWarning;
     return;
   }
 
@@ -3148,7 +3065,7 @@ function updateStatus() {
     state.sources.map(sourceName).join(", ") +
     (finished
       ? ". Semua hasil yang tersedia pada sumber terpilih telah ditelusuri."
-      : ". Gunakan navigasi halaman untuk melihat 20 artikel berikutnya.");
+      : ". Gunakan navigasi halaman untuk melihat 20 artikel berikutnya.") + timeoutWarning;
 }
 
 /* =========================================
@@ -3309,6 +3226,18 @@ async function load(isNew) {
 
   try {
     state = readForm();
+
+    // Validate Boolean syntax before any network request. Identifier lookups
+    // and short numeric strings retain their dedicated lookup handling.
+    const queryText = String(state.query || "").trim();
+    const isIdentifierQuery =
+      validDOI(normalizeDOI(queryText)) ||
+      Boolean(extractPMIDIdentifier(queryText)) ||
+      /^\d{1,5}$/.test(queryText);
+
+    if (searchModeSelect.value === "articles" && !isIdentifierQuery) {
+      parseResearchQuery(queryText, { exact: state.exact });
+    }
   } catch (error) {
     statusBox.textContent = error.message;
     return;
@@ -3369,6 +3298,11 @@ function mapDOAJJournal(x){
 function renderJournals(items,errors){
   resultsBox.replaceChildren();const section=el("section","source-panel"),head=el("div","source-heading");
   head.appendChild(el("h2","","Hasil pencarian jurnal"));head.appendChild(el("span","count",items.length+" jurnal ditemukan"));section.appendChild(head);
+  section.appendChild(el(
+    "p",
+    "access-note",
+    "Cakupan hasil terbatas: maksimal 10 kandidat awal dari Crossref dan 10 dari DOAJ (hingga 20 sebelum deduplikasi). Pencarian jurnal ini belum menggunakan pagination. Jurnal yang tidak tampil tidak otomatis berarti tidak terdaftar; coba ISSN atau cari langsung pada direktori sumber."
+  ));
   if(errors.length)section.appendChild(el("div","notice","Sebagian direktori gagal diakses: "+errors.join("; ")));
   if(!items.length)section.appendChild(el("p","empty","Tidak ditemukan rekaman jurnal yang cocok. Coba nama lebih spesifik atau ISSN."));
   items.forEach(j=>{
@@ -3398,7 +3332,7 @@ async function searchJournals(){
   if(dr.status==="fulfilled")(dr.value?.results||[]).forEach(x=>{const j=mapDOAJJournal(x),k=journalKey(j);if(!m.has(k))m.set(k,j);else mergeJournal(m.get(k),j);});
   else errors.push("DOAJ: "+String(dr.reason?.message||dr.reason));
   journalResults=[...m.values()].sort((a,b)=>a.title.localeCompare(b.title));renderJournals(journalResults,errors);
-  statusBox.textContent=journalResults.length?"Menemukan "+journalResults.length+" jurnal dari "+(2-errors.length)+" direktori yang berhasil diakses.":"Pencarian jurnal selesai, tetapi tidak ditemukan hasil. "+errors.join(" ");searchButton.disabled=false;
+  statusBox.textContent=journalResults.length?"Menemukan "+journalResults.length+" jurnal dari "+(2-errors.length)+" direktori yang berhasil diakses (maksimal 10 kandidat per direktori; tidak ada pagination).":"Pencarian jurnal selesai, tetapi tidak ditemukan hasil. "+errors.join(" ");searchButton.disabled=false;
 }
 function syncSearchMode(){
   const journals=searchModeSelect.value==="journals";

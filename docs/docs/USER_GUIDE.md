@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Frontend build documented:** `2026.12.09-r11`
+**Audit-fix source build documented:** `2026.12.09-r12` (pending merge and deployment)
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
@@ -38,21 +38,43 @@ Journal search is distinct from article search. Crossref is an auxiliary metadat
 
 ## 3. Build a useful search query
 
-Start with the central concepts in the research question. A query can include Boolean connectors:
+Start with the main concepts in the research question. The query parser supports:
 
-- `AND` or `dan`: both concepts are required in the same query branch.
+- `AND` or `dan`: both concepts are required.
 - `OR` or `atau`: either alternative can match.
+- `NOT` or `bukan`: excludes the term or group on the right.
+- Nested parentheses, for example `hypertension AND (pregnancy OR diabetes)`.
+- Quoted phrases, which are searched as phrases.
 
-The application groups recognized synonyms for some supported concepts. PubMed also receives mapped MeSH terms for concepts covered by its mapping rules. Unknown phrases are retained as entered; the application does not invent a synonym set for an unfamiliar term.
+Operator precedence is NOT first, then AND, then OR. For example, `A NOT B AND C` is interpreted as `(A NOT B) AND C`. Parentheses should be used to make the intended logic explicit and avoid relying on implicit precedence. For example:
 
-**Important:** the same user query is translated separately for each database. OpenAlex, PubMed, Europe PMC, and DOAJ do not search identical fields or use identical indexing. Read the query-interpretation preview before starting, and review the database-specific query when performing a formal review.
+`(hypertension OR diabetes) AND pregnancy`
+
+means either hypertension or diabetes must be present together with pregnancy.
+
+The parser requires explicit operators between independent clauses. If the syntax is malformed—for example, an unmatched parenthesis or an operator without a right-hand term—the application shows an error before sending database requests. Commas/semicolons act as AND separators; a slash surrounded by spaces acts as OR; plus acts as AND.
+
+### Limited predefined medical concepts
+
+The current rule-based synonym map covers general hypertension, general diabetes mellitus, type 1 diabetes, type 2 diabetes, gestational diabetes, pregnancy-induced/gestational hypertension, and pre-eclampsia. These are separate mappings: gestational diabetes is not expanded as type 1 or type 2 diabetes, and type 1 is not expanded as type 2.
+
+A remaining qualifier is retained. For example, `hypertension in pregnancy` becomes a hypertension concept AND pregnancy, not general hypertension alone. Unknown medical terms are searched as entered; ResearchMate does not invent a synonym set for them.
+
+This is not a general clinical semantic engine. It does not automatically translate PICO/PECO into a validated search strategy, detect every synonym, or decide which study designs are relevant. The researcher remains responsible for developing and validating the strategy.
+
+### Inspect the generated database queries
+
+Before searching, review the query preview. It displays the source-specific core query for each selected database and includes a copy action. The preview reflects the shared parser used by the frontend and Worker.
+
+The core query does not necessarily include every filter. Publication-year range, publication type, and open-access status may be sent as separate API filters. Record both the query text and the selected filters for a formal search log.
+
+PubMed free-text terms are explicitly tagged to Title/Abstract, so ResearchMate does not silently depend on PubMed Automatic Term Mapping for free-text terms. Supported mapped concepts also add MeSH descriptors. The actual search fields and controlled vocabulary remain database-specific.
 
 ### Exact phrase
 
-Enable the exact-phrase option when the literal phrase matters.
+Enable the exact-phrase option when the entire input should be treated as one phrase. In this mode, Boolean words and parentheses are treated as literal phrase text rather than Boolean operators. The phrase is quoted using the search syntax supported by each database.
 
-For DOAJ, the server query searches title and keyword fields, and the local validation checks the title and each keyword entry independently. An abstract-only match does not pass this local exact-phrase check. Do not assume that exact phrase means the same thing in every source.
-
+Exact phrase mode does not guarantee identical results across databases. For DOAJ, the local exact-phrase validation checks the title and each keyword entry independently; an abstract-only match does not pass this local check.
 ## 4. Use filters carefully
 
 ### Publication year
@@ -82,6 +104,10 @@ Read the notice shown with the selected filters. A link check can report technic
 
 For DOAJ specifically, relevance mode is bounded at 1,000 records per query. Year sorting uses up to 100 initial candidates. These caps can affect which records are available for sorting.
 
+For Europe PMC, the API sort uses `FIRST_PDATE` (the first publication date, electronic or print). OpenAlex exposes publication year, while PubMed uses its publication-date rules. The combined result list is sorted locally by publication year, so this is not a guaranteed day-level chronological comparison across all databases.
+
+If OpenAlex reports an upstream timeout (`meta.timed_out=true`), the application displays a warning that the returned results may be incomplete. Do not describe that search as exhaustive.
+
 For exceptionally large PubMed searches, the Worker may divide a search into date and UID partitions. Best Match ordering within one partition cannot be treated as a global relevance order across every partition.
 
 ## 5. Understand result records
@@ -92,11 +118,15 @@ A combined result can contain metadata from more than one source. Inspect the so
 
 ResearchMate prioritizes DOI, PMID, PMCID, and OpenAlex Work ID when comparing records. It uses conservative fallback matching only when appropriate.
 
+The application preserves all DOI, PMID, and PMCID candidates supplied in a provider record, rather than silently keeping only the first value. Conflicts within one raw source record can therefore trigger a warning as well as conflicts between databases.
+
 If the application detects conflicting identifiers, conflicting title/year metadata, or an ambiguous identifier collision:
 
 - it does not treat the combined record as a safe identity match;
 - it withholds automatic DOI verification and automatic full-text enrichment;
 - it preserves source-specific record links when available.
+
+For Europe PMC full-text enrichment, all known overlapping strong identifiers must agree. A candidate with a conflicting DOI, PMID, or PMCID is rejected. A title/year fallback is allowed only when neither record has a strong identifier, and both title and year must match; missing year is not accepted. PMID lookups are scoped to the PubMed/MED source.
 
 Open the individual source records and resolve the discrepancy before citing the article or using an identifier.
 
@@ -162,6 +192,7 @@ ResearchMate is not a source of clinical advice and should not be used as the so
 - Database queries, filters, indexing, and metadata completeness differ.
 - Combined relevance ordering is approximate and is based on records loaded so far.
 - DOAJ relevance and year-sorted searches use bounded candidate windows.
+- Journal discovery retrieves at most 10 initial candidates from Crossref and 10 from DOAJ; there is no pagination in the current version. Use ISSN and inspect the source directories directly when a journal is not shown.
 - A missing field is not proof that the source record lacks that information; the API response may omit it.
 - DOI verification and link checks do not equal content verification.
 - The application does not automatically perform full-text critical appraisal, risk-of-bias assessment, certainty grading, or PRISMA-compliant systematic-review management.
