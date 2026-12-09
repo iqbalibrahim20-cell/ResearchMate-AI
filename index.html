@@ -523,7 +523,7 @@
 </footer>
 
 <script type="module">
-import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields } from "./research-query-engine.mjs";
+import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields, extractPubMedIdentifier } from "./research-query-engine.mjs";
 
 "use strict";
 
@@ -686,12 +686,7 @@ function normalizePMCID(value) {
 }
 
 function extractPMIDIdentifier(value) {
-  const text = String(value || "").trim();
-  const explicit = text.match(/^PMID\s*:\s*(\d{1,10})$/i);
-  const digits = explicit?.[1] ||
-    (/^\d{6,10}$/.test(text) ? text : "");
-
-  return normalizePMID(digits);
+  return extractPubMedIdentifier(value);
 }
 
 function doiUrl(value) {

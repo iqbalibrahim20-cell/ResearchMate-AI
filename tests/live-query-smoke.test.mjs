@@ -5,7 +5,7 @@ import { buildSearchQuery } from "../research-query-engine.mjs";
 
 const SEARCH = "anemia NOT malaria AND (nutrition OR metabolic)";
 const TIMEOUT_MS = 30_000;
-const MAX_ATTEMPTS = 2;
+const MAX_ATTEMPTS = 3;
 
 async function fetchJSON(url, label) {
   let lastError;
@@ -44,9 +44,20 @@ async function fetchJSON(url, label) {
         (response.status === 429 || response.status >= 500)
       ) {
         lastError = new Error(message);
+        let bodyRetryAfter = 0;
+        try {
+          bodyRetryAfter = Number(JSON.parse(text)?.retryAfter) || 0;
+        } catch {
+          // Some upstream services return HTML error bodies.
+        }
+        const headerRetryAfter = Number(response.headers.get("retry-after")) || 0;
+        const retryDelayMs = response.status === 429
+          ? Math.min(Math.max(headerRetryAfter * 1_000, bodyRetryAfter * 1_000, 1_000), 60_000)
+          : 1_000;
         console.warn(label + ": transient HTTP " + response.status +
-          "; retrying once.");
-        await new Promise(resolve => setTimeout(resolve, 1_000));
+          "; retrying after " + retryDelayMs + " ms (attempt " +
+          (attempt + 1) + "/" + MAX_ATTEMPTS + ").");
+        await new Promise(resolve => setTimeout(resolve, retryDelayMs));
         continue;
       }
 

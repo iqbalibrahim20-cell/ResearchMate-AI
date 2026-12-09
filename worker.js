@@ -1,4 +1,4 @@
-import { buildSearchQuery } from "./research-query-engine.mjs";
+import { buildSearchQuery, extractPubMedIdentifier } from "./research-query-engine.mjs";
 
 const ALLOWED_ORIGIN =
   "https://iqbalibrahim20-cell.github.io";
