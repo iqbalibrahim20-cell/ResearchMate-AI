@@ -89,7 +89,7 @@ test("malformed Boolean syntax is rejected instead of silently flattened", () =>
     "hypertension OR )",
     "hypertension AND",
     "NOT diabetes",
-    "hypertension diabetes",
+    "hypertension AND OR diabetes",
     '"unclosed phrase'
   ]) {
     assert.throws(() => parseResearchQuery(query));
