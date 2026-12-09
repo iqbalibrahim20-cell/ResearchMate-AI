@@ -54,6 +54,21 @@ Prinsip pemilihan:
 
 Seed set **bukan** daftar seluruh artikel relevan. Karena itu, metriknya disebut *known-item/seed retrieval rate*, bukan recall absolut.
 
+### Kelayakan seed per database
+
+Sebelum menghitung retrieval rate, verifikasi apakah setiap seed memang terindeks pada setiap database yang diuji. Catat status per seed dan per provider:
+
+- `present`: rekaman yang sama ditemukan secara eksplisit di indeks provider melalui DOI/PMID/identifier atau direct-record lookup.
+- `absent`: pemeriksaan identifier/rekaman provider dilakukan dan menunjukkan artikel tidak ada di indeks provider tersebut.
+- `not_assessed`: belum diperiksa pada provider tersebut.
+- `uncertain`: pemeriksaan tidak konklusif, gagal, atau metadata tidak cukup untuk memastikan identitas.
+
+Hanya seed berstatus `present` yang masuk denominator *source-specific known-item retrieval rate*. Seed yang terkonfirmasi `absent` tidak boleh dianggap sebagai retrieval miss provider tersebut. Status `not_assessed` dan `uncertain` juga tidak boleh dihitung sebagai miss; selesaikan pemeriksaan atau laporkan metrik provider sebagai belum dapat dinilai.
+
+Ini penting karena cakupan OpenAlex, PubMed, Europe PMC, dan DOAJ berbeda. Keberadaan PMCID tidak otomatis membuktikan bahwa integrasi Europe PMC di aplikasi telah mengambil record tersebut, dan jurnal open-access tidak otomatis membuktikan bahwa artikelnya terdaftar di DOAJ.
+
+Paket pilot awal tersedia di `validation/seed-set-pilot-v1.json`. Semua item di dalamnya adalah kandidat sementara yang ditemukan melalui rekaman PubMed independen, bukan hasil peringkat ResearchMate. Statusnya belum dibekukan; DOI/PMID, relevansi topik, jenis publikasi, dan kelayakan per provider wajib ditinjau sebelum dipakai sebagai seed positif. Item bertipe `boundary_probe` dipakai menguji ketepatan batas topik, bukan sebagai seed positif pada perhitungan retrieval.
+
 ## 4. Penilaian relevansi hasil
 
 Gunakan satu rubrik yang sama untuk seluruh sumber:
@@ -84,7 +99,7 @@ Laporkan juga jumlah label *unclear* dan jumlah hasil yang belum dinilai. Bila h
 \text{Seed retrieval rate} = \frac{\text{jumlah seed unik yang ditemukan}}{\text{jumlah seed valid dalam seed set}}
 \]
 
-Sebuah seed dianggap ditemukan bila DOI, PMID, PMCID, atau identitas rekaman lain yang tervalidasi cocok. Kecocokan judul saja harus diperiksa manual. Nilai ini mengukur kemampuan menemukan artikel acuan yang sudah diketahui, **bukan** proporsi seluruh literatur relevan yang berhasil ditemukan.
+Sebuah seed dianggap ditemukan bila DOI, PMID, PMCID, atau identitas rekaman lain yang tervalidasi cocok. Kecocokan judul saja harus diperiksa manual. Nilai ini mengukur kemampuan menemukan artikel acuan yang sudah diketahui, **bukan** proporsi seluruh literatur relevan yang berhasil ditemukan. Hitung terpisah per provider dan hanya gunakan seed positif yang status keterindeksannya `present` pada provider tersebut. Jika belum ada denominator yang tervalidasi, tulis `not assessable`, bukan 0%. Item `boundary_probe` tidak dimasukkan ke numerator maupun denominator positive-seed retrieval.
 
 ### C. Duplikasi lintas sumber
 
