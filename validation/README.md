@@ -79,11 +79,11 @@ Hasil lengkap dan status per artikel: [provider-presence-audit-2026-12-09.json](
 
 Workflow `Known-item first-page retrieval pilot` menguji lima topik pertama yang sudah memiliki artikel acuan. Setiap topik dijalankan dengan `broad_query` dan `focused_query`, secara terpisah pada OpenAlex, PubMed, Europe PMC, dan DOAJ. Ini menghasilkan hingga 40 permintaan provider (5 topik × 2 bentuk query × 4 provider).
 
-Workflow meniru konfigurasi halaman pertama frontend:
+Workflow meniru konfigurasi halaman pertama frontend pada dua mode pengurutan:
 - Tahun publikasi 2010 sampai tahun berjalan UTC; urutan terbaru lebih dahulu.
 - Mengambil hingga 20 kandidat unik yang lolos aturan tahun untuk OpenAlex, PubMed, dan Europe PMC; jika rekaman dengan tahun tampilan di atas tahun berjalan tersaring, cursor berikutnya diambil untuk mengisi halaman pertama.
-- DOAJ mengambil sampai 100 kandidat relevansi, memfilter tahun, menghapus duplikat berbasis identifier, mengurutkan tahun secara lokal, lalu memilih 20 pertama.
-- OpenAlex dan PubMed dipanggil melalui Worker aktif ResearchMate; Europe PMC dan DOAJ dipanggil langsung ke API provider.
+- DOAJ untuk `year-desc` mengambil sampai 100 kandidat relevansi, memfilter tahun, menghapus duplikat berbasis identifier, mengurutkan tahun secara lokal, lalu memilih 20 pertama. Untuk `relevance`, DOAJ mengambil 20 per halaman dan mempertahankan urutan ranking provider; cursor berikutnya dipanggil bila filter tahun/deduplikasi menyisakan kurang dari 20 artikel.
+- OpenAlex dan PubMed dipanggil melalui Worker aktif ResearchMate; Europe PMC dan DOAJ dipanggil langsung ke API provider. Pada mode relevance, worker menerima `sort=relevance`, sedangkan Europe PMC dan DOAJ mempertahankan ranking default provider.
 
 Artikel acuan hanya dihitung ditemukan bila DOI atau PMID cocok secara persis tanpa konflik identifier kuat. Runner meniru filter frontend yang membuang rekaman dengan tahun tampilan lebih baru dari tahun UTC berjalan; untuk OpenAlex, PubMed, dan Europe PMC runner mengikuti cursor berikutnya sampai 20 artikel unik terkumpul atau provider kehabisan hasil. Kecocokan judul/tahun saja tidak dihitung otomatis. Denominator setiap provider hanya mencakup `positive_reference` yang telah berstatus `present` di provider tersebut. Artikel berstatus `absent`, `uncertain`, `not_assessed`, dan `boundary_probe` tidak dihitung sebagai miss positif. Bila request gagal atau pagination mencapai batas runner sebelum 20 hasil dapat dikumpulkan sementara provider masih memiliki hasil, retrieval rate untuk query tersebut menjadi `not scored` (`error` atau `incomplete`), bukan nol persen atau semua artikel dianggap hilang.
 
