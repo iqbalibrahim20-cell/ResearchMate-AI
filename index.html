@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ResearchMate AI menelusuri dan memverifikasi metadata publikasi serta menemukan akses full text dari sumber ilmiah.">
   <meta name="theme-color" content="#103f35">
-  <meta name="researchmate-build" content="2026.12.08-r9">
+  <meta name="researchmate-build" content="2026.12.09-r13">
   <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
 
   <style>
@@ -414,7 +414,7 @@
         <input
           id="query"
           type="search"
-          placeholder="Contoh: diabetes mellitus, hypertension, DOI, PMID, atau judul artikel"
+          placeholder="Contoh: hypertension AND pregnancy atau hypertension OR diabetes"
           required
           maxlength="200"
           aria-label="Kata kunci penelitian"
@@ -423,6 +423,10 @@
           Cari artikel
         </button>
       </div>
+
+      <p class="note" id="querySyntaxHelp">
+        Aturan operator: koma (,) dan titik koma (;) di luar tanda kutip berarti AND. Gunakan OR untuk mencari salah satu alternatif. Tanda kutip mempertahankan frasa utuh, termasuk koma di dalam frasa.
+      </p>
 
       <details style="margin-top:16px">
         <summary style="cursor:pointer;font-weight:650">
@@ -507,11 +511,11 @@
   Sumber artikel: OpenAlex, NCBI PubMed, Europe PMC, dan DOAJ. Crossref digunakan untuk metadata DOI dan jurnal, bukan pencarian artikel.
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
-  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.09-r12</small>
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.09-r13</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
-      ResearchMate membaca kata penghubung AND/dan sebagai gabungan konsep dan OR/atau sebagai alternatif. Sinonim dalam konsep yang dikenali dikelompokkan sebagai OR; konsep berbeda dalam satu cabang digabung dengan AND. Frasa medis yang belum dikenali dipertahankan sebagai frasa asli dan sistem tidak mengarang sinonimnya. Pratinjau interpretasi ditampilkan sebelum pencarian. PubMed juga memakai istilah MeSH terkontrol untuk konsep yang dipetakan; OpenAlex dibatasi ke judul, abstrak, dan kata kunci, sedangkan Europe PMC dibatasi ke judul dan abstrak. Logika ini membantu penelusuran awal, tetapi bukan strategi pencarian sistematis yang lengkap. Tinjau kembali query pada masing-masing database sebelum digunakan dalam tinjauan sistematis atau publikasi.
+      ResearchMate membaca kata penghubung AND/dan sebagai gabungan konsep dan OR/atau sebagai alternatif. Koma (,) dan titik koma (;) di luar tanda kutip juga ditafsirkan sebagai AND; koma di dalam frasa bertanda kutip dipertahankan sebagai bagian frasa. Sinonim dalam konsep yang dikenali dikelompokkan sebagai OR; konsep berbeda dalam satu cabang digabung dengan AND. Frasa medis yang belum dikenali dipertahankan sebagai frasa asli dan sistem tidak mengarang sinonimnya. Pratinjau interpretasi ditampilkan sebelum pencarian. PubMed juga memakai istilah MeSH terkontrol untuk konsep yang dipetakan; OpenAlex dibatasi ke judul, abstrak, dan kata kunci, sedangkan Europe PMC dibatasi ke judul dan abstrak. Logika ini membantu penelusuran awal, tetapi bukan strategi pencarian sistematis yang lengkap. Tinjau kembali query pada masing-masing database sebelum digunakan dalam tinjauan sistematis atau publikasi.
     </p>
     <p>
       Urutan Terbaru dan Terlama disusun secara lokal berdasarkan tahun publikasi dari kandidat yang berhasil diambil. Halaman pertama menunggu setiap sumber yang masih memiliki halaman berikutnya mengembalikan sedikitnya 20 rekaman dengan tahun valid, atau sampai sumber tersebut habis atau gagal, sebelum menetapkan 20 hasil teratas. Untuk menjaga waktu respons, pencarian DOAJ menggunakan hingga 100 kandidat awal per kata kunci; rekaman di luar jendela ini mungkin tidak tercakup dalam pengurutan gabungan.
@@ -524,6 +528,7 @@
 
 <script type="module">
 import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields, extractPubMedIdentifier } from "./research-query-engine.mjs";
+import { buildSearchCoverageStatus } from "./search-coverage.mjs";
 
 "use strict";
 
@@ -1057,7 +1062,7 @@ function renderQueryInterpretation() {
 
     const note = controls.exact.checked
       ? "Mode frasa persis aktif: seluruh teks diperlakukan sebagai satu frasa yang dikutip pada setiap database. Field pencarian tetap mengikuti kemampuan masing-masing sumber."
-      : "AND menggabungkan syarat, OR memperluas alternatif, NOT mengecualikan istilah di sebelah kanan, dan tanda kurung mempertahankan kelompok. Sinonim klinis yang dikenali diterjemahkan secara terbatas; istilah lain dicari sebagai teks.";
+      : "AND menggabungkan syarat, OR memperluas alternatif, NOT mengecualikan istilah di sebelah kanan, dan tanda kurung mempertahankan kelompok. Koma (,) dan titik koma (;) di luar tanda kutip juga berarti AND; gunakan OR untuk alternatif. Koma di dalam frasa bertanda kutip tetap literal. Sinonim klinis yang dikenali diterjemahkan secara terbatas; istilah lain dicari sebagai teks.";
     queryInterpretationBox.appendChild(el("small", "", note));
 
     const previews = sources.map(source => ({
@@ -3002,65 +3007,12 @@ function updateMore() {
 function updateStatus() {
   if (!state) return;
 
-  const successful = state.sources.filter(
-    source => !state.bySource[source].error
-  );
-
-  const failed = state.sources.filter(
-    source => state.bySource[source].error
-  );
-
-  const total = state.articles.length;
-  const timedOutSources = state.sources.filter(source => state.bySource[source].timedOut);
-  const timeoutWarning = timedOutSources.length
-    ? " PERINGATAN: " + timedOutSources.map(sourceName).join(", ") +
-      " melaporkan timeout pencarian; hasil sumber tersebut mungkin tidak lengkap dan tidak boleh dianggap exhaustif."
-    : "";
-
-  if (successful.length === 0) {
-    statusBox.textContent =
-      "Pencarian gagal pada semua sumber. Periksa koneksi atau konfigurasi Worker, kemudian coba lagi." +
-      timeoutWarning;
-
-    return;
-  }
-
-  if (failed.length) {
-    statusBox.textContent =
-      "Menampilkan " + total +
-      " artikel unik. Sebagian sumber gagal: " +
-      failed.map(sourceName).join(", ") +
-      ". Gunakan tombol Coba lagi." + timeoutWarning;
-
-    return;
-  }
-
-  const pending = state.sources.filter(source => {
-    const item = state.bySource[source];
-    return item.loading || (!item.loaded && !item.error);
+  statusBox.textContent = buildSearchCoverageStatus({
+    sources: state.sources,
+    sourceStates: state.bySource,
+    articleCount: state.articles.length,
+    displayPage: state.displayPage
   });
-
-  if (pending.length) {
-    statusBox.textContent = total
-      ? "Menampilkan " + total + " artikel sementara. Masih menunggu: " +
-        pending.map(sourceName).join(", ") + "." + timeoutWarning
-      : "Sedang mengambil publikasi dari " +
-        pending.map(sourceName).join(", ") + "..." + timeoutWarning;
-    return;
-  }
-
-  const finished = state.sources.every(source => {
-    const item = state.bySource[source];
-    return !item.hasMore || Boolean(item.error);
-  });
-
-  statusBox.textContent =
-    "Halaman " + state.displayPage + " · " + total +
-    " artikel unik telah ditemukan dari " +
-    state.sources.map(sourceName).join(", ") +
-    (finished
-      ? ". Semua hasil yang tersedia pada sumber terpilih telah ditelusuri."
-      : ". Gunakan navigasi halaman untuk melihat 20 artikel berikutnya.") + timeoutWarning;
 }
 
 /* =========================================
