@@ -791,40 +791,6 @@ async function searchOpenAlex(params, env) {
 }
 
 /* =========================
-   PUBMED QUERY BUILDER
-========================= */
-
-
-function extractPubMedIdentifier(value) {
-  const text = String(value || "").trim();
-  const explicit = text.match(/^PMID\s*:\s*(\d{1,10})$/i);
-  const digits = explicit?.[1] || (/^\d{6,10}$/.test(text) ? text : "");
-  const normalized = String(digits).replace(/^0+/, "");
-  return normalized && normalized !== "0" ? normalized : "";
-}
-
-function buildPubMedSearchTerm(search,exact){
-const cleaned=String(search||"").trim();
-const normalizedDOI=cleanDOI(cleaned);
-if(isValidDOI(normalizedDOI))return '"'+normalizedDOI+'"[AID]';
-const pmidIdentifier=extractPubMedIdentifier(cleaned);
-if(pmidIdentifier)return pmidIdentifier+"[PMID]";
-if(exact)return '"'+cleaned.replace(/"/g,"")+'"[Title/Abstract]';
-const branches=buildWorkerSearchGroups(cleaned);
-const singleUnmapped=branches.length===1&&branches[0].length===1&&branches[0][0].id==="term";
-if(singleUnmapped)return cleaned;
-const controlledTerms={
-hypertension:['"Hypertension"[MeSH Terms]','hypertension[Title/Abstract]','hypertensive[Title/Abstract]','hipertensi[Title/Abstract]','"high blood pressure"[Title/Abstract]','HTN[Title/Abstract]'],
-diabetes:['"Diabetes Mellitus"[MeSH Terms]','diabetes[Title/Abstract]','diabetic[Title/Abstract]','"diabetes mellitus"[Title/Abstract]','"diabetes melitus"[Title/Abstract]','"type 2 diabetes"[Title/Abstract]','"type 1 diabetes"[Title/Abstract]','T2DM[Title/Abstract]','T1DM[Title/Abstract]','"kencing manis"[Title/Abstract]']
-};
-function groupClause(group){
-if(controlledTerms[group.id])return "("+controlledTerms[group.id].join(" OR ")+")";
-const term=String(group.terms[0]||"").replace(/"/g,"").trim();
-return !term?"":(/\s/.test(term)?'"'+term+'"[Title/Abstract]':term+"[Title/Abstract]");
-}
-return branches.map(branch=>"("+branch.map(groupClause).filter(Boolean).join(" AND ")+")").filter(Boolean).join(" OR ");
-}
-/* =========================
    PUBMED SEARCH
 ========================= */
 
