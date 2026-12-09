@@ -121,6 +121,7 @@ ResearchMate is a literature-discovery aid, not a systematic-review platform or 
 11. **Query expansion is intentionally limited.** The rule map covers selected hypertension, diabetes, pregnancy-related hypertension, and pre-eclampsia concepts; it is not a general medical ontology and does not automatically construct PICO/PECO strategies.
 12. **Upstream timeouts can make a search incomplete.** When OpenAlex reports `meta.timed_out=true`, ResearchMate displays a warning that the returned records may be incomplete.
 13. **Publication-date semantics differ.** Europe PMC sorts by first publication date (electronic or print); OpenAlex exposes publication year and PubMed uses its publication-date rules. Combined newest/oldest sorting is finally compared at publication-year level, not guaranteed to be an exact cross-database day-level chronology.
+14. **Journal discovery is a bounded first-page lookup.** It currently retrieves at most 10 initial records from Crossref and 10 from DOAJ, without pagination. A journal not shown in the combined list is not necessarily absent from either directory.
 
 ## Responsible use and privacy
 
