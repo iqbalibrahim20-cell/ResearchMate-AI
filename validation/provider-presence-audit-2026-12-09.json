@@ -1,0 +1,283 @@
+{
+  "schema_version": "1.0.0",
+  "audit_id": "RESEARCHMATE-PROVIDER-PRESENCE-2026-12-09-RUN-1",
+  "audited_at": "2026-12-09T03:11:57.529Z",
+  "workflow_run_url": "https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527",
+  "reference_set_id": "RESEARCHMATE-KNOWN-ITEM-REFERENCE-V1",
+  "reference_count": 20,
+  "positive_reference_count": 19,
+  "boundary_probe_count": 1,
+  "status_counts": {
+    "openalex": {
+      "present": 20,
+      "absent": 0,
+      "uncertain": 0,
+      "not_assessed": 0
+    },
+    "europepmc": {
+      "present": 19,
+      "absent": 0,
+      "uncertain": 1,
+      "not_assessed": 0
+    },
+    "doaj": {
+      "present": 4,
+      "absent": 15,
+      "uncertain": 1,
+      "not_assessed": 0
+    }
+  },
+  "positive_reference_eligibility": {
+    "openalex": {
+      "present": 19,
+      "absent": 0,
+      "uncertain": 0,
+      "eligible_for_later_retrieval_test": 19
+    },
+    "europepmc": {
+      "present": 18,
+      "absent": 0,
+      "uncertain": 1,
+      "eligible_for_later_retrieval_test": 18
+    },
+    "doaj": {
+      "present": 3,
+      "absent": 15,
+      "uncertain": 1,
+      "eligible_for_later_retrieval_test": 3
+    }
+  },
+  "boundary_probe": {
+    "reference_id": "NUTR-03-R05",
+    "openalex": "present",
+    "europepmc": "present",
+    "doaj": "present",
+    "excluded_from_positive_retrieval_metrics": true
+  },
+  "unresolved": {
+    "europepmc": {
+      "reference_ids": [
+        "NUTR-03-R02"
+      ],
+      "reason": "Transient network/request failure; do not mark absent."
+    },
+    "doaj": {
+      "reference_ids": [
+        "NUTR-02-R02"
+      ],
+      "reason": "No verified DOI; title/year lookup cannot establish absence."
+    }
+  },
+  "per_reference": [
+    {
+      "reference_id": "NUTR-01-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R04",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-01-R05",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-02-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-02-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "uncertain"
+      }
+    },
+    {
+      "reference_id": "NUTR-02-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "uncertain",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R04",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-03-R05",
+      "reference_role": "boundary_probe",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-04-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-04-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-04-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R01",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R02",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R03",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    },
+    {
+      "reference_id": "NUTR-05-R04",
+      "reference_role": "positive_reference",
+      "source_presence": {
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
+      }
+    }
+  ],
+  "interpretation": [
+    "Presence in a provider index does not prove that ResearchMate's normal user query retrieves the article.",
+    "Only positive_reference items marked present for a provider can enter that provider's subsequent retrieval-test denominator.",
+    "DOAJ absent means absent from the DOAJ article index for the exact DOI lookup at audit time, not absent from all scholarly literature."
+  ],
+  "raw_report_artifact": {
+    "name": "known-item-provider-presence-report",
+    "artifact_id": 16245050514,
+    "expires_at": "2027-01-08T03:11:57Z"
+  }
+}
