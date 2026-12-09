@@ -7,7 +7,8 @@ import {
   extractRecordIdentifiers,
   matchReferenceToRecord,
   eligiblePositiveReferences,
-  filterAndSortDoajCandidates
+  filterAndSortDoajCandidates,
+  summarizeQueryResult
 } from "../validation/run-known-item-retrieval.mjs";
 
 const reference = {
@@ -113,4 +114,23 @@ test("DOAJ candidates are filtered by the app year range and sorted newest first
   ];
   const result = filterAndSortDoajCandidates(rows, 2010, 2026);
   assert.deepEqual(result.map(item => item.bibjson.title), ["Newer", "Older"]);
+});
+
+
+test("failed provider requests are unresolved and never counted as retrieval misses", () => {
+  const referenceSet = { articles: [reference] };
+  const benchmarkCase = { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" };
+  const result = summarizeQueryResult(
+    referenceSet,
+    benchmarkCase,
+    "openalex",
+    "broad",
+    "gestational diabetes nutrition therapy",
+    null,
+    "Upstream HTTP 503"
+  );
+  assert.equal(result.status, "error");
+  assert.equal(result.retrieved_positive_reference_count, null);
+  assert.equal(result.retrieval_rate_first_page, null);
+  assert.equal(result.not_retrieved_positive_reference_ids, null);
 });
