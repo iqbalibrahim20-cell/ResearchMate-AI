@@ -46,7 +46,7 @@ Start with the main concepts in the research question. The query parser supports
 - Nested parentheses, for example `hypertension AND (pregnancy OR diabetes)`.
 - Quoted phrases, which are searched as phrases.
 
-AND takes precedence over OR. Parentheses should be used to make the intended logic explicit. For example:
+Operator precedence is NOT first, then AND, then OR. For example, `A NOT B AND C` is interpreted as `(A NOT B) AND C`. Parentheses should be used to make the intended logic explicit and avoid relying on implicit precedence. For example:
 
 `(hypertension OR diabetes) AND pregnancy`
 
