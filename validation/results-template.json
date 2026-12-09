@@ -42,11 +42,11 @@
           "source_record_url": "",
           "relevance": "not_assessed",
           "reviewer_id": "",
-          "seed_match_id": "",
           "dedupe_group": "",
           "identifier_checked": false,
           "identifier_matches_same_article": null,
-          "notes": ""
+          "notes": "",
+          "reference_match_id": ""
         }
       ]
     }
@@ -71,7 +71,6 @@
       "relevance_rationale": "",
       "independently_verified": false,
       "reviewers": [],
-      "candidate_status": "provisional_candidate_not_yet_frozen",
       "reviewer_decision": "pending",
       "source_presence": {
         "openalex": "not_assessed",
