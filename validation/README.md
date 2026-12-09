@@ -53,7 +53,7 @@ Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul 
 
 ## Status reference set awal
 
-`known-item-reference-set-v1.json` berisi 20 artikel acuan pengujian sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Semua memiliki record PubMed yang diperiksa, tetapi status OpenAlex, Europe PMC, dan DOAJ masih `not_assessed`. Satu item adalah boundary probe dan bukan referensi positif. Jangan membekukan reference set sebelum review manusia dan pemeriksaan presence per provider selesai.
+`known-item-reference-set-v1.json` berisi 20 artikel acuan pengujian sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed dan OpenAlex yang terkonfirmasi; 19 terkonfirmasi di Europe PMC dan satu masih `uncertain`; 4 tercatat `present` di DOAJ, 15 `absent` dari indeks artikel DOAJ, dan satu `uncertain` karena DOI belum terverifikasi. Satu item adalah boundary probe dan bukan referensi positif. Seluruh artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
 
 ## Ruang lingkup
 
@@ -73,3 +73,20 @@ Workflow audit provider berhasil dijalankan: [run #1](https://github.com/iqbalib
 Angka pada tiga kolom status mencakup 19 `positive_reference` dan satu `boundary_probe`. Boundary probe NUTR-03-R05 ditemukan di ketiga provider, tetapi harus dikeluarkan dari denominator penilaian retrieval positif. Europe PMC NUTR-03-R02 tetap `uncertain` karena request mengalami gangguan jaringan; DOAJ NUTR-02-R02 tetap `uncertain` karena DOI belum terverifikasi. Keduanya bukan hasil `absent`.
 
 Hasil lengkap dan status per artikel: [provider-presence-audit-2026-12-09.json](provider-presence-audit-2026-12-09.json). Audit ini mengukur keterindeksan artikel acuan, bukan keberhasilan query pengguna atau recall ResearchMate. Hanya artikel positif yang berstatus `present` pada provider terkait boleh menjadi denominator uji retrieval berikutnya. Dengan tiga artikel positif yang memenuhi syarat, DOAJ belum layak diberi skor retrieval tersendiri.
+
+
+## Pilot known-item retrieval halaman pertama
+
+Workflow `Known-item first-page retrieval pilot` menguji lima topik pertama yang sudah memiliki artikel acuan. Setiap topik dijalankan dengan `broad_query` dan `focused_query`, secara terpisah pada OpenAlex, PubMed, Europe PMC, dan DOAJ. Ini menghasilkan hingga 40 permintaan provider (5 topik × 2 bentuk query × 4 provider).
+
+Workflow meniru konfigurasi halaman pertama frontend:
+- Tahun publikasi 2010 sampai tahun berjalan UTC; urutan terbaru lebih dahulu.
+- 20 kandidat awal untuk OpenAlex, PubMed, dan Europe PMC.
+- DOAJ mengambil sampai 100 kandidat relevansi, memfilter tahun, mengurutkan tahun secara lokal, lalu memilih 20 pertama.
+- OpenAlex dan PubMed dipanggil melalui Worker aktif ResearchMate; Europe PMC dan DOAJ dipanggil langsung ke API provider.
+
+Artikel acuan hanya dihitung ditemukan bila DOI atau PMID cocok secara persis tanpa konflik identifier kuat. Kecocokan judul/tahun saja tidak dihitung otomatis. Denominator setiap provider hanya mencakup `positive_reference` yang telah berstatus `present` di provider tersebut. Artikel berstatus `absent`, `uncertain`, `not_assessed`, dan `boundary_probe` tidak dihitung sebagai miss positif. Bila request gagal, retrieval rate untuk query tersebut menjadi `not scored`, bukan nol persen atau semua artikel dianggap hilang.
+
+Laporan per query disimpan sebagai artifact `known-item-first-page-retrieval-pilot` selama 30 hari dan ringkasan tampil pada tab GitHub Actions. File JSON lokal workflow adalah `validation/known-item-retrieval-results-latest.json`; hasil yang telah ditinjau dapat diarsipkan dengan tanggal run tersendiri.
+
+**Interpretasi:** uji ini mengukur apakah artikel acuan yang sudah diketahui muncul pada halaman pertama untuk query tertentu. Ini bukan exhaustive search, bukan recall absolut seluruh literatur, bukan uji relevansi, bukan appraisal metodologi, dan bukan validasi kesimpulan klinis. Hasil per topik memiliki sampel kecil; jangan merangkum sebagai satu skor kualitas global. DOAJ saat ini hanya memiliki tiga artikel positif yang eligible, sehingga angka retrieval DOAJ hanya deskriptif dan tidak layak dijadikan klaim performa.

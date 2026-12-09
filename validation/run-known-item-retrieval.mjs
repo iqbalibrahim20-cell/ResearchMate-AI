@@ -1,0 +1,504 @@
+import { readFile, writeFile, appendFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+import { buildSearchQuery } from "../research-query-engine.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
+const BENCHMARK_PATH = path.join(ROOT, "validation", "clinical-query-benchmark-v1.json");
+const REPORT_PATH = path.join(ROOT, "validation", "known-item-retrieval-results-latest.json");
+
+const SOURCES = ["openalex", "pubmed", "europepmc", "doaj"];
+const QUERY_TYPES = ["broad", "focused"];
+const PAGE_SIZE = 20;
+const DOAJ_CANDIDATE_WINDOW = 100;
+const MIN_YEAR = 2010;
+const CURRENT_YEAR = new Date().getUTCFullYear();
+const DEFAULT_WORKER_URL = "https://researchmate-api.baliemmm.workers.dev/";
+const WORKER_URL = process.env.RESEARCHMATE_WORKER_URL || DEFAULT_WORKER_URL;
+const TIMEOUT_MS = 35_000;
+const MAX_ATTEMPTS = 3;
+const USER_AGENT = "ResearchMate-known-item-retrieval-validation/1.0 (https://github.com/iqbalibrahim20-cell/ResearchMate-AI)";
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export function normalizeDOI(value) {
+  return String(value || "")
+    .trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+    .replace(/^doi:\s*/i, "")
+    .replace(/[.,;]+$/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+export function normalizePMID(value) {
+  let text = String(value || "").trim();
+  const urlMatch = text.match(
+    /^https?:\/\/(?:www\.)?pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)(?:\/|$)/i
+  );
+  if (urlMatch) text = urlMatch[1];
+  text = text.replace(/^PMID\s*:\s*/i, "").replace(/\/+$/, "");
+  if (!/^\d{1,10}$/.test(text)) return "";
+  const normalized = text.replace(/^0+(?=\d)/, "");
+  return normalized && normalized !== "0" ? normalized : "";
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : value ? [value] : [];
+}
+
+export function extractRecordIdentifiers(record, source) {
+  const item = record?.article && typeof record.article === "object"
+    ? record.article
+    : record;
+  const article = source === "doaj" ? (record?.bibjson || {}) : item;
+
+  const doiCandidates = [
+    article?.doi,
+    article?.DOI,
+    article?.ids?.doi,
+    ...asArray(article?.articleids)
+      .filter(entry => String(entry?.idtype || "").toLowerCase() === "doi")
+      .map(entry => entry?.value),
+    ...asArray(article?.identifier)
+      .filter(entry => String(entry?.type || "").toLowerCase() === "doi")
+      .flatMap(entry => [entry?.id, entry?.value])
+  ];
+  const pmidCandidates = [
+    article?.pmid,
+    article?.uid,
+    article?.ids?.pmid,
+    ...asArray(article?.articleids)
+      .filter(entry => ["pubmed", "pmid"].includes(String(entry?.idtype || "").toLowerCase()))
+      .map(entry => entry?.value)
+  ];
+
+  return {
+    doi: doiCandidates.map(normalizeDOI).find(Boolean) || "",
+    pmid: pmidCandidates.map(normalizePMID).find(Boolean) || ""
+  };
+}
+
+export function matchReferenceToRecord(reference, record, source) {
+  const expected = {
+    doi: normalizeDOI(reference?.doi),
+    pmid: normalizePMID(reference?.pmid)
+  };
+  const actual = extractRecordIdentifiers(record, source);
+
+  const doiConflict = Boolean(expected.doi && actual.doi && expected.doi !== actual.doi);
+  const pmidConflict = Boolean(expected.pmid && actual.pmid && expected.pmid !== actual.pmid);
+  if (doiConflict || pmidConflict) {
+    return {
+      matched: false,
+      reason: "strong_identifier_conflict",
+      expected,
+      actual
+    };
+  }
+
+  const doiMatch = Boolean(expected.doi && actual.doi && expected.doi === actual.doi);
+  const pmidMatch = Boolean(expected.pmid && actual.pmid && expected.pmid === actual.pmid);
+  return {
+    matched: doiMatch || pmidMatch,
+    reason: doiMatch ? "exact_doi" : pmidMatch ? "exact_pmid" : "no_exact_identifier_match",
+    expected,
+    actual
+  };
+}
+
+export function eligiblePositiveReferences(referenceSet, caseId, source) {
+  return referenceSet.articles.filter(article =>
+    article.case_id === caseId &&
+    article.reference_role === "positive_reference" &&
+    article.source_presence?.[source] === "present"
+  );
+}
+
+export function filterAndSortDoajCandidates(records, fromYear = MIN_YEAR, toYear = CURRENT_YEAR) {
+  return records
+    .filter(record => {
+      const rawYear = String(record?.bibjson?.year || "");
+      const yearMatch = rawYear.match(/\b(?:18|19|20)\d{2}\b/);
+      if (!yearMatch) return false;
+      const year = Number(yearMatch[0]);
+      return year >= fromYear && year <= toYear;
+    })
+    .sort((left, right) => {
+      const yearLeft = Number(String(left?.bibjson?.year || "").match(/\b(?:18|19|20)\d{2}\b/)?.[0] || 0);
+      const yearRight = Number(String(right?.bibjson?.year || "").match(/\b(?:18|19|20)\d{2}\b/)?.[0] || 0);
+      return yearRight - yearLeft;
+    });
+}
+
+async function fetchJSON(url, label, options = {}) {
+  let lastError = "";
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          Accept: "application/json",
+          "User-Agent": USER_AGENT,
+          ...(options.headers || {})
+        },
+        signal: controller.signal
+      });
+      const raw = await response.text();
+      let data = null;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        // Report malformed or non-JSON upstream response below.
+      }
+      if (!response.ok) {
+        const message = `${label} HTTP ${response.status}: ${raw.slice(0, 350)}`;
+        const error = new Error(message);
+        error.retryable = response.status === 429 || response.status >= 500;
+        if (error.retryable && attempt < MAX_ATTEMPTS) {
+          const retryAfter = Number(response.headers.get("retry-after") || 0);
+          const delay = response.status === 429
+            ? Math.min(Math.max(retryAfter * 1000, 1000 * attempt), 30_000)
+            : 1000 * attempt;
+          await sleep(delay);
+          continue;
+        }
+        throw error;
+      }
+      if (!data || typeof data !== "object") {
+        throw new Error(`${label} returned a non-JSON response: ${raw.slice(0, 250)}`);
+      }
+      if (data.error) {
+        throw new Error(`${label} returned an application error: ${String(data.message || data.error)}`);
+      }
+      return data;
+    } catch (error) {
+      lastError = error?.name === "AbortError"
+        ? `${label} timed out after ${TIMEOUT_MS} ms`
+        : String(error?.message || error);
+      if (attempt < MAX_ATTEMPTS && error?.retryable !== false) {
+        await sleep(750 * attempt);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(lastError || `${label} failed after ${MAX_ATTEMPTS} attempts.`);
+}
+
+function workerSearchUrl(source, rawQuery) {
+  const url = new URL(WORKER_URL);
+  url.searchParams.set("source", source);
+  url.searchParams.set("search", rawQuery);
+  url.searchParams.set("per-page", String(PAGE_SIZE));
+  url.searchParams.set("page", "0");
+  url.searchParams.set("sort", "year-desc");
+  url.searchParams.set("from-year", String(MIN_YEAR));
+  url.searchParams.set("to-year", String(CURRENT_YEAR));
+  return url.toString();
+}
+
+async function fetchWorkerSource(source, rawQuery) {
+  const url = workerSearchUrl(source, rawQuery);
+  const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
+  if (!Array.isArray(payload.results)) {
+    throw new Error(`ResearchMate Worker returned no results array for ${source}.`);
+  }
+  return {
+    records: payload.results.slice(0, PAGE_SIZE),
+    candidate_count_received: payload.results.length,
+    provider_total: payload.meta?.count ?? null,
+    has_more: payload.meta?.has_more === true,
+    request_url: url
+  };
+}
+
+async function fetchEuropePmc(rawQuery) {
+  let query = buildSearchQuery(rawQuery, "europepmc");
+  query += ` AND PUB_YEAR:[${MIN_YEAR} TO ${CURRENT_YEAR}]`;
+  const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+  url.searchParams.set("query", query);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("resultType", "lite");
+  url.searchParams.set("pageSize", String(PAGE_SIZE));
+  url.searchParams.set("cursorMark", "*");
+  url.searchParams.set("sort", "FIRST_PDATE_D desc");
+  const payload = await fetchJSON(url.toString(), "Europe PMC");
+  const records = asArray(payload?.resultList?.result).slice(0, PAGE_SIZE);
+  return {
+    records,
+    candidate_count_received: records.length,
+    provider_total: Number(payload?.hitCount ?? 0),
+    has_more: Boolean(payload?.nextCursorMark && records.length === PAGE_SIZE),
+    request_url: url.toString()
+  };
+}
+
+async function fetchDoaj(rawQuery) {
+  const query = buildSearchQuery(rawQuery, "doaj");
+  const url = new URL(
+    "https://doaj.org/api/search/articles/" + encodeURIComponent(query)
+  );
+  url.searchParams.set("page", "1");
+  url.searchParams.set("pageSize", String(DOAJ_CANDIDATE_WINDOW));
+  const payload = await fetchJSON(url.toString(), "DOAJ");
+  const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
+  const records = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).slice(0, PAGE_SIZE);
+  return {
+    records,
+    candidate_count_received: candidates.length,
+    candidate_count_after_year_filter: filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).length,
+    provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
+    has_more: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0) > candidates.length,
+    request_url: url.toString()
+  };
+}
+
+async function fetchSource(source, rawQuery) {
+  if (source === "openalex" || source === "pubmed") {
+    return fetchWorkerSource(source, rawQuery);
+  }
+  if (source === "europepmc") return fetchEuropePmc(rawQuery);
+  if (source === "doaj") return fetchDoaj(rawQuery);
+  throw new Error(`Unsupported source: ${source}`);
+}
+
+function matchResults(references, records, source) {
+  const matched = new Set();
+  const conflicts = [];
+  for (const record of records) {
+    for (const reference of references) {
+      const result = matchReferenceToRecord(reference, record, source);
+      if (result.matched) {
+        matched.add(reference.reference_id);
+      } else if (result.reason === "strong_identifier_conflict") {
+        conflicts.push({
+          reference_id: reference.reference_id,
+          expected: result.expected,
+          actual: result.actual
+        });
+      }
+    }
+  }
+  return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
+}
+
+export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, query, fetchResult, error) {
+  const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
+  const eligible = eligiblePositiveReferences(referenceSet, benchmarkCase.id, source);
+  const boundary = caseReferences.filter(item => item.reference_role === "boundary_probe");
+  if (error) {
+    return {
+      case_id: benchmarkCase.id,
+      topic: benchmarkCase.topic,
+      source,
+      query_type: queryType,
+      query,
+      status: "error",
+      error,
+      eligible_positive_reference_ids: eligible.map(item => item.reference_id),
+      eligible_positive_reference_count: eligible.length,
+      retrieved_positive_reference_ids: [],
+      not_retrieved_positive_reference_ids: null,
+      retrieved_positive_reference_count: null,
+      retrieval_rate_first_page: null,
+      boundary_probe_ids: boundary.map(item => item.reference_id),
+      boundary_probe_retrieved_ids: [],
+      candidate_count_received: null,
+      result_count_first_page: null,
+      provider_total: null
+    };
+  }
+
+  const records = fetchResult.records;
+  const positiveMatches = matchResults(eligible, records, source);
+  const boundaryMatches = matchResults(boundary, records, source);
+  const matched = new Set(positiveMatches.matched_reference_ids);
+  const missing = eligible
+    .filter(item => !matched.has(item.reference_id))
+    .map(item => item.reference_id);
+
+  return {
+    case_id: benchmarkCase.id,
+    topic: benchmarkCase.topic,
+    source,
+    query_type: queryType,
+    query,
+    status: "completed",
+    eligible_positive_reference_ids: eligible.map(item => item.reference_id),
+    eligible_positive_reference_count: eligible.length,
+    retrieved_positive_reference_ids: [...matched],
+    not_retrieved_positive_reference_ids: missing,
+    retrieved_positive_reference_count: matched.size,
+    retrieval_rate_first_page: eligible.length ? Number((matched.size / eligible.length).toFixed(4)) : null,
+    boundary_probe_ids: boundary.map(item => item.reference_id),
+    boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
+    identity_conflicts: positiveMatches.identity_conflicts,
+    candidate_count_received: fetchResult.candidate_count_received,
+    candidate_count_after_year_filter: fetchResult.candidate_count_after_year_filter ?? null,
+    result_count_first_page: records.length,
+    provider_total: fetchResult.provider_total,
+    has_more: fetchResult.has_more,
+    request_url: fetchResult.request_url
+  };
+}
+
+function aggregateSummary(results, referenceSet) {
+  const summary = {};
+  for (const source of SOURCES) {
+    summary[source] = {};
+    for (const queryType of QUERY_TYPES) {
+      const rows = results.filter(item => item.source === source && item.query_type === queryType);
+      const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
+      const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
+      const failedRows = rows.filter(item => item.status !== "completed");
+      const eligibleCount = eligibleIds.size;
+      const retrievedCount = retrievedIds.size;
+      summary[source][queryType] = {
+        cases_tested: rows.length,
+        cases_with_errors: failedRows.map(item => item.case_id),
+        eligible_positive_reference_count: eligibleCount,
+        retrieved_positive_reference_count: failedRows.length ? null : retrievedCount,
+        not_retrieved_positive_reference_ids: failedRows.length
+          ? null
+          : [...eligibleIds].filter(id => !retrievedIds.has(id)),
+        retrieval_rate_first_page: failedRows.length || !eligibleCount
+          ? null
+          : Number((retrievedCount / eligibleCount).toFixed(4))
+      };
+    }
+  }
+  return summary;
+}
+
+function toMarkdown(report) {
+  const lines = [
+    "# ResearchMate known-item retrieval pilot",
+    "",
+    `Run date: ${report.generated_at}`,
+    `Reference set: ${report.reference_set_id}`,
+    `Benchmark: ${report.benchmark_id}`,
+    `Worker endpoint: ${report.worker_endpoint}`,
+    "",
+    "This tests the first visible results page for the current frontend request path. It is not an exhaustive search and does not evaluate relevance, risk of bias, or clinical evidence quality.",
+    "",
+    "| Provider | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors |",
+    "|---|---|---:|---:|---:|---|"
+  ];
+  for (const source of SOURCES) {
+    for (const queryType of QUERY_TYPES) {
+      const row = report.summary[source][queryType];
+      lines.push(`| ${source} | ${queryType} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "not scored"} | ${row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%"} | ${row.cases_with_errors.join(", ") || "none"} |`);
+    }
+  }
+  lines.push("", "## Case-level results", "");
+  lines.push("| Case | Provider | Query | Eligible | Retrieved | Not retrieved | Boundary probe | Status |");
+  lines.push("|---|---|---|---:|---:|---|---|---|");
+  for (const row of report.results) {
+    lines.push(`| ${row.case_id} | ${row.source} | ${row.query_type} | ${row.eligible_positive_reference_count} | ${row.retrieved_positive_reference_count ?? "—"} | ${(row.not_retrieved_positive_reference_ids || []).join(", ") || "—"} | ${row.boundary_probe_retrieved_ids?.join(", ") || "—"} | ${row.status} |`);
+  }
+  lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
+  return lines.join("\n");
+}
+
+export async function runRetrievalBenchmark(referenceSet, benchmark) {
+  const selectedCases = benchmark.cases.filter(testCase =>
+    referenceSet.articles.some(item => item.case_id === testCase.id)
+  );
+  const results = [];
+  const delayMs = {
+    openalex: 300,
+    pubmed: 650,
+    europepmc: 500,
+    doaj: 650
+  };
+
+  for (const source of SOURCES) {
+    for (const benchmarkCase of selectedCases) {
+      for (const queryType of QUERY_TYPES) {
+        const query = benchmarkCase[`${queryType}_query`];
+        if (!query) continue;
+        let fetchResult = null;
+        let error = "";
+        try {
+          fetchResult = await fetchSource(source, query);
+        } catch (caught) {
+          error = String(caught?.message || caught);
+        }
+        results.push(
+          summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, query, fetchResult, error)
+        );
+        await sleep(delayMs[source]);
+      }
+    }
+  }
+
+  const report = {
+    schema_version: "1.0.0",
+    audit_type: "known_item_first_page_retrieval",
+    generated_at: new Date().toISOString(),
+    reference_set_id: referenceSet.reference_set_id,
+    benchmark_id: benchmark.benchmark_id,
+    benchmark_version: benchmark.version,
+    worker_endpoint: WORKER_URL,
+    query_types: QUERY_TYPES,
+    sources: SOURCES,
+    frontend_request_model: {
+      year_from: MIN_YEAR,
+      year_to: CURRENT_YEAR,
+      sort: "year-desc",
+      exact_phrase: false,
+      open_access_only: false,
+      publication_type_filter: null,
+      display_page_size: PAGE_SIZE,
+      source_page_sizes: {
+        openalex: PAGE_SIZE,
+        pubmed: PAGE_SIZE,
+        europepmc: PAGE_SIZE,
+        doaj: DOAJ_CANDIDATE_WINDOW
+      },
+      doaj_behavior: "Fetch up to 100 relevance-ranked candidates, filter by publication year, sort locally by year descending, then take the first 20."
+    },
+    reference_eligibility: {
+      positive_references: referenceSet.articles.filter(item => item.reference_role === "positive_reference").length,
+      boundary_probes: referenceSet.articles.filter(item => item.reference_role === "boundary_probe").length,
+      eligible_by_source: Object.fromEntries(SOURCES.map(source => [
+        source,
+        referenceSet.articles.filter(item =>
+          item.reference_role === "positive_reference" &&
+          item.source_presence?.[source] === "present"
+        ).length
+      ]))
+    },
+    summary: {},
+    results
+  };
+  report.summary = aggregateSummary(results, referenceSet);
+  return report;
+}
+
+async function main() {
+  const [referenceSet, benchmark] = await Promise.all([
+    readFile(REFERENCE_PATH, "utf8").then(JSON.parse),
+    readFile(BENCHMARK_PATH, "utf8").then(JSON.parse)
+  ]);
+  const report = await runRetrievalBenchmark(referenceSet, benchmark);
+  await writeFile(REPORT_PATH, JSON.stringify(report, null, 2) + "\n", "utf8");
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, toMarkdown(report), "utf8");
+  }
+  console.log(toMarkdown(report));
+  const failed = report.results.filter(item => item.status !== "completed").length;
+  console.log(`\nRetrieval pilot saved. Query errors: ${failed}/${report.results.length}. Results are first-page-only and should be interpreted descriptively.`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
