@@ -3200,6 +3200,18 @@ async function load(isNew) {
 
   try {
     state = readForm();
+
+    // Validate Boolean syntax before any network request. Identifier lookups
+    // and short numeric strings retain their dedicated lookup handling.
+    const queryText = String(state.query || "").trim();
+    const isIdentifierQuery =
+      validDOI(normalizeDOI(queryText)) ||
+      Boolean(extractPMIDIdentifier(queryText)) ||
+      /^\d{1,5}$/.test(queryText);
+
+    if (searchModeSelect.value === "articles" && !isIdentifierQuery) {
+      parseResearchQuery(queryText, { exact: state.exact });
+    }
   } catch (error) {
     statusBox.textContent = error.message;
     return;
