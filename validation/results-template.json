@@ -62,7 +62,35 @@
       "source_record_url": "",
       "relevance_rationale": "",
       "independently_verified": false,
-      "reviewers": []
+      "reviewers": [],
+      "candidate_status": "provisional_candidate_not_yet_frozen",
+      "seed_kind": "positive_candidate",
+      "reviewer_decision": "pending",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_evidence": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     }
+  ],
+  "seed_set_status": "provisional_candidate_not_yet_frozen",
+  "seed_set_source_presence_statuses": [
+    "present",
+    "absent",
+    "not_assessed",
+    "uncertain"
   ]
 }
