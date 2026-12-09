@@ -26,13 +26,13 @@ test("retrieval denominators are provider-specific and match presence eligibilit
 });
 
 test("relevance and newest-first results remain separately recorded", () => {
-  assert.equal(report.results.openalex.year-desc.broad.retrieved, 0);
+  assert.equal(report.results.openalex["year-desc"].broad.retrieved, 0);
   assert.equal(report.results.openalex.relevance.broad.retrieved, 1);
   assert.equal(report.results.openalex.relevance.focused.retrieved, 2);
-  assert.equal(report.results.pubmed.year-desc.focused.retrieved, 1);
+  assert.equal(report.results.pubmed["year-desc"].focused.retrieved, 1);
   assert.equal(report.results.pubmed.relevance.broad.retrieved, 4);
   assert.equal(report.results.pubmed.relevance.focused.retrieved, 2);
-  assert.equal(report.results.europepmc.year-desc.focused.retrieved, 1);
+  assert.equal(report.results.europepmc["year-desc"].focused.retrieved, 1);
   assert.equal(report.results.europepmc.relevance.focused.retrieved, 1);
   assert.equal(report.results.doaj.relevance.broad.retrieved, 0);
   assert.equal(report.results.doaj.relevance.focused.retrieved, 0);
