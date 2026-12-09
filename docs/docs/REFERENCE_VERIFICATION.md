@@ -1,297 +1,262 @@
-Reference Verification Guide
+# ResearchMate AI — Reference Verification Guide
 
-A Practical Framework for Verifying Scientific References
+**Framework updated:** 9 December 2026  
+**Application source version:** `2026.12.09-r10`
 
-This document establishes a practical framework for checking the authenticity, accuracy, and relevance of scientific references used in academic research.
+This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
-The objective is to reduce fabricated citations, incorrect bibliographic information, and unsupported scientific claims when using artificial intelligence.
+ResearchMate can help locate source records, compare metadata, check a DOI against Crossref, and inspect technical link status. It does not complete every step in this guide automatically.
 
-⸻
+## 1. Why reference verification matters
 
-1. Why Reference Verification Matters
+A citation can look plausible and still contain errors:
 
-AI systems can generate convincing-looking citations that contain:
+- a publication may not exist;
+- the title may be inaccurate;
+- author names or author order may be wrong;
+- the publication year or journal may be incorrect;
+- a DOI may point to another publication;
+- an article may have a correction, retraction, or expression of concern;
+- a real publication may not support the statement for which it is cited.
 
-* Nonexistent journal articles.
-* Incorrect article titles.
-* Misidentified authors.
-* Incorrect publication years.
-* Invalid or mismatched DOIs.
-* References that exist but do not support the cited claim.
+A reference should not be accepted merely because an AI system produced it confidently or because one identifier resolves.
 
-A reference should never be considered reliable simply because an AI system generates it confidently.
+## 2. Three levels of verification
 
-Every citation must be independently checked.
+### Level 1 — Existence and source-record verification
 
-2. Three Levels of Reference Verification
-
-Level 1: Existence Verification
-
-Determine whether the referenced publication can be found in a recognized scholarly database or publisher record.
-
-Questions:
-
-* Does the publication exist?
-* Can it be located through its title or DOI?
-* Is there an identifiable publication record?
-* Is the source an original publication, correction, retraction, or another publication type?
-
-Level 2: Metadata Verification
-
-Compare the citation against authoritative metadata.
+Determine whether a publication record can be located in an identifiable scholarly source.
 
 Check:
 
-* Article title.
-* Author names.
-* Publication year.
-* Journal title.
-* Volume and issue.
-* Page numbers or article number.
-* DOI.
-* Publication type.
+- whether the publication record exists;
+- whether the title or identifier retrieves the intended record;
+- whether the source is the original article, a correction, a retraction, a preprint, or another publication type;
+- whether source-specific records point to the same publication.
 
-Differences should be recorded rather than silently corrected.
+A record returned by PubMed, OpenAlex, Europe PMC, or DOAJ is evidence that the source contains a record. It is not a scientific quality endorsement.
 
-Level 3: Evidence Verification
+### Level 2 — Bibliographic metadata verification
 
-Determine whether the publication actually supports the scientific statement being cited.
+Compare the citation with one or more traceable source records.
 
 Check:
 
-* Does the abstract support the claim?
-* Does the full text provide relevant evidence?
-* Is the cited result accurately interpreted?
-* Does the study population match the intended context?
-* Are limitations or conflicting findings being overlooked?
+- article title;
+- author names and order;
+- publication year and date;
+- journal or book title;
+- volume, issue, pages, or article number;
+- DOI;
+- PMID or PMCID when available;
+- publication type;
+- correction, retraction, or other publication-status notices.
 
-A valid reference does not automatically establish the validity of a scientific claim.
+Record differences instead of silently choosing a value. Some differences are harmless formatting variants; others may indicate that two records have been incorrectly combined.
 
-⸻
+### Level 3 — Evidence and claim verification
 
-3. Recommended Scientific Verification Sources
+Determine whether the publication supports the statement being cited.
 
-3.1 Crossref
+Check:
 
-Website: https://www.crossref.org/
+- whether the abstract and, when necessary, the full text support the claim;
+- whether the study design is suitable for the question;
+- whether the population, intervention/exposure, comparator, and outcomes match the intended context;
+- whether effect estimates and uncertainty are represented accurately;
+- whether limitations, bias, conflicts of interest, or conflicting findings are relevant;
+- whether the study is current enough for the claim.
 
-Crossref provides scholarly publication metadata through its REST API.
+A valid bibliographic record does not prove that the paper supports a scientific claim. This level requires reading and critical appraisal by the researcher.
 
-It can be used to:
+## 3. What ResearchMate currently checks
 
-* Retrieve metadata using a DOI.
-* Search publications by title.
-* Compare authors and publication dates.
-* Identify registered publication records.
+### 3.1 Source records and cross-database identity
+
+The current application searches OpenAlex, PubMed, Europe PMC, and DOAJ for article records. Crossref is used for DOI metadata checking and journal metadata discovery, not as an article-search source in the application.
+
+When combining results, ResearchMate prioritizes DOI, PMID, PMCID, and OpenAlex Work ID. A conservative title/year fallback may be used when appropriate.
+
+The application can retain and display conflicting identifier or title/year values with their source provenance. If an identity conflict or ambiguous identifier collision is present, it withholds automatic DOI verification and automatic full-text enrichment and provides source-specific record links where available.
+
+**How to act on a warning:** open each source record independently. Do not assume that a DOI, PMID, PMCID, or full-text URL from a conflicted aggregate belongs to the same article until the discrepancy is resolved.
+
+### 3.2 Author and journal metadata variations
+
+ResearchMate also stores author and journal metadata variants separately from identity-critical fields.
+
+A difference in punctuation, capitalization, diacritics, or spacing may be a formatting difference. The application normalizes some of these features before deciding whether a variation warning is needed. Other differences remain visible with the names of the sources that supplied them.
+
+These warnings are prompts for manual comparison. They are **not automatic identity-conflict findings** and do not by themselves prove that records describe different articles. Conversely, the absence of a warning is not proof that every author or journal field is complete or correct.
+
+### 3.3 DOI metadata check through Crossref
+
+When the user invokes DOI verification, ResearchMate requests the DOI record from Crossref. It checks that:
+
+1. Crossref returned a metadata record;
+2. the DOI returned by Crossref matches the DOI being checked; and
+3. the returned title matches the article title after normalization.
+
+A positive result means the DOI and title were consistent with the Crossref metadata response at the time of checking.
+
+It does **not** confirm peer-review quality, journal reputation, study validity, publication status, the contents of the paper, or support for a scientific claim.
+
+If Crossref does not return the DOI, do not automatically label the DOI invalid or the publication fabricated. DOI records may be managed by other registration agencies, including DataCite. Search the DOI through `https://doi.org/` and the relevant registration agency or publisher when needed.
+
+### 3.4 Full-text links and technical link status
+
+ResearchMate can display links found in supported metadata, including eligible links from Europe PMC, OpenAlex, and DOAJ.
+
+The link checker reports a technical outcome such as reachable, authentication required, blocked, not found, rate-limited, server error, redirect unresolved, timeout, or connection failure.
+
+A technically reachable link does not establish:
+
+- that the document is a complete article rather than an abstract or landing page;
+- that the user has permission to reuse the content;
+- that ResearchMate has read or understood the document;
+- that the article supports the intended claim.
+
+The researcher must open and inspect the document and check its licence and content.
+
+### 3.5 Open-access meaning
+
+Do not treat all open-access indicators as interchangeable:
+
+- DOAJ represents a journal's listing/status in an open-access journal directory. It does not guarantee that every article has a currently reachable full-text or PDF link.
+- PubMed's Free full text filter is an access category in PubMed; it is not, by itself, confirmation of an open licence or reuse permission.
+- OpenAlex and Europe PMC expose their own article or location metadata.
+- A link that responds technically may still require login, institutional access, or payment, and reachability does not determine licence terms.
+
+Always inspect the publisher or repository page for the licence that applies to the specific article.
+
+## 4. Recommended source services
+
+### 4.1 Crossref
+
+Website: https://www.crossref.org/  
+REST API: https://api.crossref.org/
+
+Crossref supplies bibliographic metadata deposited for works whose DOIs are registered through Crossref. It is useful for DOI metadata comparison and journal metadata discovery.
 
 Example DOI lookup:
 
-https://api.crossref.org/works/10.1038/nature12373
+`https://api.crossref.org/works/{DOI}`
 
-Important:
+A missing Crossref record does not prove that a DOI is invalid. Not every DOI is registered with Crossref.
 
-Crossref primarily verifies metadata deposited within its infrastructure. A missing record does not necessarily mean that a publication is fabricated because not every DOI is registered with Crossref.
+### 4.2 PubMed / NCBI
 
-3.2 PubMed
+Website: https://pubmed.ncbi.nlm.nih.gov/  
+E-utilities documentation: https://www.ncbi.nlm.nih.gov/books/NBK25501/
 
-Website: https://pubmed.ncbi.nlm.nih.gov/
+PubMed supports biomedical literature discovery and provides PMID-based records, abstracts, and metadata. Database indexing is not a quality ranking.
 
-PubMed is an important resource for biomedical and life sciences literature.
+### 4.3 Europe PMC
 
-It can be used to:
+Website: https://europepmc.org/  
+REST API: https://europepmc.org/RestfulWebService
 
-* Search biomedical publications.
-* Identify PMID records.
-* Retrieve publication metadata.
-* Explore abstracts and related publications.
+Europe PMC supports biomedical and life-sciences literature discovery, identifier lookups, metadata retrieval, and access to available full-text records.
 
-Official API documentation:
+### 4.4 OpenAlex
 
-https://www.ncbi.nlm.nih.gov/books/NBK25501/
+Website: https://openalex.org/  
+API documentation: https://docs.openalex.org/
 
-Important:
+OpenAlex provides an open scholarly works catalogue and metadata. Search coverage and completeness depend on the records and metadata available in its service.
 
-A PubMed record does not automatically mean that an article is high quality or methodologically reliable.
+### 4.5 Directory of Open Access Journals (DOAJ)
 
-3.3 Europe PMC
+Website: https://doaj.org/  
+API documentation: https://doaj.org/api/v2/docs
 
-Website: https://europepmc.org/
+DOAJ is a directory of open-access journals and associated article metadata. A journal listing should not be interpreted as a guarantee that every individual article URL works or that an article's content supports a particular claim.
 
-Europe PMC provides access to biomedical and life sciences publications.
+## 5. Practical DOI verification workflow
 
-It can support:
+1. Copy the DOI exactly from the reference or source record.
+2. Check its syntax and resolve it through https://doi.org/.
+3. Retrieve metadata from the DOI registration agency. For Crossref-registered DOIs, use Crossref's REST API or the ResearchMate DOI check.
+4. Compare the DOI, title, authors, journal, and publication date against the intended article.
+5. If Crossref has no record, consider another registration agency rather than assuming the DOI is invalid.
+6. Open the publisher or repository record and investigate inconsistencies.
+7. Check publication status, corrections, and retractions.
+8. Record what was checked, from which source, and on what date.
 
-* Literature discovery.
-* DOI and PMID searches.
-* Publication metadata retrieval.
-* Access to available abstracts and full-text records.
-* Exploration of references and citation relationships.
+A resolving DOI proves neither scientific reliability nor evidential support.
 
-Official API documentation:
+## 6. Suggested verification outcome labels
 
-https://europepmc.org/RestfulWebService
+These labels are a **manual documentation framework**. They should not be interpreted as a claim that the current application automatically assigns every status below.
 
-⸻
+| Label | Meaning |
+|---|---|
+| RECORD LOCATED | A traceable record was found in the checked source |
+| METADATA CONSISTENT | The bibliographic fields that were actually checked are consistent |
+| METADATA VARIATION | One or more metadata fields differ and need review |
+| IDENTITY CONFLICT | Identifiers or identity-critical metadata point to different records or cannot be safely reconciled |
+| NOT LOCATED IN CHECKED SOURCES | The record was not found using the documented search methods; this does not prove fabrication |
+| DOI NOT FOUND IN CROSSREF | Crossref did not return the DOI; another registration agency may hold it |
+| ACCESS LINK REACHABLE | The tested URL returned a reachability response; its content and licence have not thereby been verified |
+| EVIDENCE NOT APPRAISED | The article exists, but its content has not yet been evaluated against the cited claim |
+| NEEDS MANUAL REVIEW | Available information is incomplete, inconsistent, or insufficient |
 
-4. DOI Verification Workflow
+Do not use the word “verified” without stating what was checked and which source supplied the evidence.
 
-A Digital Object Identifier (DOI) is a persistent identifier assigned to a digital publication or other scholarly object.
+## 7. Common verification errors
 
-Recommended workflow:
+Avoid:
 
-1. Obtain the DOI from the cited reference.
-2. Check whether it resolves through https://doi.org/.
-3. Retrieve metadata from the DOI registration agency.
-4. Compare the retrieved metadata with the citation.
-5. Investigate any inconsistencies.
-6. Record the verification result.
+1. assuming every DOI must be registered with Crossref;
+2. treating a working DOI link as proof of citation accuracy;
+3. treating PubMed or DOAJ indexing as a scientific quality ranking;
+4. treating a journal-level open-access status as proof of an article-level PDF;
+5. treating an HTTP response as confirmation that the full article was read;
+6. treating an abstract as equivalent to full-text appraisal;
+7. overlooking corrections, retractions, and expressions of concern;
+8. ignoring conflicting identifiers or metadata from different source records;
+9. using a real publication to support a claim it does not actually address;
+10. accepting an AI-generated reference without independent source checking.
 
-For Crossref-registered DOIs, metadata can be retrieved using:
+## 8. Suggested verification record
 
-https://api.crossref.org/works/{DOI}
+For a manuscript, abstract, symposium submission, or systematic review, maintain a record such as:
 
-Note:
+| Field | What to record |
+|---|---|
+| Reference key | A local identifier for the citation |
+| Article title | Title as shown in the original source |
+| Authors | Names and order as shown in the source |
+| Publication date/year | Date and year, noting online/print differences when relevant |
+| Journal/source | Journal or repository/publisher |
+| DOI | DOI and registration agency checked |
+| PMID/PMCID | PubMed identifiers, if available |
+| Source record URLs | Direct links to each source used |
+| Verification checks | Which identifiers and metadata fields were compared |
+| Conflict notes | Differences and how they were resolved |
+| Article status | Corrections, retraction, or other notices checked |
+| Access and licence | URL status and article-level licence, checked separately |
+| Evidence appraisal | Whether the full text was read and how it supports the claim |
+| Checked date | Date of verification |
+| Reviewer notes | Remaining uncertainty or manual observations |
 
-Not all DOIs are registered with Crossref. Other registration agencies, including DataCite, may be responsible for their metadata.
+Unavailable information should remain explicitly marked as unavailable. Do not fill missing fields by guessing.
 
-A resolving DOI alone does not prove that the citation is accurate or that the research findings are reliable.
+## 9. Research integrity commitment
 
-⸻
+- References must be traceable to source records.
+- Metadata variants and conflicts should be visible, not silently overwritten.
+- Automated checks must be described according to what they actually inspect.
+- Database inclusion, DOI registration, and URL reachability are not scientific quality measures.
+- Scientific claims must be checked against the original evidence.
+- Researchers remain responsible for citation accuracy, critical appraisal, and ethical use of sources.
 
-5. Reference Verification Checklist
+## 10. Privacy
 
-Use this checklist when evaluating a scientific reference.
+Search queries are transmitted to external database services. Do not enter patient names, medical record numbers, dates of birth, identifiable case details, confidential clinical information, credentials, or unpublished sensitive information.
 
-Verification item	What to check
-Publication existence	A traceable publication record exists
-Article title	Matches the original record
-Authors	Names and order are consistent
-Publication year	Matches the source record
-Journal	Correct journal identification
-DOI	Resolves to the intended publication
-Abstract	Relevant to the research question
-Full text	Supports the intended interpretation when accessible
-Publication status	Check for corrections or retractions where possible
-Scientific relevance	Supports the actual statement being cited
+---
 
-Do not mark an item as verified when the relevant information has not been checked.
-
-⸻
-
-6. Verification Status Classification
-
-ResearchMate AI proposes the following status categories.
-
-VERIFIED
-
-The publication record has been located and the checked metadata is consistent with the authoritative source.
-
-METADATA MISMATCH
-
-A publication exists, but one or more citation details differ from the authoritative record.
-
-NOT FOUND
-
-The publication could not be located using the available search methods.
-
-This status does not prove that the publication is fabricated.
-
-NEEDS MANUAL REVIEW
-
-The available metadata is incomplete, conflicting, or insufficient to establish the publication’s identity or relevance.
-
-EVIDENCE NOT CONFIRMED
-
-The publication exists, but the available evidence does not establish that it supports the cited scientific claim.
-
-These categories describe verification outcomes, not a journal quality ranking.
-
-⸻
-
-7. Common Reference Verification Errors
-
-Avoid these mistakes:
-
-1. Assuming every DOI is registered with Crossref.
-2. Treating a working DOI link as proof of scientific validity.
-3. Assuming every PubMed-indexed article has high methodological quality.
-4. Treating an abstract as equivalent to full-text verification.
-5. Ignoring corrections and retraction notices.
-6. Accepting AI-generated references without independent checking.
-7. Using a real publication to support a claim it does not actually address.
-
-⸻
-
-8. How AI Should Assist Reference Verification
-
-AI may assist with:
-
-* Extracting bibliographic details.
-* Identifying missing citation fields.
-* Comparing citation metadata.
-* Organizing verification results.
-* Identifying possible inconsistencies.
-* Summarizing accessible scientific evidence.
-
-AI must not:
-
-* Invent missing DOI numbers.
-* Create fictional authors or journal titles.
-* Claim that an article has been verified without checking a source.
-* Present an inaccessible full text as if it had been reviewed.
-* Label a publication scientifically reliable solely because it exists in a database.
-
-Every verification result should retain a traceable source.
-
-⸻
-
-9. Proposed Reference Verification Record
-
-ResearchMate AI intends to use a structured verification record containing:
-
-Field	Description
-Reference ID	Internal reference identifier
-Article title	Publication title
-Authors	Listed authors
-Publication year	Year of publication
-Journal	Journal name
-DOI	Digital Object Identifier
-PMID	PubMed identifier, if available
-Verification source	Database used
-Metadata status	Verification outcome
-Evidence status	Whether the cited claim is supported
-Checked date	Date of verification
-Reviewer notes	Additional observations
-
-Missing information must remain explicitly marked as unavailable rather than being generated by AI.
-
-⸻
-
-10. Research Integrity Commitment
-
-ResearchMate AI follows these commitments:
-
-* Scientific references must be traceable.
-* Metadata must not be fabricated.
-* Verification limitations must be disclosed.
-* Scientific claims must be evaluated against their original evidence.
-* Researchers remain responsible for the accuracy of their citations.
-* AI-generated outputs require human review.
-
-⸻
-
-Official Documentation
-
-* Crossref REST API
-* NCBI E-utilities
-* PubMed
-* Europe PMC REST API
-* DOI Foundation
-
-⸻
-
-Document status: Initial verification framework.
-
-Project: ResearchMate AI
-
-Maintained by: Iqbal Ibrahim
+**Document status:** Practical verification framework; some checks are manual and are not automatically performed by ResearchMate AI.  
+**Project:** ResearchMate AI  
+**Maintained by:** Iqbal Ibrahim
