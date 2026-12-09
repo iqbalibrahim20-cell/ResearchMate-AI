@@ -8,7 +8,8 @@ import {
   validateEuropePmcIdentity,
   buildEuropePmcIdentityLookup,
   buildEuropePmcRecordUrl,
-  findConflictingStrongIdentifierFields
+  findConflictingStrongIdentifierFields,
+  extractPubMedIdentifier
 } from "../research-query-engine.mjs";
 
 test("nested Boolean parentheses are preserved", () => {
@@ -206,6 +207,15 @@ test("Europe PMC identity requires every known shared identifier to agree", () =
     ).reason,
     "pmid_mismatch"
   );
+});
+
+test("PubMed identifier extraction accepts explicit and numeric PMID values", () => {
+  assert.equal(extractPubMedIdentifier("12345678"), "12345678");
+  assert.equal(extractPubMedIdentifier("PMID:12345678"), "12345678");
+  assert.equal(extractPubMedIdentifier(" pmid: 0012345678 "), "12345678");
+  assert.equal(extractPubMedIdentifier("12345"), "");
+  assert.equal(extractPubMedIdentifier("not a PMID"), "");
+  assert.equal(extractPubMedIdentifier("10.1234/example"), "");
 });
 
 test("invalid DOI strings are not treated as strong identifiers", () => {
