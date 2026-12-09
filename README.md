@@ -155,6 +155,7 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 - [Known-item reference articles for retrieval testing (20 references across 5 topics; provisional, not a search restriction)](validation/known-item-reference-set-v1.json)
 - [Provider presence audit script](validation/audit-reference-presence.mjs)
 - [Provider presence audit workflow](.github/workflows/known-item-presence-audit.yml)
+- [First-page retrieval sort comparison results](validation/provider-retrieval-sort-comparison-2026-12-09.json)
 - [Known-item first-page retrieval pilot](validation/run-known-item-retrieval.mjs)
 - [First-page retrieval pilot workflow](.github/workflows/known-item-retrieval-pilot.yml)
 - [Validation results template](validation/results-template.json)

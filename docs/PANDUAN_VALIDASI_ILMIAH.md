@@ -185,3 +185,16 @@ Uji meniru konfigurasi halaman pertama saat ini: tahun 2010–tahun berjalan, ur
 Pencocokan known-item membutuhkan DOI atau PMID yang sama persis dan tidak bertentangan dengan identifier kuat lain. Judul/tahun tanpa identifier tidak cukup. Denominator hanya memuat `positive_reference` yang `present` pada provider; boundary probe, `absent`, `uncertain`, dan `not_assessed` dikeluarkan. Request yang gagal menghasilkan status error dan nilai metrik `not scored`, bukan nol atau daftar miss palsu.
 
 Uji ini hanya memeriksa halaman pertama per query dan bukan pencarian exhaustive. Retrieval rate bukan precision, recall absolut, mutu metodologi, atau penilaian klinis. Laporkan hasil per topik dan per provider; hindari satu skor agregat tanpa adjudikasi reviewer. Dengan hanya tiga positive reference yang eligible pada DOAJ, hasil DOAJ harus diperlakukan sebagai deskriptif saja.
+
+
+### Interpretasi hasil retrieval sort terbaru vs relevance
+
+Perbandingan 9 Desember 2026 menjalankan 80 kombinasi (lima topik, broad/focused, empat provider, dua mode sort) dan seluruhnya selesai tanpa error/incomplete.
+
+Temuan deskriptif: relevance meningkatkan artikel acuan yang tampil pada halaman pertama OpenAlex (broad 1/19; focused 2/19) dan PubMed (broad 4/19; focused 2/19) dibanding year-desc (OpenAlex 0/19 dan 0/19; PubMed 0/19 dan 1/19). Europe PMC tidak berbeda (broad 0/18; focused 1/18 pada kedua mode). DOAJ tidak menemukan artikel positif dari denominator tiga artikel; sampel terlalu kecil untuk klaim performa.
+
+Satu boundary probe NUTR-03-R05 muncul di PubMed relevance pada peringkat 15 dan 20 untuk query broad dan focused. Karena artikel ini membahas suplementasi besi pada wanita hamil dengan status besi normal, bukan referensi positif anemia defisiensi besi, artikel tersebut tetap tidak dihitung sebagai hit positif. 
+
+Hasil lengkap dan rincian tiap kandidat tersedia sebagai artifact GitHub Actions [run #4](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48224705928); ringkasan permanen: `validation/provider-retrieval-sort-comparison-2026-12-09.json`.
+
+Angka ini adalah retrieval halaman pertama, bukan recall seluruh database. Jangan menyimpulkan kualitas global ResearchMate dari lima topik dan reference set yang belum diadjudikasi reviewer. Langkah berikutnya adalah review relevansi artikel acuan dan audit query topic-mapping sebelum memperluas uji.

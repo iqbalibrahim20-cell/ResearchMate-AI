@@ -90,3 +90,21 @@ Artikel acuan hanya dihitung ditemukan bila DOI atau PMID cocok secara persis ta
 Laporan per query disimpan sebagai artifact `known-item-first-page-retrieval-pilot` selama 30 hari dan ringkasan tampil pada tab GitHub Actions. JSON juga menyimpan judul, tahun, DOI, PMID, dan tautan dari setiap kandidat di halaman pertama agar reviewer dapat memeriksa mengapa artikel acuan tidak muncul. File JSON lokal workflow adalah `validation/known-item-retrieval-results-latest.json`; hasil yang telah ditinjau dapat diarsipkan dengan tanggal run tersendiri.
 
 **Interpretasi:** uji ini mengukur apakah artikel acuan yang sudah diketahui muncul pada halaman pertama untuk query tertentu. Ini bukan exhaustive search, bukan recall absolut seluruh literatur, bukan uji relevansi, bukan appraisal metodologi, dan bukan validasi kesimpulan klinis. Hasil per topik memiliki sampel kecil; jangan merangkum sebagai satu skor kualitas global. DOAJ saat ini hanya memiliki tiga artikel positif yang eligible, sehingga angka retrieval DOAJ hanya deskriptif dan tidak layak dijadikan klaim performa.
+
+
+## Hasil perbandingan retrieval: terbaru vs relevance (9 Desember 2026)
+
+Workflow [run #4](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48224705928) selesai dengan 80/80 kombinasi query-provider-sort berhasil, tanpa error dan tanpa pagination yang belum selesai. Laporan lengkap dengan 20 kandidat pertama per query ada pada artifact workflow, sedangkan ringkasan permanen disimpan di `provider-retrieval-sort-comparison-2026-12-09.json`.
+
+| Provider | Eligible positive refs | Year-desc broad | Year-desc focused | Relevance broad | Relevance focused |
+|---|---:|---:|---:|---:|---:|
+| OpenAlex | 19 | 0/19 | 0/19 | 1/19 | 2/19 |
+| PubMed | 19 | 0/19 | 1/19 | 4/19 | 2/19 |
+| Europe PMC | 18 | 0/18 | 1/18 | 0/18 | 1/18 |
+| DOAJ | 3 | 0/3 | 0/3 | 0/3 | 0/3 |
+
+**Temuan utama:** pengurutan relevance meningkatkan known-item retrieval halaman pertama pada OpenAlex dan PubMed dibanding urutan terbaru dalam pengujian kecil ini. Europe PMC tidak berubah; DOAJ tidak menemukan artikel acuan positif pada halaman pertama, tetapi denominator DOAJ hanya tiga artikel sehingga tidak boleh menjadi klaim performa.
+
+Pada PubMed relevance, boundary probe NUTR-03-R05 muncul pada peringkat 15 (broad) dan 20 (focused). Ini bukan artikel positif untuk anemia defisiensi besi karena topiknya suplementasi pada wanita hamil dengan status besi normal; karena itu dikeluarkan dari skor positif. Kemunculan boundary probe adalah informasi berguna untuk reviewer, bukan hit positif.
+
+Seluruh angka ini hanya menunjukkan keberadaan artikel acuan di 20 hasil pertama dari query yang diuji. Tidak ditemukannya artikel pada halaman pertama tidak membuktikan artikel tidak ada di provider atau tidak akan ditemukan pada halaman berikutnya. Query, lima topik, dan reference set masih memerlukan adjudikasi manusia sebelum perbandingan lebih luas.

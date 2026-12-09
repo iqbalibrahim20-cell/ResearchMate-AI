@@ -1,0 +1,273 @@
+{
+  "schema_version": "1.0.0",
+  "audit_id": "RESEARCHMATE-FIRST-PAGE-RETRIEVAL-SORT-COMPARISON-2026-12-09-RUN-4",
+  "audited_at": "2026-12-09T04:00:58Z",
+  "workflow_run_url": "https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48224705928",
+  "artifact": {
+    "name": "known-item-first-page-retrieval-pilot",
+    "artifact_id": 16246872788,
+    "expires_at": "2027-01-08T04:00:57Z"
+  },
+  "reference_set": {
+    "reference_set_id": "RESEARCHMATE-KNOWN-ITEM-REFERENCE-V1",
+    "total_articles": 20,
+    "positive_references": 19,
+    "boundary_probes": 1,
+    "status": "provisional_not_human_adjudicated",
+    "eligible_positive_denominator": {
+      "openalex": 19,
+      "pubmed": 19,
+      "europepmc": 18,
+      "doaj": 3
+    }
+  },
+  "test_design": {
+    "cases": [
+      "NUTR-01",
+      "NUTR-02",
+      "NUTR-03",
+      "NUTR-04",
+      "NUTR-05"
+    ],
+    "query_modes": [
+      "broad",
+      "focused"
+    ],
+    "sort_modes": [
+      "year-desc",
+      "relevance"
+    ],
+    "providers": [
+      "openalex",
+      "pubmed",
+      "europepmc",
+      "doaj"
+    ],
+    "expected_runs": 80,
+    "completed_runs": 80,
+    "errors": 0,
+    "incomplete": 0,
+    "exact_identifier_matching": [
+      "DOI",
+      "PMID"
+    ],
+    "retrieval_window": "First 20 unique records visible after frontend year filtering and deduplication",
+    "year_range": "2010–2026 UTC",
+    "mode_notes": {
+      "year-desc": "Newest-first. DOAJ takes up to 100 relevance-ranked candidates, filters years, deduplicates and sorts newest-first.",
+      "relevance": "Uses provider relevance/default order. Additional cursor pages are requested when year filtering or deduplication leaves fewer than 20 unique visible records."
+    },
+    "limitations": [
+      "Only five of the 20 benchmark topics have reference articles in the current provisional reference set.",
+      "Measures first-page known-item retrieval, not exhaustive recall across an entire database.",
+      "Does not assess relevance of every result, methodological quality, risk of bias or clinical conclusions.",
+      "References remain provisional and require human review/adjudication.",
+      "A provider-specific result is descriptive; do not treat it as a global app-quality score."
+    ]
+  },
+  "results": {
+    "openalex": {
+      "denominator": 19,
+      "year-desc": {
+        "broad": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        },
+        "focused": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        }
+      },
+      "relevance": {
+        "broad": {
+          "retrieved": 1,
+          "rate": 0.0526,
+          "references": [
+            {
+              "reference_id": "NUTR-01-R01",
+              "case_id": "NUTR-01",
+              "rank": 18
+            }
+          ]
+        },
+        "focused": {
+          "retrieved": 2,
+          "rate": 0.1053,
+          "references": [
+            {
+              "reference_id": "NUTR-01-R01",
+              "case_id": "NUTR-01",
+              "rank": 8
+            },
+            {
+              "reference_id": "NUTR-03-R04",
+              "case_id": "NUTR-03",
+              "rank": 12
+            }
+          ]
+        }
+      }
+    },
+    "pubmed": {
+      "denominator": 19,
+      "year-desc": {
+        "broad": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        },
+        "focused": {
+          "retrieved": 1,
+          "rate": 0.0526,
+          "references": [
+            {
+              "reference_id": "NUTR-03-R03",
+              "case_id": "NUTR-03",
+              "rank": 15
+            }
+          ]
+        }
+      },
+      "relevance": {
+        "broad": {
+          "retrieved": 4,
+          "rate": 0.2105,
+          "references": [
+            {
+              "reference_id": "NUTR-01-R02",
+              "case_id": "NUTR-01",
+              "rank": 3
+            },
+            {
+              "reference_id": "NUTR-01-R01",
+              "case_id": "NUTR-01",
+              "rank": 17
+            },
+            {
+              "reference_id": "NUTR-03-R04",
+              "case_id": "NUTR-03",
+              "rank": 10
+            },
+            {
+              "reference_id": "NUTR-03-R02",
+              "case_id": "NUTR-03",
+              "rank": 16
+            }
+          ]
+        },
+        "focused": {
+          "retrieved": 2,
+          "rate": 0.1053,
+          "references": [
+            {
+              "reference_id": "NUTR-01-R02",
+              "case_id": "NUTR-01",
+              "rank": 6
+            },
+            {
+              "reference_id": "NUTR-03-R04",
+              "case_id": "NUTR-03",
+              "rank": 14
+            }
+          ]
+        }
+      },
+      "boundary_probe": {
+        "reference_id": "NUTR-03-R05",
+        "description": "Iron supplements in pregnant women with normal iron status; not a positive iron-deficiency-anemia reference.",
+        "retrieved_in": [
+          {
+            "sort": "relevance",
+            "query": "broad",
+            "case_id": "NUTR-03",
+            "rank": 15
+          },
+          {
+            "sort": "relevance",
+            "query": "focused",
+            "case_id": "NUTR-03",
+            "rank": 20
+          }
+        ],
+        "scoring": "Excluded from positive known-item retrieval numerator and denominator."
+      }
+    },
+    "europepmc": {
+      "denominator": 18,
+      "year-desc": {
+        "broad": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        },
+        "focused": {
+          "retrieved": 1,
+          "rate": 0.0556,
+          "references": [
+            {
+              "reference_id": "NUTR-03-R03",
+              "case_id": "NUTR-03",
+              "rank": 2
+            }
+          ]
+        }
+      },
+      "relevance": {
+        "broad": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        },
+        "focused": {
+          "retrieved": 1,
+          "rate": 0.0556,
+          "references": [
+            {
+              "reference_id": "NUTR-03-R03",
+              "case_id": "NUTR-03",
+              "rank": 2
+            }
+          ]
+        }
+      }
+    },
+    "doaj": {
+      "denominator": 3,
+      "year-desc": {
+        "broad": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        },
+        "focused": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        }
+      },
+      "relevance": {
+        "broad": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        },
+        "focused": {
+          "retrieved": 0,
+          "rate": 0,
+          "references": []
+        }
+      },
+      "interpretation": "Only three positive references are eligible in DOAJ. These small-denominator descriptive findings do not support a reliable DOAJ performance claim."
+    }
+  },
+  "interpretation": [
+    "Relevance ordering retrieved more known positive references than year-desc for OpenAlex and PubMed in this small pilot. OpenAlex rose from 0/19 to 1/19 broad and 2/19 focused; PubMed rose from 0/19 and 1/19 year-desc to 4/19 broad and 2/19 focused under relevance.",
+    "Europe PMC results were unchanged across sort modes in this pilot: one NUTR-03-R03 match in the focused query at rank 2.",
+    "DOAJ retrieved none of the three eligible positive references in the first page under either mode. The eligible reference count is too small for a performance conclusion.",
+    "PubMed relevance also surfaced the boundary probe NUTR-03-R05 at ranks 15 and 20 for broad and focused NUTR-03. It must remain outside positive scoring, but it demonstrates that query results can include a conceptually adjacent non-positive article.",
+    "This is not absolute database recall: a positive reference not found among the first 20 visible records may still occur on later pages, and first-page retrieval depends on query wording and sort ranking."
+  ],
+  "next_scientific_step": "Reviewer-adjudicate the reference set and inspect per-case candidate titles. Then improve query construction/topic mapping and repeat on a larger reference set before publishing any comparative performance claim."
+}
