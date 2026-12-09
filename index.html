@@ -523,7 +523,7 @@
 </footer>
 
 <script type="module">
-import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl } from "./research-query-engine.mjs";
+import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields } from "./research-query-engine.mjs";
 
 "use strict";
 
@@ -1670,14 +1670,7 @@ function allNormalizedIdentityValues(article, field) {
 }
 
 function conflictingIdentifierFields(a, b) {
-  const fields = ["doi", "pmid", "pmcid", "openAlexId"];
-  return fields.filter(field => {
-    const left = allNormalizedIdentityValues(a, field);
-    const right = allNormalizedIdentityValues(b, field);
-
-    if (!left.size || !right.size) return false;
-    return [...left].some(value => [...right].some(other => value !== other));
-  });
+  return findConflictingStrongIdentifierFields(a, b);
 }
 
 function indexedMatches(keys) {
@@ -1942,6 +1935,19 @@ function addUniqueArticles(raw, source) {
 
     if (strongMatches.size === 1) {
       const existing = [...strongMatches][0];
+      const conflictingFields = conflictingIdentifierFields(existing, article);
+
+      if (conflictingFields.length) {
+        const note =
+          "Rekaman berbagi sebagian identifier, tetapi identifier kuat lain berbeda (" +
+          conflictingFields.map(field => field.toUpperCase()).join(", ") +
+          "). Penggabungan otomatis dibatalkan; periksa rekaman sumber.";
+        addIdentityCollisionNote(existing, note);
+        addIdentityCollisionNote(article, note);
+        storeNewArticle(article, allKeys);
+        continue;
+      }
+
       mergeArticle(existing, article);
       registerArticleKeys(existing, [
         ...articleIdentifierKeys(existing),
