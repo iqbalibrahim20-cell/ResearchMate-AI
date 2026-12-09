@@ -58,3 +58,18 @@ Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul 
 ## Ruang lingkup
 
 Hasil validasi hanya berlaku untuk benchmark, tanggal, build, konfigurasi, dan sumber yang benar-benar diuji. Hasil tidak membuktikan recall absolut, kelengkapan seluruh literatur, mutu metodologi artikel, atau validitas kesimpulan klinis.
+
+
+## Hasil audit keterindeksan provider (9 Desember 2026)
+
+Workflow audit provider berhasil dijalankan: [run #1](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527).
+
+| Provider | Present (20 total) | Absent | Uncertain | Positive references eligible for retrieval test |
+|---|---:|---:|---:|---:|
+| OpenAlex | 20 | 0 | 0 | 19 |
+| Europe PMC | 19 | 0 | 1 | 18 |
+| DOAJ | 4 | 15 | 1 | 3 |
+
+Angka pada tiga kolom status mencakup 19 `positive_reference` dan satu `boundary_probe`. Boundary probe NUTR-03-R05 ditemukan di ketiga provider, tetapi harus dikeluarkan dari denominator penilaian retrieval positif. Europe PMC NUTR-03-R02 tetap `uncertain` karena request mengalami gangguan jaringan; DOAJ NUTR-02-R02 tetap `uncertain` karena DOI belum terverifikasi. Keduanya bukan hasil `absent`.
+
+Hasil lengkap dan status per artikel: [provider-presence-audit-2026-12-09.json](provider-presence-audit-2026-12-09.json). Audit ini mengukur keterindeksan artikel acuan, bukan keberhasilan query pengguna atau recall ResearchMate. Hanya artikel positif yang berstatus `present` pada provider terkait boleh menjadi denominator uji retrieval berikutnya. Dengan tiga artikel positif yang memenuhi syarat, DOAJ belum layak diberi skor retrieval tersendiri.

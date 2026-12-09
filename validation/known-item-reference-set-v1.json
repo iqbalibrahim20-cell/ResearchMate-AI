@@ -18,8 +18,8 @@
       "not_assessed": "No provider-specific presence check has yet been performed.",
       "uncertain": "A lookup was attempted but the result is ambiguous, incomplete, or cannot establish presence/absence."
     },
-    "current_baseline": "All 20 reference articles are confirmed present in PubMed because their PubMed records were independently checked. OpenAlex, Europe PMC, and DOAJ have not been checked in this pilot. A PMCID alone must not be treated as proof that ResearchMate's Europe PMC integration retrieves the record.",
-    "scoring_rule": "Calculate a source-specific known-item reference retrieval rate only over reference articles with source_presence[provider] === 'present'. Articles marked absent are outside that provider's denominator. not_assessed and uncertain articles are unresolved and must not be counted as retrieval misses. If too few references are confirmed present, do not publish a provider-specific score."
+    "current_baseline": "Provider-specific indexing audit was completed on 2026-12-09. Across all 20 references (including one boundary probe): OpenAlex 20 present; Europe PMC 19 present and 1 uncertain due to a transient lookup failure; DOAJ 4 present, 15 absent in the DOAJ article index, and 1 uncertain because the reference has no verified DOI. PubMed remains present for all 20. For positive-reference retrieval testing, exclude the boundary probe: 19 OpenAlex-eligible, 18 Europe PMC-eligible, and only 3 DOAJ-eligible known items. See validation/provider-presence-audit-2026-12-09.json.",
+    "scoring_rule": "For a provider-specific known-item retrieval rate, use only positive_reference rows with source_presence[provider] === 'present' as the denominator. Boundary probes are excluded. Provider-absent records are outside the denominator; uncertain and not_assessed records are unresolved and must not be counted as retrieval misses. Current eligible positive references: OpenAlex 19, Europe PMC 18, DOAJ 3. The DOAJ set is too small for a meaningful provider-specific score. A presence audit is not itself a retrieval test; later run the app query benchmark against each eligible source and record which known items were actually retrieved. Do not publish a provider-specific score when its eligible reference set is too small or not reviewer-adjudicated."
   },
   "reviewer_workflow": [
     "Review the benchmark question scope and expected concepts for each test case.",
@@ -48,22 +48,22 @@
       "doi_resolver_url": "https://doi.org/10.1016/j.jand.2019.04.002",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:31201104?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/31201104/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A31201104%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.jand.2019.04.002?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -84,22 +84,22 @@
       "doi_resolver_url": "https://doi.org/10.1016/j.advnut.2024.100330",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:39481539?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39481539/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39481539%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.advnut.2024.100330?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -120,22 +120,22 @@
       "doi_resolver_url": "https://doi.org/10.1038/s41591-024-03356-1",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:39972237?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39972237/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39972237%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1038%2Fs41591-024-03356-1?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -156,22 +156,22 @@
       "doi_resolver_url": "https://doi.org/10.3389/fendo.2025.1512493",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "present"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:40458173?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/40458173/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A40458173%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.3389%2Ffendo.2025.1512493?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -192,22 +192,22 @@
       "doi_resolver_url": "https://doi.org/10.3390/healthcare14162593",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:42651362?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/42651362/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A42651362%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.3390%2Fhealthcare14162593?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -228,22 +228,22 @@
       "doi_resolver_url": "https://doi.org/10.1111/1471-0528.17222",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:35596262?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/35596262/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A35596262%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1111%2F1471-0528.17222?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -264,22 +264,22 @@
       "doi_resolver_url": null,
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "uncertain"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:38013011?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/38013011/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A38013011%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/bibjson.title.exact%3A%22Association%20between%20calcium%20supplementation%20and%20gestational%20hypertension%2C%20and%20preeclampsia%3A%20A%20Meta-analysis%20of%2026%20randomized%20controlled%20trials%22?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -300,22 +300,22 @@
       "doi_resolver_url": "https://doi.org/10.1016/j.preghy.2024.101174",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:39608269?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39608269/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39608269%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.preghy.2024.101174?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -336,22 +336,22 @@
       "doi_resolver_url": "https://doi.org/10.1002/14651858.CD004736.pub6",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:39145520?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39145520/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39145520%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1002%2F14651858.CD004736.pub6?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -372,22 +372,22 @@
       "doi_resolver_url": "https://doi.org/10.1001/jama.2024.13546",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "uncertain",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:39163033?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39163033/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39163033%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1001%2Fjama.2024.13546?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -408,22 +408,22 @@
       "doi_resolver_url": "https://doi.org/10.1001/jamanetworkopen.2026.30657",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:42776532?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/42776532/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A42776532%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1001%2Fjamanetworkopen.2026.30657?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -444,22 +444,22 @@
       "doi_resolver_url": "https://doi.org/10.1055/s-0041-1740003",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:34839481?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/34839481/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A34839481%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1055%2Fs-0041-1740003?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -480,22 +480,22 @@
       "doi_resolver_url": "https://doi.org/10.1111/aogs.14607",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "present"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:37403900?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/37403900/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A37403900%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1111%2Faogs.14607?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -516,22 +516,22 @@
       "doi_resolver_url": "https://doi.org/10.1002/jcsm.12383",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "present"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:30920778?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/30920778/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A30920778%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1002%2Fjcsm.12383?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -552,22 +552,22 @@
       "doi_resolver_url": "https://doi.org/10.1016/j.clnu.2021.01.009",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:33487504?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/33487504/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A33487504%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.clnu.2021.01.009?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -588,22 +588,22 @@
       "doi_resolver_url": "https://doi.org/10.3389/fnut.2024.1438158",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "present"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:39703335?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39703335/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A39703335%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.3389%2Ffnut.2024.1438158?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -624,22 +624,22 @@
       "doi_resolver_url": "https://doi.org/10.1016/j.clnu.2023.07.011",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:37517372?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/37517372/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A37517372%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.clnu.2023.07.011?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -660,22 +660,22 @@
       "doi_resolver_url": "https://doi.org/10.1016/S0140-6736(22)02469-2",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:36708732?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/36708732/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A36708732%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2FS0140-6736(22)02469-2?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -696,22 +696,22 @@
       "doi_resolver_url": "https://doi.org/10.1001/jama.2025.9110",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:40495743?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/40495743/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A40495743%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1001%2Fjama.2025.9110?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     },
@@ -732,24 +732,107 @@
       "doi_resolver_url": "https://doi.org/10.1016/j.clnu.2026.106665",
       "reviewer_decision": "pending",
       "source_presence": {
-        "openalex": "not_assessed",
+        "openalex": "present",
         "pubmed": "present",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_evidence": {
-        "openalex": null,
+        "openalex": "https://api.openalex.org/works/pmid:42048978?select=id%2Cids%2Cdoi%2Cdisplay_name%2Cpublication_year",
         "pubmed": "https://pubmed.ncbi.nlm.nih.gov/42048978/",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A42048978%20AND%20SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.clnu.2026.106665?page=1&pageSize=10"
       },
       "source_presence_checked_at": {
-        "openalex": null,
+        "openalex": "2026-12-09",
         "pubmed": "2026-12-09",
-        "europepmc": null,
-        "doaj": null
+        "europepmc": "2026-12-09",
+        "doaj": "2026-12-09"
       },
       "review_status": "provisional_reference_not_yet_frozen"
     }
-  ]
+  ],
+  "provider_presence_audit": {
+    "audit_id": "RESEARCHMATE-PROVIDER-PRESENCE-2026-12-09-RUN-1",
+    "audited_at": "2026-12-09T03:11:57.529Z",
+    "workflow_run_url": "https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527",
+    "method": "Provider-specific exact identifier lookup. OpenAlex by PMID; Europe PMC by PMID scoped to SRC:MED; DOAJ by DOI. Ambiguous or failed lookups remain uncertain.",
+    "reference_count": 20,
+    "positive_reference_count": 19,
+    "boundary_probe_count": 1,
+    "overall_provider_counts": {
+      "openalex": {
+        "present": 20,
+        "absent": 0,
+        "uncertain": 0,
+        "not_assessed": 0
+      },
+      "europepmc": {
+        "present": 19,
+        "absent": 0,
+        "uncertain": 1,
+        "not_assessed": 0
+      },
+      "doaj": {
+        "present": 4,
+        "absent": 15,
+        "uncertain": 1,
+        "not_assessed": 0
+      }
+    },
+    "positive_reference_eligibility": {
+      "openalex": {
+        "present": 19,
+        "absent": 0,
+        "uncertain": 0,
+        "eligible_for_later_retrieval_test": 19
+      },
+      "europepmc": {
+        "present": 18,
+        "absent": 0,
+        "uncertain": 1,
+        "eligible_for_later_retrieval_test": 18
+      },
+      "doaj": {
+        "present": 3,
+        "absent": 15,
+        "uncertain": 1,
+        "eligible_for_later_retrieval_test": 3
+      }
+    },
+    "boundary_probe": {
+      "reference_id": "NUTR-03-R05",
+      "source_presence": {
+        "openalex": "present",
+        "europepmc": "present",
+        "doaj": "present"
+      },
+      "scoring": "Exclude from positive known-item retrieval metrics."
+    },
+    "unresolved": {
+      "europepmc": [
+        {
+          "reference_id": "NUTR-03-R02",
+          "reason": "Transient request/network failure (HTTP status 0); not evidence of absence."
+        }
+      ],
+      "doaj": [
+        {
+          "reference_id": "NUTR-02-R02",
+          "reason": "No DOI was verified in the reference record; title/year lookup cannot prove presence or absence."
+        }
+      ]
+    },
+    "interpretation": [
+      "This audit establishes indexing presence, not ResearchMate retrieval success or search recall.",
+      "Only positive_reference rows with source_presence[provider] equal to present may enter that provider's later known-item retrieval denominator.",
+      "Absent, uncertain, boundary_probe, and not_assessed records must not be counted as positive retrieval misses.",
+      "DOAJ absent means no exact DOI match in the DOAJ article index at audit time; it does not mean the article is absent from scholarly literature or from other databases."
+    ],
+    "raw_report_artifact": {
+      "name": "known-item-provider-presence-report",
+      "artifact_id": 16245050514,
+      "expires_at": "2027-01-08T03:11:57Z"
+    }
+  }
 }
