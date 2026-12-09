@@ -208,6 +208,23 @@ test("Europe PMC identity requires every known shared identifier to agree", () =
   );
 });
 
+test("invalid DOI strings are not treated as strong identifiers", () => {
+  assert.deepEqual(
+    findConflictingStrongIdentifierFields(
+      { doi: "not-a-doi" },
+      { doi: "also-not-a-doi" }
+    ),
+    []
+  );
+  assert.equal(
+    validateEuropePmcIdentity(
+      { title: "A sufficiently long article title for matching", year: "2024", doi: "not-a-doi" },
+      { title: "A sufficiently long article title for matching", pubYear: "2024" }
+    ).ok,
+    true
+  );
+});
+
 test("same DOI with different PMID is a strong identity conflict", () => {
   assert.deepEqual(
     findConflictingStrongIdentifierFields(
