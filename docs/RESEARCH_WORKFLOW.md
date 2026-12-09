@@ -55,18 +55,30 @@ Examples:
 
 * PubMed
 * Europe PMC
-* Crossref
 * OpenAlex
+* DOAJ
 
-Develop a search strategy using:
+Build the search from the main concepts in the research question:
 
-* Main concepts
-* Synonyms
-* Keywords
-* Controlled vocabulary where available
-* Boolean operators (AND, OR, NOT)
+* Separate the concepts in the PICO/PECO question.
+* Identify likely synonyms and spelling variants for each concept.
+* Use controlled vocabulary such as MeSH where the database supports it.
+* Combine alternatives with OR.
+* Combine distinct required concepts with AND.
+* Use NOT cautiously because it can exclude relevant records.
+* Use parentheses whenever OR groups are combined with AND or NOT.
 
-Record the database, search date, search terms, and relevant filters to improve transparency and reproducibility.
+Example:
+
+`hypertension AND (pregnancy OR postpartum)`
+
+This means hypertension must be present, together with either pregnancy or postpartum. The parentheses are essential; do not rely on implicit operator order.
+
+ResearchMate currently supports explicit AND, OR, NOT, and nested parentheses through a shared rule-based query parser. It can expand a limited set of predefined concepts (general hypertension, general diabetes, type 1/type 2 diabetes, gestational diabetes, pregnancy-induced hypertension, and pre-eclampsia). It does not infer a complete PICO/PECO strategy or automatically generate all synonyms for every medical topic.
+
+For each database, inspect the actual query shown by the application. The query preview shows the source-specific core query and can copy the generated strings. Database filters such as publication year, publication type, and open-access status may be submitted separately. PubMed free-text clauses are explicitly field-tagged to Title/Abstract; supported mapped concepts also include MeSH. This avoids silently relying on PubMed Automatic Term Mapping for unrecognized search terms.
+
+The same concept cannot be assumed to behave identically across all databases. Search fields, vocabularies, date semantics, indexing delays, phrase handling, and Boolean support differ. Record each database's exact query, filters, search date, and result window when conducting a formal review. The application is a discovery tool, not a validated systematic-review platform.
 
 4. Verify Scientific References
 
