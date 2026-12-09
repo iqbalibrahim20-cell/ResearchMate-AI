@@ -150,7 +150,7 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 - [Reference verification guide](docs/docs/REFERENCE_VERIFICATION.md)
 - [Scientific validation protocol](docs/PANDUAN_VALIDASI_ILMIAH.md)
 - [20-topic clinical query benchmark](validation/clinical-query-benchmark-v1.json)
-- [Provisional seed-set pilot (20 article candidates for 5 topics; not frozen)](validation/seed-set-pilot-v1.json)
+- [Known-item reference articles for retrieval testing (20 references across 5 topics; provisional, not a search restriction)](validation/known-item-reference-set-v1.json)
 - [Validation results template](validation/results-template.json)
 - [Validation run instructions](validation/README.md)
 - [Archived early PubMed-only prototype page](docs/docs/index.html)
@@ -168,9 +168,9 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 
 **Implemented in the current source:** multi-source article discovery, query interpretation, supported filters and sorting, cross-source deduplication, identity and metadata warnings, Crossref DOI metadata checks, link checks, and journal metadata discovery.
 
-**Validation package prepared (2026-12-09):** a 20-topic clinical benchmark, an Indonesian evaluation protocol, structured run records, and CI checks for query parsing/source translation are available in the links above. This is validation infrastructure only; independent seed sets, reviewer relevance judgements, retrieval measurements, and conclusions have **not** yet been completed.
+**Validation package prepared (2026-12-09):** a 20-topic clinical benchmark, an Indonesian evaluation protocol, a provisional known-item reference set of 20 articles across its first five topics, structured run records, and CI checks for query parsing/source translation are available in the links above. The 20 reference articles are used only to test whether known records can be retrieved; they are **not** an allowlist, whitelist, or restriction on live ResearchMate searches. Search results can include any matching records returned by the selected external databases within their API, filter, pagination, and retrieval limits. Reviewer approval, source-specific indexing checks, relevance judgements, retrieval measurements, and validation conclusions have **not** yet been completed.
 
-**Further work:** curate and freeze seed articles, run the benchmark against each source and combined mode, review relevance and identity matching, then prioritize fixes based on observed retrieval errors. Continue broader source/reliability testing, usability testing, and additional sources only when their metadata and API behavior can be handled transparently.
+**Further work:** review and freeze the known-item reference articles, verify their presence in each source, run the benchmark against each source and combined mode, review relevance and identity matching, then prioritize fixes based on observed retrieval errors. Continue broader source/reliability testing, usability testing, and additional sources only when their metadata and API behavior can be handled transparently.
 
 ## Disclaimer
 
