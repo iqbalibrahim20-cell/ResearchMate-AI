@@ -302,7 +302,12 @@ function quote(value) {
 }
 
 function splitWords(value) {
-  return normalizeSearchText(value).split(/\s+/).filter(Boolean);
+  const words = normalizeSearchText(value).split(/\s+/).filter(Boolean);
+  const protectedPrepositionPhrases = new Set(["vitro", "vivo", "utero", "situ", "silico"]);
+  return words.filter((word, index) =>
+    !STOP_WORDS.has(word) ||
+    (word === "in" && protectedPrepositionPhrases.has(words[index + 1]))
+  );
 }
 
 function serializeConcept(node, source) {
