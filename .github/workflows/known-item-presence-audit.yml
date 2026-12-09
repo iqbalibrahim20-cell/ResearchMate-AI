@@ -1,0 +1,42 @@
+name: Known-item reference provider presence audit
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "validation/known-item-reference-set-v1.json"
+      - "validation/audit-reference-presence.mjs"
+      - ".github/workflows/known-item-presence-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: known-item-presence-audit
+  cancel-in-progress: false
+
+jobs:
+  provider-presence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run provider-specific identifier audit
+        run: node validation/audit-reference-presence.mjs
+
+      - name: Upload provider-presence report
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-item-provider-presence-report
+          path: known-item-provider-presence-report.json
+          if-no-files-found: error
+          retention-days: 30
