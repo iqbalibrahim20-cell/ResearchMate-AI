@@ -37,6 +37,20 @@ Simpan query mentah dan query preview per database. Catat DOI/PMID/PMCID serta t
 
 Template mencakup satu record contoh kosong sebagai petunjuk struktur. Hapus contoh itu sebelum memasukkan data run sesungguhnya. Reference set bukan allowlist artikel; tidak ada batas hasil aplikasi yang diturunkan dari file referensi ini.
 
+## Audit keterindeksan artikel acuan
+
+Gunakan `validation/audit-reference-presence.mjs` untuk memeriksa apakah setiap artikel acuan dapat ditemukan secara independen pada indeks provider:
+
+- OpenAlex: pencarian exact PMID.
+- Europe PMC: pencarian `EXT_ID:PMID AND SRC:MED`.
+- DOAJ: pencarian exact DOI. Jika artikel tidak memiliki DOI, title/year lookup hanya menghasilkan status `uncertain` dan memerlukan pemeriksaan manual.
+
+Audit ini hanya memeriksa **keberadaan rekaman dalam indeks provider**, bukan apakah query umum ResearchMate berhasil menemukan artikel itu. Kedua hal tersebut perlu diuji terpisah.
+
+Workflow `Known-item reference provider presence audit` berjalan ketika file reference set atau skrip audit diperbarui ke `main`, dan dapat dijalankan ulang melalui tab Actions dengan `workflow_dispatch`. Laporan JSON diunggah sebagai artifact bernama `known-item-provider-presence-report` selama 30 hari.
+
+Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul yang belum pasti, atau pencarian tanpa identifier kuat sebagai `absent`. Status `uncertain` tidak masuk denominator. Perbarui status dalam reference set hanya setelah memeriksa laporan dan bukti provider.
+
 ## Status reference set awal
 
 `known-item-reference-set-v1.json` berisi 20 artikel acuan pengujian sementara untuk NUTR-01 sampai NUTR-05. Artikel ditemukan melalui rekaman PubMed independen dan bukan diambil dari ranking ResearchMate. Semua memiliki record PubMed yang diperiksa, tetapi status OpenAlex, Europe PMC, dan DOAJ masih `not_assessed`. Satu item adalah boundary probe dan bukan referensi positif. Jangan membekukan reference set sebelum review manusia dan pemeriksaan presence per provider selesai.
