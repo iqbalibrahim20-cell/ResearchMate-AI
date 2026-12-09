@@ -192,6 +192,7 @@ ResearchMate is not a source of clinical advice and should not be used as the so
 - Database queries, filters, indexing, and metadata completeness differ.
 - Combined relevance ordering is approximate and is based on records loaded so far.
 - DOAJ relevance and year-sorted searches use bounded candidate windows.
+- Journal discovery retrieves at most 10 initial candidates from Crossref and 10 from DOAJ; there is no pagination in the current version. Use ISSN and inspect the source directories directly when a journal is not shown.
 - A missing field is not proof that the source record lacks that information; the API response may omit it.
 - DOI verification and link checks do not equal content verification.
 - The application does not automatically perform full-text critical appraisal, risk-of-bias assessment, certainty grading, or PRISMA-compliant systematic-review management.
