@@ -7,7 +7,8 @@ import {
   parseResearchQuery,
   validateEuropePmcIdentity,
   buildEuropePmcIdentityLookup,
-  buildEuropePmcRecordUrl
+  buildEuropePmcRecordUrl,
+  findConflictingStrongIdentifierFields
 } from "../research-query-engine.mjs";
 
 test("nested Boolean parentheses are preserved", () => {
@@ -204,6 +205,46 @@ test("Europe PMC identity requires every known shared identifier to agree", () =
       { pmid: "99999999", doi: "10.1234/original" }
     ).reason,
     "pmid_mismatch"
+  );
+});
+
+test("same DOI with different PMID is a strong identity conflict", () => {
+  assert.deepEqual(
+    findConflictingStrongIdentifierFields(
+      { doi: "10.1234/shared", pmid: "12345678" },
+      { doi: "10.1234/shared", pmid: "99999999" }
+    ),
+    ["pmid"]
+  );
+});
+
+test("same PMID with different DOI is a strong identity conflict", () => {
+  assert.deepEqual(
+    findConflictingStrongIdentifierFields(
+      { pmid: "12345678", doi: "10.1234/original" },
+      { pmid: "12345678", doi: "10.1234/other" }
+    ),
+    ["doi"]
+  );
+});
+
+test("shared identifiers without another conflicting strong ID remain compatible", () => {
+  assert.deepEqual(
+    findConflictingStrongIdentifierFields(
+      { pmid: "12345678", doi: "10.1234/original" },
+      { pmid: "12345678" }
+    ),
+    []
+  );
+});
+
+test("conflicting OpenAlex work IDs prevent cross-record identity merge", () => {
+  assert.deepEqual(
+    findConflictingStrongIdentifierFields(
+      { openAlexId: "https://openalex.org/W1234567890", doi: "10.1234/example" },
+      { openAlexId: "https://openalex.org/W9999999999", doi: "10.1234/example" }
+    ),
+    ["openAlexId"]
   );
 });
 
