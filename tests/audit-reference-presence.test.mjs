@@ -45,6 +45,7 @@ test("OpenAlex presence requires persistent identifier and concordant title", ()
 
 test("OpenAlex exact PMID 404 is classified absent", () => {
   assert.equal(classifyOpenAlex(reference, 404, null).status, "absent");
+  assert.equal(classifyOpenAlex(reference, 429, null).status, "uncertain");
 });
 
 test("Europe PMC requires exact MED PMID plus concordant title", () => {
@@ -82,15 +83,17 @@ test("DOAJ only confirms presence from exact DOI and concordant title", () => {
 
   const absent = classifyDoaj(reference, 200, { total: 0, results: [] });
   assert.equal(absent.status, "absent");
+  assert.equal(classifyDoaj(reference, 503, null).status, "uncertain");
 });
 
 test("DOAJ article without DOI remains uncertain, never silently absent", () => {
   const noDoi = { ...reference, doi: "" };
   const result = classifyDoaj(noDoi, 200, { total: 0, results: [] });
   assert.equal(result.status, "uncertain");
-});
 
-test("API failures and non-200 responses remain uncertain", () => {
-  assert.equal(classifyEuropePmc(reference, 503, null).status, "uncertain");
-  assert.equal(classifyDoaj(reference, 429, null).status, "uncertain");
+  const matchedByTitleOnly = classifyDoaj(noDoi, 200, {
+    total: 1,
+    results: [{ bibjson: { title: reference.title, year: "2019" } }]
+  });
+  assert.equal(matchedByTitleOnly.status, "uncertain");
 });
