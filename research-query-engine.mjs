@@ -275,7 +275,7 @@ function expandTermNode(node) {
   }
 
   const concepts = [...new Map(matches.map(concept => [concept.id, concept])).values()];
-  if (!concepts.length) return { ...node, value: original };
+  if (!concepts.length) return node;
 
   const residual = remaining.trim().split(/\s+/).filter(token =>
     token &&
