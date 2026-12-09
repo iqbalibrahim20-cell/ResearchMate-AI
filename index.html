@@ -723,6 +723,7 @@ function createSourceState() {
     filteredCount: 0,
     yearCandidateCount: 0,
     hasMore: true,
+    timedOut: false,
     loaded: false,
     loading: false,
     error: ""
@@ -872,6 +873,9 @@ function showFilterLimitations() {
   }
   if (state.sources.includes("doaj") && state.openAccess) {
     messages.push("Untuk DOAJ, filter ini mencerminkan status jurnal open access; bukan validasi bahwa setiap artikel memiliki lisensi OA atau tautan full text/PDF yang tersedia dan aktif.");
+  }
+  if (state.sources.includes("europepmc") && (state.sort === "year-desc" || state.sort === "year-asc")) {
+    messages.push("Europe PMC mengurutkan berdasarkan FIRST_PDATE (tanggal publikasi pertama, elektronik atau cetak). OpenAlex memakai publication_year dan PubMed memakai publication date; definisi tanggal antar-database tidak sepenuhnya identik, sehingga posisi publikasi yang sama dapat sedikit berbeda.");
   }
   if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
     messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");
@@ -1238,7 +1242,7 @@ async function fetchPage(source,item,id){
     // Search bibliographic title/abstract fields, not arbitrary full-text sections.
     const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
-      p.set("sort","P_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
+      p.set("sort","FIRST_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
     const d=await fetchJSON("https://www.ebi.ac.uk/europepmc/webservices/rest/search?"+p.toString(),EUROPE_PMC_TIMEOUT_MS,"Europe PMC");
     if(id!==requestId)return null;
@@ -2113,7 +2117,11 @@ async function loadSourcePage(source, id) {
     }
 
     item.limitReached = meta.limit_reached === true;
-    item.limitNote = String(meta.limit_note || "");
+    item.timedOut = item.timedOut || meta.timed_out === true;
+    const timeoutNote = item.timedOut
+      ? sourceName(source) + " melaporkan batas waktu pencarian upstream (timed_out=true); hasil yang dikembalikan mungkin tidak lengkap."
+      : "";
+    item.limitNote = [String(meta.limit_note || ""), timeoutNote].filter(Boolean).join(" ");
     item.partitioned = meta.partitioned === true;
     item.page++;
 
@@ -2982,10 +2990,16 @@ function updateStatus() {
   );
 
   const total = state.articles.length;
+  const timedOutSources = state.sources.filter(source => state.bySource[source].timedOut);
+  const timeoutWarning = timedOutSources.length
+    ? " PERINGATAN: " + timedOutSources.map(sourceName).join(", ") +
+      " melaporkan timeout pencarian; hasil sumber tersebut mungkin tidak lengkap dan tidak boleh dianggap exhaustif."
+    : "";
 
   if (successful.length === 0) {
     statusBox.textContent =
-      "Pencarian gagal pada semua sumber. Periksa koneksi atau konfigurasi Worker, kemudian coba lagi.";
+      "Pencarian gagal pada semua sumber. Periksa koneksi atau konfigurasi Worker, kemudian coba lagi." +
+      timeoutWarning;
 
     return;
   }
@@ -2995,7 +3009,7 @@ function updateStatus() {
       "Menampilkan " + total +
       " artikel unik. Sebagian sumber gagal: " +
       failed.map(sourceName).join(", ") +
-      ". Gunakan tombol Coba lagi.";
+      ". Gunakan tombol Coba lagi." + timeoutWarning;
 
     return;
   }
@@ -3008,9 +3022,9 @@ function updateStatus() {
   if (pending.length) {
     statusBox.textContent = total
       ? "Menampilkan " + total + " artikel sementara. Masih menunggu: " +
-        pending.map(sourceName).join(", ") + "."
+        pending.map(sourceName).join(", ") + "." + timeoutWarning
       : "Sedang mengambil publikasi dari " +
-        pending.map(sourceName).join(", ") + "...";
+        pending.map(sourceName).join(", ") + "..." + timeoutWarning;
     return;
   }
 
@@ -3025,7 +3039,7 @@ function updateStatus() {
     state.sources.map(sourceName).join(", ") +
     (finished
       ? ". Semua hasil yang tersedia pada sumber terpilih telah ditelusuri."
-      : ". Gunakan navigasi halaman untuk melihat 20 artikel berikutnya.");
+      : ". Gunakan navigasi halaman untuk melihat 20 artikel berikutnya.") + timeoutWarning;
 }
 
 /* =========================================
