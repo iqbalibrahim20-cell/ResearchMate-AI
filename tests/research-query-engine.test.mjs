@@ -310,3 +310,31 @@ test("intra-record identifier variants are treated as conflict", () => {
     "candidate_identifier_conflict"
   );
 });
+
+test("commas and semicolons outside quoted phrases mean AND", () => {
+  assert.equal(
+    describeResearchQuery("hipertensi, diabetes"),
+    "(hipertensi AND diabetes)"
+  );
+  assert.equal(
+    describeResearchQuery("hipertensi; diabetes"),
+    "(hipertensi AND diabetes)"
+  );
+
+  const pubmedQuery = buildSearchQuery("hypertension, diabetes", "pubmed");
+  assert.match(pubmedQuery, / AND /);
+  assert.match(pubmedQuery, /Hypertension/);
+  assert.match(pubmedQuery, /Diabetes/);
+});
+
+test("commas inside quoted phrases remain literal phrase content", () => {
+  assert.equal(
+    describeResearchQuery('"heart failure, preserved ejection fraction"'),
+    '"heart failure, preserved ejection fraction"'
+  );
+  assert.equal(
+    buildSearchQuery('"heart failure, preserved ejection fraction"', "pubmed"),
+    '"heart failure, preserved ejection fraction"[Title/Abstract]'
+  );
+});
+
