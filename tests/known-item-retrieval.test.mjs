@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  normalizeDOI,
+  normalizePMID,
+  extractRecordIdentifiers,
+  matchReferenceToRecord,
+  eligiblePositiveReferences,
+  filterAndSortDoajCandidates
+} from "../validation/run-known-item-retrieval.mjs";
+
+const reference = {
+  reference_id: "NUTR-01-R01",
+  case_id: "NUTR-01",
+  reference_role: "positive_reference",
+  doi: "10.1016/j.jand.2019.04.002",
+  pmid: "31201104",
+  source_presence: { openalex: "present", pubmed: "present", europepmc: "present", doaj: "absent" }
+};
+
+test("DOI and PMID normalizers accept provider URL and prefix variants", () => {
+  assert.equal(normalizeDOI("https://doi.org/10.1016/J.JAND.2019.04.002"), "10.1016/j.jand.2019.04.002");
+  assert.equal(normalizeDOI("doi:10.1016/j.jand.2019.04.002."), "10.1016/j.jand.2019.04.002");
+  assert.equal(normalizePMID("https://pubmed.ncbi.nlm.nih.gov/0031201104/"), "31201104");
+  assert.equal(normalizePMID("PMID: 31201104"), "31201104");
+});
+
+test("identifier extraction handles OpenAlex, PubMed, Europe PMC and DOAJ shapes", () => {
+  assert.deepEqual(extractRecordIdentifiers({
+    ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/31201104/" },
+    doi: "https://doi.org/10.1016/j.jand.2019.04.002"
+  }, "openalex"), {
+    doi: "10.1016/j.jand.2019.04.002",
+    pmid: "31201104"
+  });
+
+  assert.deepEqual(extractRecordIdentifiers({
+    pmid: "31201104",
+    articleids: [{ idtype: "doi", value: "10.1016/j.jand.2019.04.002" }]
+  }, "pubmed"), {
+    doi: "10.1016/j.jand.2019.04.002",
+    pmid: "31201104"
+  });
+
+  assert.deepEqual(extractRecordIdentifiers({
+    pmid: "31201104",
+    doi: "10.1016/j.jand.2019.04.002"
+  }, "europepmc"), {
+    doi: "10.1016/j.jand.2019.04.002",
+    pmid: "31201104"
+  });
+
+  assert.deepEqual(extractRecordIdentifiers({
+    bibjson: {
+      identifier: [{ type: "doi", id: "10.1016/j.jand.2019.04.002" }]
+    }
+  }, "doaj"), {
+    doi: "10.1016/j.jand.2019.04.002",
+    pmid: ""
+  });
+});
+
+test("reference matches by exact PMID or DOI only", () => {
+  assert.equal(matchReferenceToRecord(reference, {
+    ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/31201104/" },
+    display_name: "Some title"
+  }, "openalex").matched, true);
+
+  assert.equal(matchReferenceToRecord(reference, {
+    bibjson: {
+      identifier: [{ type: "doi", id: "10.1016/j.jand.2019.04.002" }]
+    }
+  }, "doaj").matched, true);
+
+  assert.equal(matchReferenceToRecord(reference, {
+    title: "Guidelines for Medical Nutrition Therapy in Gestational Diabetes Mellitus",
+    publication_year: 2019
+  }, "openalex").matched, false);
+});
+
+test("conflicting strong identifiers prevent a false known-item match", () => {
+  const result = matchReferenceToRecord(reference, {
+    pmid: "31201104",
+    doi: "10.9999/different.article"
+  }, "europepmc");
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "strong_identifier_conflict");
+});
+
+test("only present positive references are eligible; boundary probes are excluded", () => {
+  const set = {
+    articles: [
+      reference,
+      { ...reference, reference_id: "NUTR-01-R02", source_presence: { openalex: "absent" } },
+      { ...reference, reference_id: "NUTR-01-R03", reference_role: "boundary_probe", source_presence: { openalex: "present" } },
+      { ...reference, reference_id: "NUTR-01-R04", source_presence: { openalex: "uncertain" } }
+    ]
+  };
+  assert.deepEqual(
+    eligiblePositiveReferences(set, "NUTR-01", "openalex").map(item => item.reference_id),
+    ["NUTR-01-R01"]
+  );
+});
+
+test("DOAJ candidates are filtered by the app year range and sorted newest first", () => {
+  const rows = [
+    { bibjson: { year: "2009", title: "Too old" } },
+    { bibjson: { year: "2024", title: "Newer" } },
+    { bibjson: { year: "2019", title: "Older" } },
+    { bibjson: { year: "2027", title: "Future" } },
+    { bibjson: { year: "", title: "Missing year" } }
+  ];
+  const result = filterAndSortDoajCandidates(rows, 2010, 2026);
+  assert.deepEqual(result.map(item => item.bibjson.title), ["Newer", "Older"]);
+});
