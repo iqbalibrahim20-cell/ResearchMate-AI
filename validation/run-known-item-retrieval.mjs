@@ -197,54 +197,150 @@ async function fetchJSON(url, label, options = {}) {
   throw new Error(lastError || `${label} failed after ${MAX_ATTEMPTS} attempts.`);
 }
 
-function workerSearchUrl(source, rawQuery) {
+function workerSearchUrl(source, rawQuery, page = 0, cursor = "") {
   const url = new URL(WORKER_URL);
   url.searchParams.set("source", source);
   url.searchParams.set("search", rawQuery);
   url.searchParams.set("per-page", String(PAGE_SIZE));
-  url.searchParams.set("page", "0");
+  url.searchParams.set("page", String(page));
   url.searchParams.set("sort", "year-desc");
   url.searchParams.set("from-year", String(MIN_YEAR));
   url.searchParams.set("to-year", String(CURRENT_YEAR));
+  if (cursor) url.searchParams.set("cursor", cursor);
   return url.toString();
 }
 
+export function frontendVisibleYear(record, source) {
+  const article = source === "doaj"
+    ? (record?.bibjson || {})
+    : (record?.article && typeof record.article === "object" ? record.article : record);
+  const rawYear = article?.year || article?.publication_year || article?.pubYear || article?.pubdate || article?.publication_date || "";
+  const match = String(rawYear).match(/\\b(?:18|19|20)\\d{2}\\b/);
+  return match ? Number(match[0]) : 0;
+}
+
+export function filterFutureYearRecords(records, source, currentYear = CURRENT_YEAR) {
+  return records.filter(record => frontendVisibleYear(record, source) <= currentYear);
+}
+
+function deduplicateSourceRecords(records, source) {
+  const output = [];
+  const identityIndex = new Map();
+  let duplicateCount = 0;
+  for (const record of records) {
+    const ids = extractRecordIdentifiers(record, source);
+    const keys = [ids.doi ? "doi:" + ids.doi : "", ids.pmid ? "pmid:" + ids.pmid : ""].filter(Boolean);
+    const existingIndexes = new Set(keys.map(key => identityIndex.get(key)).filter(Number.isInteger));
+    if (existingIndexes.size) {
+      const existing = output[[...existingIndexes][0]];
+      const existingIds = extractRecordIdentifiers(existing, source);
+      const sharedMatch = Boolean((ids.doi && existingIds.doi && ids.doi === existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid === existingIds.pmid));
+      const conflict = Boolean((ids.doi && existingIds.doi && ids.doi !== existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid !== existingIds.pmid));
+      if (sharedMatch && !conflict) { duplicateCount += 1; continue; }
+    }
+    const nextIndex = output.length;
+    output.push(record);
+    for (const key of keys) if (!identityIndex.has(key)) identityIndex.set(key, nextIndex);
+  }
+  return { records: output, duplicate_count: duplicateCount };
+}
+
 async function fetchWorkerSource(source, rawQuery) {
-  const url = workerSearchUrl(source, rawQuery);
-  const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
-  if (!Array.isArray(payload.results)) {
-    throw new Error(`ResearchMate Worker returned no results array for ${source}.`);
+  const records = [];
+  const requestUrls = [];
+  let rawCount = 0;
+  let futureYearFiltered = 0;
+  let providerTotal = null;
+  let hasMore = false;
+  let cursor = "";
+  let page = 0;
+  let duplicateCount = 0;
+  const maxPages = 20;
+  while (records.length < PAGE_SIZE && page < maxPages) {
+    const url = workerSearchUrl(source, rawQuery, page, cursor);
+    requestUrls.push(url);
+    const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
+    if (!Array.isArray(payload.results)) throw new Error("ResearchMate Worker returned no results array for " + source + ".");
+    const raw = payload.results;
+    rawCount += raw.length;
+    if (payload.meta?.count !== undefined) providerTotal = payload.meta.count;
+    const visible = filterFutureYearRecords(raw, source, CURRENT_YEAR);
+    futureYearFiltered += raw.length - visible.length;
+    const combined = [...records, ...visible];
+    const deduped = deduplicateSourceRecords(combined, source);
+    records.splice(0, records.length, ...deduped.records.slice(0, PAGE_SIZE));
+    duplicateCount += deduped.duplicate_count;
+    const nextCursor = String(payload.meta?.next_cursor || "");
+    hasMore = payload.meta?.has_more === true && Boolean(nextCursor) && nextCursor !== cursor && raw.length > 0;
+    if (!hasMore || records.length >= PAGE_SIZE) break;
+    cursor = nextCursor;
+    page += 1;
   }
   return {
-    records: payload.results.slice(0, PAGE_SIZE),
-    candidate_count_received: payload.results.length,
-    provider_total: payload.meta?.count ?? null,
-    has_more: payload.meta?.has_more === true,
-    request_url: url
+    records: records.slice(0, PAGE_SIZE),
+    candidate_count_received: rawCount,
+    candidate_count_after_year_filter: rawCount - futureYearFiltered,
+    unique_candidate_count: records.length,
+    duplicate_records_filtered: duplicateCount,
+    future_year_records_filtered: futureYearFiltered,
+    pages_fetched: requestUrls.length,
+    provider_total: providerTotal,
+    has_more: hasMore,
+    request_urls: requestUrls,
+    request_url: requestUrls[0] || ""
   };
 }
 
 async function fetchEuropePmc(rawQuery) {
   let query = buildSearchQuery(rawQuery, "europepmc");
-  query += ` AND PUB_YEAR:[${MIN_YEAR} TO ${CURRENT_YEAR}]`;
-  const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
-  url.searchParams.set("query", query);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("resultType", "lite");
-  url.searchParams.set("pageSize", String(PAGE_SIZE));
-  url.searchParams.set("cursorMark", "*");
-  url.searchParams.set("sort", "FIRST_PDATE_D desc");
-  const payload = await fetchJSON(url.toString(), "Europe PMC");
-  const records = asArray(payload?.resultList?.result).slice(0, PAGE_SIZE);
+  query += " AND PUB_YEAR:[" + MIN_YEAR + " TO " + CURRENT_YEAR + "]";
+  const allRecords = [];
+  const requestUrls = [];
+  let rawCount = 0;
+  let futureYearFiltered = 0;
+  let providerTotal = null;
+  let cursorMark = "*";
+  let hasMore = false;
+  let duplicateCount = 0;
+  const maxPages = 20;
+  while (allRecords.length < PAGE_SIZE && requestUrls.length < maxPages) {
+    const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+    url.searchParams.set("query", query);
+    url.searchParams.set("format", "json");
+    url.searchParams.set("resultType", "lite");
+    url.searchParams.set("pageSize", String(PAGE_SIZE));
+    url.searchParams.set("cursorMark", cursorMark);
+    url.searchParams.set("sort", "FIRST_PDATE_D desc");
+    requestUrls.push(url.toString());
+    const payload = await fetchJSON(url.toString(), "Europe PMC");
+    const rows = asArray(payload?.resultList?.result);
+    rawCount += rows.length;
+    providerTotal = Number(payload?.hitCount ?? 0);
+    const visible = filterFutureYearRecords(rows, "europepmc", CURRENT_YEAR);
+    futureYearFiltered += rows.length - visible.length;
+    const combined = [...allRecords, ...visible];
+    const deduped = deduplicateSourceRecords(combined, "europepmc");
+    allRecords.splice(0, allRecords.length, ...deduped.records.slice(0, PAGE_SIZE));
+    duplicateCount += deduped.duplicate_count;
+    const nextCursor = String(payload?.nextCursorMark || "");
+    hasMore = Boolean(nextCursor && nextCursor !== cursorMark && rows.length);
+    if (!hasMore || allRecords.length >= PAGE_SIZE) break;
+    cursorMark = nextCursor;
+  }
   return {
-    records,
-    candidate_count_received: records.length,
-    provider_total: Number(payload?.hitCount ?? 0),
-    has_more: Boolean(payload?.nextCursorMark && records.length === PAGE_SIZE),
-    request_url: url.toString()
+    records: allRecords.slice(0, PAGE_SIZE),
+    candidate_count_received: rawCount,
+    candidate_count_after_year_filter: rawCount - futureYearFiltered,
+    unique_candidate_count: allRecords.length,
+    duplicate_records_filtered: duplicateCount,
+    future_year_records_filtered: futureYearFiltered,
+    pages_fetched: requestUrls.length,
+    provider_total: providerTotal,
+    has_more: hasMore,
+    request_urls: requestUrls,
+    request_url: requestUrls[0] || ""
   };
 }
-
 async function fetchDoaj(rawQuery) {
   const query = buildSearchQuery(rawQuery, "doaj");
   const url = new URL(
@@ -259,6 +355,10 @@ async function fetchDoaj(rawQuery) {
     records,
     candidate_count_received: candidates.length,
     candidate_count_after_year_filter: filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR).length,
+    unique_candidate_count: records.length,
+    duplicate_records_filtered: candidates.length - records.length,
+    future_year_records_filtered: candidates.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length,
+    pages_fetched: 1,
     provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
     has_more: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0) > candidates.length,
     request_url: url.toString()
@@ -367,6 +467,11 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       boundary_probe_ids: boundary.map(item => item.reference_id),
       boundary_probe_retrieved_ids: [],
       candidate_count_received: null,
+      candidate_count_after_year_filter: null,
+      unique_candidate_count: null,
+      duplicate_records_filtered: null,
+      future_year_records_filtered: null,
+      pages_fetched: null,
       result_count_first_page: null,
       provider_total: null
     };
@@ -397,6 +502,11 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
     candidate_identifier_coverage: candidateIdentifierCoverage(records, source),
+    unique_candidate_count: fetchResult.unique_candidate_count ?? records.length,
+    duplicate_records_filtered: fetchResult.duplicate_records_filtered ?? null,
+    future_year_records_filtered: fetchResult.future_year_records_filtered ?? 0,
+    pages_fetched: fetchResult.pages_fetched ?? 1,
+    request_urls: fetchResult.request_urls || [fetchResult.request_url],
     first_page_candidates: records.map(record => summarizeCandidate(record, source)),
     candidate_count_received: fetchResult.candidate_count_received,
     candidate_count_after_year_filter: fetchResult.candidate_count_after_year_filter ?? null,
@@ -515,6 +625,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
+      future_year_policy: "Discard records whose mapped publication year exceeds current UTC year, matching index.html addUniqueArticles(). OpenAlex, PubMed and Europe PMC continue cursor pages until 20 unique year-valid records are collected or pagination ends.",
       source_page_sizes: {
         openalex: PAGE_SIZE,
         pubmed: PAGE_SIZE,
