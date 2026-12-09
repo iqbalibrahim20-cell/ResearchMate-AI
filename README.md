@@ -150,6 +150,7 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 - [Reference verification guide](docs/docs/REFERENCE_VERIFICATION.md)
 - [Scientific validation protocol](docs/PANDUAN_VALIDASI_ILMIAH.md)
 - [20-topic clinical query benchmark](validation/clinical-query-benchmark-v1.json)
+- [Provisional seed-set pilot (20 article candidates for 5 topics; not frozen)](validation/seed-set-pilot-v1.json)
 - [Validation results template](validation/results-template.json)
 - [Validation run instructions](validation/README.md)
 - [Archived early PubMed-only prototype page](docs/docs/index.html)
