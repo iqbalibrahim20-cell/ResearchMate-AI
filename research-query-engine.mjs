@@ -547,6 +547,36 @@ export function validateEuropePmcIdentity(article, candidate) {
   return { ok: true, reason: "strict_title_year_match", matchedBy: ["title", "year"] };
 }
 
+const EUROPE_PMC_SOURCES = new Set([
+  "MED", "PMC", "PAT", "AGR", "CBA", "HIR", "CTX", "ETH", "CIT", "PPR", "NBK"
+]);
+
+export function buildEuropePmcRecordUrl(record) {
+  const source = String(record?.source || "").trim().toUpperCase();
+  const id = String(record?.id || "").trim();
+
+  if (
+    EUROPE_PMC_SOURCES.has(source) &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(id) &&
+    id !== "." &&
+    id !== ".."
+  ) {
+    return "https://europepmc.org/article/" + source + "/" + encodeURIComponent(id);
+  }
+
+  const pmid = normalizePMIDValue(record?.pmid);
+  if (pmid) {
+    return "https://europepmc.org/article/MED/" + encodeURIComponent(pmid);
+  }
+
+  const pmcid = normalizePMCIDValue(record?.pmcid);
+  if (pmcid) {
+    return "https://europepmc.org/article/PMC/" + encodeURIComponent(pmcid);
+  }
+
+  return "";
+}
+
 export function buildEuropePmcIdentityLookup(article) {
   const pmid = valuesFromRecord(article, "pmid", normalizePMIDValue);
   const doi = valuesFromRecord(article, "doi", normalizeDOIValue);
