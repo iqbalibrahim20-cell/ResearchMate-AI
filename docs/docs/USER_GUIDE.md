@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Deployed application build documented:** `2026.12.09-r12` (GitHub Pages; Cloudflare Worker version `#50`)
+**Application build documented:** `2026.12.09-r13` (GitHub Pages UI; Cloudflare Worker version `#51` remains unchanged)
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
@@ -52,7 +52,7 @@ Operator precedence is NOT first, then AND, then OR. For example, `A NOT B AND C
 
 means either hypertension or diabetes must be present together with pregnancy.
 
-The parser requires explicit operators between independent clauses. If the syntax is malformed—for example, an unmatched parenthesis or an operator without a right-hand term—the application shows an error before sending database requests. Commas/semicolons act as AND separators; a slash surrounded by spaces acts as OR; plus acts as AND.
+The parser requires explicit operators between independent clauses. If the syntax is malformed—for example, an unmatched parenthesis or an operator without a right-hand term—the application shows an error before sending database requests. A comma (,) or semicolon (;) outside quotation marks acts as AND; a slash surrounded by spaces acts as OR; plus acts as AND. Punctuation inside a quoted phrase remains literal. Use OR explicitly when either alternative may match, for example: `hypertension OR diabetes`.
 
 ### Limited predefined medical concepts
 
