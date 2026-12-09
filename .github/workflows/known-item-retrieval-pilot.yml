@@ -1,0 +1,46 @@
+name: Known-item first-page retrieval pilot
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "validation/known-item-reference-set-v1.json"
+      - "validation/clinical-query-benchmark-v1.json"
+      - "validation/run-known-item-retrieval.mjs"
+      - ".github/workflows/known-item-retrieval-pilot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: known-item-retrieval-pilot
+  cancel-in-progress: false
+
+jobs:
+  retrieval-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RESEARCHMATE_WORKER_URL: https://researchmate-api.baliemmm.workers.dev/
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run first-page retrieval benchmark against selected providers
+        run: node validation/run-known-item-retrieval.mjs
+
+      - name: Upload retrieval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-item-first-page-retrieval-pilot
+          path: validation/known-item-retrieval-results-latest.json
+          if-no-files-found: warn
+          retention-days: 30
