@@ -134,3 +134,22 @@ test("failed provider requests are unresolved and never counted as retrieval mis
   assert.equal(result.retrieval_rate_first_page, null);
   assert.equal(result.not_retrieved_positive_reference_ids, null);
 });
+
+
+test("unrelated records with different identifiers are not identity conflicts", () => {
+  const result = matchReferenceToRecord(reference, {
+    pmid: "99999999",
+    doi: "10.9999/unrelated.article"
+  }, "europepmc");
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "no_exact_identifier_match");
+});
+
+test("matching DOI with a conflicting PMID is not accepted as the same record", () => {
+  const result = matchReferenceToRecord(reference, {
+    pmid: "99999999",
+    doi: "10.1016/j.jand.2019.04.002"
+  }, "openalex");
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "strong_identifier_conflict");
+});

@@ -88,9 +88,19 @@ export function matchReferenceToRecord(reference, record, source) {
   };
   const actual = extractRecordIdentifiers(record, source);
 
-  const doiConflict = Boolean(expected.doi && actual.doi && expected.doi !== actual.doi);
-  const pmidConflict = Boolean(expected.pmid && actual.pmid && expected.pmid !== actual.pmid);
-  if (doiConflict || pmidConflict) {
+  const doiMatch = Boolean(expected.doi && actual.doi && expected.doi === actual.doi);
+  const pmidMatch = Boolean(expected.pmid && actual.pmid && expected.pmid === actual.pmid);
+
+  // A conflict exists only when at least one strong identifier agrees,
+  // while another identifier shared by both records contradicts it.
+  // Two unrelated records having different DOI/PMID values is not a conflict.
+  const doiConflictAfterPmidMatch = Boolean(
+    pmidMatch && expected.doi && actual.doi && expected.doi !== actual.doi
+  );
+  const pmidConflictAfterDoiMatch = Boolean(
+    doiMatch && expected.pmid && actual.pmid && expected.pmid !== actual.pmid
+  );
+  if (doiConflictAfterPmidMatch || pmidConflictAfterDoiMatch) {
     return {
       matched: false,
       reason: "strong_identifier_conflict",
@@ -98,9 +108,6 @@ export function matchReferenceToRecord(reference, record, source) {
       actual
     };
   }
-
-  const doiMatch = Boolean(expected.doi && actual.doi && expected.doi === actual.doi);
-  const pmidMatch = Boolean(expected.pmid && actual.pmid && expected.pmid === actual.pmid);
   return {
     matched: doiMatch || pmidMatch,
     reason: doiMatch ? "exact_doi" : pmidMatch ? "exact_pmid" : "no_exact_identifier_match",
@@ -267,6 +274,57 @@ async function fetchSource(source, rawQuery) {
   throw new Error(`Unsupported source: ${source}`);
 }
 
+function candidateTitle(record, source) {
+  if (source === "doaj") return String(record?.bibjson?.title || "");
+  if (source === "openalex") return String(record?.display_name || record?.title || "");
+  return String(record?.title || "");
+}
+
+function candidateYear(record, source) {
+  const raw = source === "openalex"
+    ? record?.publication_year
+    : source === "doaj"
+      ? record?.bibjson?.year
+      : source === "europepmc"
+        ? (record?.pubYear || record?.firstPublicationDate)
+        : (record?.pubdate || record?.sortpubdate);
+  const match = String(raw || "").match(/\b(?:18|19|20)\d{2}\b/);
+  return match ? Number(match[0]) : null;
+}
+
+function candidateRecordUrl(record, source, identifiers) {
+  if (source === "openalex") return String(record?.id || "");
+  if (source === "pubmed" && identifiers.pmid) {
+    return "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(identifiers.pmid) + "/";
+  }
+  if (source === "europepmc") {
+    const id = String(record?.id || identifiers.pmid || "").trim();
+    const recordSource = String(record?.source || (identifiers.pmid ? "MED" : "")).toUpperCase();
+    return id && recordSource ? "https://europepmc.org/article/" + recordSource + "/" + encodeURIComponent(id) : "";
+  }
+  if (source === "doaj" && record?.id) return "https://doaj.org/article/" + encodeURIComponent(record.id);
+  return "";
+}
+
+function summarizeCandidate(record, source) {
+  const identifiers = extractRecordIdentifiers(record, source);
+  return {
+    title: candidateTitle(record, source),
+    year: candidateYear(record, source),
+    doi: identifiers.doi,
+    pmid: identifiers.pmid,
+    record_url: candidateRecordUrl(record, source, identifiers)
+  };
+}
+
+function candidateIdentifierCoverage(records, source) {
+  const summaries = records.map(record => extractRecordIdentifiers(record, source));
+  return {
+    records_with_doi: summaries.filter(item => item.doi).length,
+    records_with_pmid: summaries.filter(item => item.pmid).length,
+    records_with_any_strong_identifier: summaries.filter(item => item.doi || item.pmid).length
+  };
+}
 function matchResults(references, records, source) {
   const matched = new Set();
   const conflicts = [];
@@ -338,6 +396,8 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     boundary_probe_ids: boundary.map(item => item.reference_id),
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
+    candidate_identifier_coverage: candidateIdentifierCoverage(records, source),
+    first_page_candidates: records.map(record => summarizeCandidate(record, source)),
     candidate_count_received: fetchResult.candidate_count_received,
     candidate_count_after_year_filter: fetchResult.candidate_count_after_year_filter ?? null,
     result_count_first_page: records.length,
