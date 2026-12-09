@@ -1,7 +1,7 @@
 # ResearchMate AI — Reference Verification Guide
 
 **Framework updated:** 9 December 2026  
-**Application source version:** `2026.12.09-r10`
+**Application source version:** `2026.12.09-r11`
 
 This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
