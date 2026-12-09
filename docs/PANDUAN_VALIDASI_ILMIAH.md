@@ -167,14 +167,29 @@ Jangan menyimpulkan bahwa perubahan meningkatkan kualitas hanya dari satu pencar
 
 **Status saat dokumen dibuat:** protokol dan kasus uji awal disiapkan. Artikel acuan, penilaian reviewer, hasil metrik, dan kesimpulan validasi belum diisi.
 
-### Hasil audit keberadaan artikel di provider (9 Desember 2026)
+### Snapshot historis audit keberadaan artikel di provider (9 Desember 2026)
 
-Audit exact-identifier awal selesai di [GitHub Actions run #1](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527) terhadap reference-set versi 1.0.0: OpenAlex 20/20 present; Europe PMC 19 present dan 1 uncertain; DOAJ 4 present, 15 absent dari indeks artikel DOAJ, dan 1 uncertain. Total ini mencakup satu boundary probe; setelah boundary probe dikeluarkan, jumlah positive reference yang eligible pada snapshot awal adalah OpenAlex 19, Europe PMC 18, dan DOAJ 3. Pada 10 Desember 2026 DOI NUTR-02-R02 diverifikasi dari PubMed; status DOAJ lama tetap `uncertain` sampai exact-DOI provider audit diulang pada reference-set versi 1.0.1.
+Audit exact-identifier awal selesai di [GitHub Actions run #1](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48218577527) terhadap reference-set versi 1.0.0: OpenAlex 20/20 present; Europe PMC 19 present dan 1 uncertain; DOAJ 4 present, 15 absent dari indeks artikel DOAJ, dan 1 uncertain. Setelah boundary probe dikeluarkan, denominator positif pada snapshot awal adalah OpenAlex 19, Europe PMC 18, dan DOAJ 3.
 
-Hasil `uncertain` tidak dihitung sebagai `absent`: satu record Europe PMC (NUTR-03-R02) gagal diperiksa karena gangguan request dan tetap menunggu pengulangan audit. Pada snapshot DOAJ versi 1.0.0, NUTR-02-R02 juga `uncertain` karena DOI belum dicatat pada reference set saat itu; DOI-nya kini telah diverifikasi dari PubMed (10.1016/j.cpcardiol.2023.102217), sehingga exact-DOI lookup DOAJ harus diulang sebelum statusnya diubah. DOAJ `absent` hanya berarti DOI tidak menghasilkan record pada indeks artikel DOAJ saat audit, bukan artikel tidak ada di database ilmiah lain. DOAJ mengindeks jurnal open access dan metadata artikel yang diserahkan penerbit; lihat [dokumentasi DOAJ API](https://doaj.org/docs/api/) dan [ringkasan cakupan DOAJ](https://graph.openaire.eu/docs/graph-production-workflow/aggregation/non-compatible-sources/doaj/).
+Pada snapshot tersebut, Europe PMC NUTR-03-R02 belum dapat diperiksa karena gangguan request. DOAJ NUTR-02-R02 berstatus uncertain karena DOI belum dicatat pada reference-set versi 1.0.0. Ketidakpastian tidak boleh diubah menjadi absent tanpa pemeriksaan identifier provider.
 
-**Penting:** hasil audit ini bukan retrieval score ResearchMate. Retrieval score baru dapat dihitung setelah query benchmark dijalankan dan kecocokan identifier hasil app diperiksa. Laporan ringkas: `validation/provider-presence-audit-2026-12-09.json`.
+### Audit ulang provider (10 Desember 2026)
 
+Audit ulang [GitHub Actions run #3](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48434174669) dilakukan terhadap reference-set versi 1.0.1 dan seluruh 60 lookup (20 artikel × 3 provider) selesai dengan respons yang dapat dinilai.
+
+| Provider | Present (20 total) | Absent | Uncertain | Positive references eligible |
+|---|---:|---:|---:|---:|
+| OpenAlex | 20 | 0 | 0 | 19 |
+| Europe PMC | 20 | 0 | 0 | 19 |
+| DOAJ | 4 | 16 | 0 | 3 |
+
+Europe PMC NUTR-03-R02 (PMID 39163033) kini present: exact MED/PMID lookup menghasilkan rekaman dengan judul dan DOI yang sesuai. Dengan demikian, denominator positif Europe PMC meningkat dari 18 menjadi 19.
+
+DOAJ NUTR-02-R02 (PMID 38013011; DOI 10.1016/j.cpcardiol.2023.102217) kini absent dari indeks artikel DOAJ: exact DOI lookup menghasilkan nol rekaman. Ini hanya menyatakan ketiadaan pada indeks artikel DOAJ pada waktu audit, bukan ketiadaan di PubMed, OpenAlex, Europe PMC, atau literatur ilmiah lain. Denominator positif DOAJ tetap 3 karena boundary probe tidak dihitung sebagai referensi positif.
+
+Boundary probe NUTR-03-R05 tetap present pada keempat sumber dan dikeluarkan dari numerator maupun denominator known-item retrieval positif. Status PubMed present untuk seluruh 20 artikel berasal dari pemeriksaan record PubMed langsung yang digunakan untuk menyusun reference set; workflow run #3 sendiri mengulang pemeriksaan OpenAlex, Europe PMC, dan DOAJ.
+
+Rincian per artikel dan bukti permintaan: validation/provider-presence-audit-2026-12-10.json. Snapshot audit 9 Desember dipertahankan sebagai arsip historis. Reference set versi 1.0.2 menerapkan status provider yang telah dikonfirmasi pada audit ulang ini.
 
 ### Uji retrieval known-item halaman pertama
 
