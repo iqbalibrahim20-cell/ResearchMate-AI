@@ -1,7 +1,7 @@
 # ResearchMate AI — Reference Verification Guide
 
 **Framework updated:** 9 December 2026  
-**Application source version:** `2026.12.09-r11`
+**Audit-fix source version:** `2026.12.09-r12` (pending merge and deployment)
 
 This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
@@ -77,7 +77,11 @@ The current application searches OpenAlex, PubMed, Europe PMC, and DOAJ for arti
 
 When combining results, ResearchMate prioritizes DOI, PMID, PMCID, and OpenAlex Work ID. A conservative title/year fallback may be used when appropriate.
 
-The application can retain and display conflicting identifier or title/year values with their source provenance. If an identity conflict or ambiguous identifier collision is present, it withholds automatic DOI verification and automatic full-text enrichment and provides source-specific record links where available.
+The application retains DOI, PMID, and PMCID candidates from the raw provider record as well as identifier values contributed by other databases. It can therefore detect conflicts within one source record, not only conflicts that appear after cross-database merging. Conflicting identifier or title/year values are displayed with their source provenance.
+
+If an identity conflict or ambiguous identifier collision is present, it withholds automatic DOI verification and automatic full-text enrichment and provides source-specific record links where available.
+
+For Europe PMC full-text enrichment, a candidate must share a strong identifier with the article, and any other strong identifier present on both records must agree. PMID lookup is scoped to `SRC:MED`. Title/year fallback is used only if neither record contains a strong identifier, and both the normalized title and publication year must match. A missing year or a known identifier disagreement is not accepted as a match. The application does not attach a PMCID or full-text link from a rejected candidate.
 
 **How to act on a warning:** open each source record independently. Do not assume that a DOI, PMID, PMCID, or full-text URL from a conflicted aggregate belongs to the same article until the discrepancy is resolved.
 
@@ -128,6 +132,14 @@ Do not treat all open-access indicators as interchangeable:
 - A link that responds technically may still require login, institutional access, or payment, and reachability does not determine licence terms.
 
 Always inspect the publisher or repository page for the licence that applies to the specific article.
+
+### 3.6 Query interpretation and traceability
+
+The application uses one shared, rule-based query engine in the browser and Cloudflare Worker. It supports nested parentheses, AND, OR, and binary NOT exclusion; malformed expressions are rejected rather than silently flattened. PubMed free-text clauses are field-tagged to Title/Abstract, while selected concepts add a mapped MeSH descriptor. This prevents automatic reliance on PubMed Automatic Term Mapping for the application's free-text terms.
+
+The rule map is limited to selected hypertension, diabetes, gestational diabetes, pregnancy-induced hypertension, and pre-eclampsia concepts. It is not a comprehensive medical ontology and does not automatically infer PICO/PECO or generate a validated systematic-review strategy. The query preview shows each database's generated core query; additional filters such as year, publication type, and open-access status may be sent separately.
+
+Search query semantics and fields differ across sources. A generated query is a reproducibility aid, not evidence that every database searched an identical information space.
 
 ## 4. Recommended source services
 
