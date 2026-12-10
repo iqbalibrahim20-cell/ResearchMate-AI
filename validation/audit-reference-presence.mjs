@@ -3,9 +3,15 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
-const REPORT_PATH = path.join(ROOT, "known-item-provider-presence-report.json");
-const PROVIDERS = ["openalex", "europepmc", "doaj"];
+const DEFAULT_REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
+const DEFAULT_REPORT_PATH = path.join(ROOT, "known-item-provider-presence-report.json");
+const REFERENCE_PATH = process.env.RESEARCHMATE_REFERENCE_PATH
+  ? path.resolve(ROOT, process.env.RESEARCHMATE_REFERENCE_PATH)
+  : DEFAULT_REFERENCE_PATH;
+const REPORT_PATH = process.env.RESEARCHMATE_PRESENCE_REPORT_PATH
+  ? path.resolve(ROOT, process.env.RESEARCHMATE_PRESENCE_REPORT_PATH)
+  : DEFAULT_REPORT_PATH;
+const PROVIDERS = ["openalex", "pubmed", "europepmc", "doaj"];
 const USER_AGENT = "ResearchMate-Known-Item-Validation/1.0 (https://github.com/iqbalibrahim20-cell/ResearchMate-AI)";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -90,6 +96,54 @@ export function classifyOpenAlex(reference, httpStatus, record) {
     returned_title: record?.display_name || "",
     id_match: Boolean(samePmid || sameDoi),
     title_match: matchingTitle
+  });
+}
+
+export function classifyPubMed(reference, httpStatus, payload) {
+  if (httpStatus !== 200 || !payload) {
+    return response("uncertain", "PubMed exact PMID lookup did not return a usable HTTP 200 response.", {
+      http_status: httpStatus
+    });
+  }
+
+  const uid = digitsFromPmid(reference.pmid);
+  const record = payload?.result?.[uid];
+  const returnedUids = payload?.result?.uids || [];
+
+  if (!record || !returnedUids.some(value => digitsFromPmid(value) === uid)) {
+    return response("absent", "PubMed ESummary returned no record for the exact PMID.", {
+      matched_by: "PMID",
+      requested_pmid: uid,
+      returned_uids: returnedUids
+    });
+  }
+
+  const articleIds = Array.isArray(record.articleids) ? record.articleids : [];
+  const returnedDoi = normalizeDoi(
+    articleIds.find(item => String(item?.idtype || "").toLowerCase() === "doi")?.value || ""
+  );
+  const expectedDoi = normalizeDoi(reference.doi);
+  const returnedTitle = String(record.title || "");
+  const matchingTitle = titleAgreement(reference.title, returnedTitle);
+  const doiConflict = Boolean(expectedDoi && returnedDoi && expectedDoi !== returnedDoi);
+
+  if (matchingTitle && !doiConflict) {
+    return response("present", "PubMed returned the exact PMID with a concordant title and no contradictory DOI.", {
+      matched_by: "PMID",
+      returned_pmid: uid,
+      returned_doi: returnedDoi,
+      returned_title: returnedTitle
+    });
+  }
+
+  return response("uncertain", "PubMed returned the requested PMID, but title or DOI metadata requires manual identity review.", {
+    requested_pmid: uid,
+    returned_pmid: digitsFromPmid(record.uid),
+    returned_doi: returnedDoi,
+    expected_doi: expectedDoi,
+    returned_title: returnedTitle,
+    title_match: matchingTitle,
+    doi_conflict: doiConflict
   });
 }
 
@@ -250,6 +304,14 @@ function requestUrlFor(provider, reference) {
   if (provider === "openalex") {
     return `https://api.openalex.org/works/pmid:${encodeURIComponent(reference.pmid)}?select=id,ids,doi,display_name,publication_year`;
   }
+  if (provider === "pubmed") {
+    const params = new URLSearchParams({
+      db: "pubmed",
+      id: reference.pmid,
+      retmode: "json"
+    });
+    return `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?${params.toString()}`;
+  }
   if (provider === "europepmc") {
     const params = new URLSearchParams({
       query: `EXT_ID:${reference.pmid} AND SRC:MED`,
@@ -281,6 +343,8 @@ async function checkOne(provider, reference, index) {
     });
   } else if (provider === "openalex") {
     classified = classifyOpenAlex(reference, status, payload);
+  } else if (provider === "pubmed") {
+    classified = classifyPubMed(reference, status, payload);
   } else if (provider === "europepmc") {
     classified = classifyEuropePmc(reference, status, payload);
   } else {
@@ -345,6 +409,7 @@ export async function runAudit(referenceSet) {
   const results = [];
   const settings = {
     openalex: { concurrency: 2, delay_ms: 300 },
+    pubmed: { concurrency: 1, delay_ms: 450 },
     europepmc: { concurrency: 2, delay_ms: 300 },
     doaj: { concurrency: 1, delay_ms: 550 }
   };
