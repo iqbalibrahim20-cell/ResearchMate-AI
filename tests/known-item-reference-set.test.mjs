@@ -78,3 +78,28 @@ test("reviewer notes preserve important linked correction and retraction context
   assert.match(pregnancyIdaReview.reviewer_note, /one RCT included in the previous review had been retracted/);
   assert.match(effortProteinTrial.reviewer_note, /PMID 36965961/);
 });
+
+test("reviewer adjudication CSV template has consistent empty-row columns", () => {
+  const csv = read("../validation/reference-set-adjudication-template.csv")
+    .trimEnd()
+    .split(/\r?\n/);
+  assert.equal(csv.length, 2);
+  const headers = csv[0].split(",");
+  const emptyRow = csv[1].split(",");
+  assert.equal(new Set(headers).size, headers.length, "CSV headers must be unique");
+  assert.equal(emptyRow.length, headers.length, "empty template row must match header width");
+  for (const required of [
+    "reviewer1_decision",
+    "reviewer2_decision",
+    "final_decision",
+    "doi",
+    "pmid",
+    "pmcid",
+    "openalex_presence",
+    "pubmed_presence",
+    "europepmc_presence",
+    "doaj_presence"
+  ]) {
+    assert.ok(headers.includes(required), "missing CSV column: " + required);
+  }
+});
