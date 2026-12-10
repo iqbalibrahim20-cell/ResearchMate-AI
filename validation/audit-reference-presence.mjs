@@ -444,7 +444,7 @@ async function main() {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, markdownSummary(report), "utf8");
   }
   console.log(markdownSummary(report));
-  console.log("\nDetailed JSON report written to known-item-provider-presence-report.json");
+  console.log(`\nDetailed JSON report written to ${path.relative(ROOT, REPORT_PATH)}`);
   const totalUncertain = Object.values(report.summary).reduce((sum, counts) => sum + counts.uncertain + counts.not_assessed, 0);
   if (totalUncertain) {
     console.log(`\nProvider-presence audit completed with ${totalUncertain} unresolved status(es). Review before scoring; unresolved statuses are not retrieval misses.`);
