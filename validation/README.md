@@ -65,13 +65,19 @@ Untuk menyamakan jendela hasil single-provider dengan aplikasi, runner menggunak
 
 ### Benchmark gabungan Semua sumber
 
-Run retrieval pilot juga membentuk 20 baris benchmark gabungan (lima kasus × broad/focused × dua sort) dari respons empat provider yang sama pada pengujian provider-spesifik. Tidak ada panggilan provider kedua untuk baris gabungan. Setiap kandidat diberi posisi peringkat mentah provider sebelum filter tahun dan deduplikasi lokal agar skor RRF dapat direkonstruksi.
+Run retrieval pilot membentuk 20 baris benchmark gabungan (lima kasus × broad/focused × dua sort) dari halaman respons pertama OpenAlex, PubMed, Europe PMC, dan DOAJ. Halaman lanjutan yang dipanggil runner untuk melengkapi 20 hasil provider tunggal tidak boleh masuk ke perhitungan gabungan. Posisi peringkat mentah provider pada halaman pertama harus dipertahankan sebelum filter tahun dan deduplikasi agar skor RRF dapat direkonstruksi.
 
 Untuk mode relevance, kandidat digabung lintas sumber menggunakan identitas kuat DOI, PMID, PMCID, dan OpenAlex Work ID; fallback memerlukan judul+tahun+penulis pertama atau judul+tahun+jurnal. Konflik identifier kuat dan kunci ambigu mencegah penggabungan. Artikel yang sama dari beberapa provider dihitung sebagai satu kandidat dan memperoleh skor RRF `sum(1 / (60 + rank_provider))`. Jika skor RRF sama, judul ternormalisasi digunakan sebagai tie-breaker sesuai comparator frontend.
 
 Untuk mode year-desc, kandidat unik dari sumber-sumber digabung lalu diurutkan menurut tahun publikasi terbaru. Pada tahun yang sama, runner mempertahankan urutan deterministik provider OpenAlex, PubMed, Europe PMC, lalu DOAJ; urutan tie pada sesi browser dapat berbeda karena respons sumber tiba secara paralel.
 
-Skor combined hanya tersedia bila keempat provider selesai dan kumpulan unik awal cukup untuk mengisi 20 artikel. Jika setelah deduplikasi lintas provider masih kurang dari 20 sementara ada provider yang menyatakan memiliki halaman berikutnya, baris ditandai `incomplete` dan tidak diberi retrieval rate. Ini menghindari penghitungan halaman berikutnya yang belum diambil sebagai miss. Pengujian ini meniru halaman awal All-source dari respons awal; bukan exhaustive search dan tidak menilai relevansi kandidat.
+Skor combined dibentuk hanya dari halaman respons pertama tiap provider: 20 kandidat awal OpenAlex, PubMed, dan Europe PMC; 20 kandidat DOAJ untuk relevance; serta hingga 100 kandidat DOAJ untuk year-desc. Halaman berikutnya yang diambil runner untuk melengkapi benchmark provider tunggal tidak boleh masuk ke kumpulan combined.
+
+Untuk relevance, baris dapat dinilai bila deduplikasi dari empat halaman awal menghasilkan sekurang-kurangnya 20 artikel unik. Jika kurang dari 20 sementara provider menyatakan masih ada hasil, baris ditandai `incomplete`. Untuk year-desc, baris juga ditandai `incomplete` bila ada sumber dengan kurang dari 20 kandidat bertahun valid pada halaman awal tetapi sumber itu menyatakan masih ada hasil; halaman berikutnya dapat mengubah urutan 20 artikel terbaru. Jika seluruh sumber selesai atau memenuhi jendela 20 kandidat bertahun valid, kandidat awal digabung dan diurutkan. Aturan ini konservatif dan mencegah halaman kedua dari benchmark single-provider mencemari pengujian All-source.
+
+Pilot #11 dengan schema 1.3.0 dipertahankan sebagai histori. Pemeriksaan artefak menemukan halaman kedua PubMed masuk pada 4 baris year-desc dan halaman kedua DOAJ masuk pada 3 baris relevance. Karena itu, **angka combined pilot #11 tidak digunakan sebagai baseline**. Baris provider-specific pilot #11 tetap menjadi hasil terpisah dan tidak terpengaruh oleh koreksi ini.
+
+Benchmark combined ini meniru keputusan halaman pertama dari respons awal; bukan exhaustive search dan tidak menilai relevansi kandidat.
 
 ## Ruang lingkup
 
