@@ -65,6 +65,23 @@ Catatan khusus batch:
 - NUTR-08-C03 memiliki published erratum PMID 33229127; reviewer harus memeriksa lingkup koreksi tersebut.
 - NUTR-08-C05 adalah RCT single-centre enam bulan berstatus ahead-of-print; endpoint utama renal function reserve dan perubahan eGFR tidak berbeda bermakna antar-kelompok. Jangan membacanya sebagai bukti definitif untuk progresi CKD jangka panjang.
 
+## Batch kandidat independen NUTR-09 sampai NUTR-11
+
+File `reference-set-candidates-nutr-09-11-2026-12-10.json` berisi 15 calon artikel (lima untuk setiap kasus NUTR-09, NUTR-10 dan NUTR-11). Gunakan [ringkasan reviewer per topik](reference-candidate-review-nutr09-11-2026-12-10.md) untuk desain, populasi, relevansi, batasan, serta isu correction/overlap; [lembar adjudikasi CSV](reference-candidate-adjudication-nutr09-11-2026-12-10.csv) sudah diisi metadata bibliografi agar Reviewer 1 dan 2 dapat menilai tanpa menyalin data secara manual.
+
+Status batch `proposed_candidates_not_adjudicated_not_for_scoring`; seluruh keputusan reviewer dan provider presence masih pending/not_assessed. Kandidat belum ditambahkan ke active reference set v1.0.2 dan tidak masuk denominator retrieval sebelum adjudikasi dan versi baru dibekukan.
+
+Audit provider berjalan melalui workflow terpisah `Proposed reference candidate provider presence audit NUTR-09 to NUTR-11`, memakai skrip exact PMID/DOI empat-provider yang sama dan concurrency group serial untuk menghindari beban paralel Europe PMC. Hasil audit akan diarsipkan pada `reports/reference-candidate-presence-nutr-09-11-2026-12-10.md`; status `uncertain` akibat timeout/response malformed tidak boleh diubah menjadi absent.
+
+Catatan khusus:
+- NUTR-09-C02 adalah subgroup analysis PREDIMED; periksa desain alokasi cluster yang berlaku pada sebagian peserta.
+- NUTR-09-C03 merupakan follow-up dari trial Esposito yang sama dengan artikel awal 2009; keduanya tidak boleh dihitung sebagai dua trial independen.
+- NUTR-10-C01 Look AHEAD memiliki linked correction/update pada 2014; review scope correction sebelum final inclusion.
+- NUTR-10-C02 SELECT mensyaratkan established CVD dan tanpa diabetes; jangan generalisasi sebagai primary prevention untuk seluruh populasi obesitas.
+- NUTR-10-C05 umbrella review 2026 mengandung banyak underlying review dengan confidence rendah/kritis rendah dan heterogenitas tinggi; pooled effects harus diperlakukan hati-hati.
+- NUTR-11-C02 ESMO cachexia guideline memiliki PubMed ErratumIn link yang judulnya tampak mengarah pada artikel framework ESMO lain; reviewer harus memeriksa isi correction record, bukan mengasumsikan link tersebut pasti mengubah guideline.
+- NUTR-11-C05 adalah single-arm phase II EPA-enriched ONS study; primary endpoint tidak tercapai dan adherence rendah; tidak bisa menyimpulkan kausalitas atau efficacy dibanding usual care.
+
 ## Status reference set terbaru
 
 Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Snapshot re-audit awal (10 Desember 2026) mencatat seluruh 20 rekaman present di PubMed/OpenAlex/Europe PMC, serta 4 present dan 16 absent pada indeks artikel DOAJ; satu item adalah boundary probe dan bukan referensi positif.
