@@ -205,6 +205,8 @@ Pencocokan known-item membutuhkan DOI atau PMID yang sama persis dan tidak berte
 
 Uji ini hanya memeriksa halaman pertama per query dan bukan pencarian exhaustive. Retrieval rate bukan precision, recall absolut, mutu metodologi, atau penilaian klinis. Laporkan hasil per topik dan per provider; hindari satu skor agregat tanpa adjudikasi reviewer. Dengan hanya tiga positive reference yang eligible pada DOAJ, hasil DOAJ harus diperlakukan sebagai deskriptif saja.
 
+Untuk DOAJ, audit runner juga harus melaporkan secara terpisah jumlah kandidat yang dikeluarkan karena tahun sebelum batas bawah (2010), tahun setelah batas atas (tahun UTC berjalan), serta tahun kosong/tidak dapat diparsing. Ketiga kelompok ini harus membentuk partisi yang saling lepas dan jumlahnya harus sama dengan selisih antara kandidat diterima dan kandidat yang lolos rentang tahun. Angka ini menjelaskan perilaku filter, bukan retrieval miss.
+
 
 ### Interpretasi hasil retrieval sort terbaru vs relevance
 

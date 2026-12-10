@@ -13,6 +13,7 @@ import {
   matchReferenceToRecord,
   eligiblePositiveReferences,
   filterAndSortDoajCandidates,
+  countDoajYearFilterOutcomes,
   frontendVisibleYear,
   filterFutureYearRecords,
   summarizeQueryResult
@@ -139,6 +140,35 @@ test("DOAJ candidates are filtered by the app year range and sorted newest first
   ];
   const result = filterAndSortDoajCandidates(rows, 2010, 2026);
   assert.deepEqual(result.map(item => item.bibjson.title), ["Newer", "Older"]);
+});
+
+test("DOAJ year-filter audit partitions old, future, and missing-year candidates", () => {
+  const rows = [
+    { bibjson: { year: "2009", title: "Too old" } },
+    { bibjson: { year: "2010", title: "Lower boundary" } },
+    { bibjson: { year: "2026", title: "Upper boundary" } },
+    { bibjson: { year: "2027", title: "Future" } },
+    { bibjson: { year: "", title: "Empty year" } },
+    { bibjson: { year: "not supplied", title: "Unparseable year" } },
+    { bibjson: { title: "No year field" } }
+  ];
+
+  const counts = countDoajYearFilterOutcomes(rows, 2010, 2026);
+  assert.deepEqual(counts, {
+    in_range_records: 2,
+    below_min_year_records_filtered: 1,
+    future_year_records_filtered: 1,
+    missing_or_unparseable_year_records_filtered: 3
+  });
+
+  const excluded = counts.below_min_year_records_filtered +
+    counts.future_year_records_filtered +
+    counts.missing_or_unparseable_year_records_filtered;
+  assert.equal(rows.length - counts.in_range_records, excluded);
+  assert.deepEqual(
+    filterAndSortDoajCandidates(rows, 2010, 2026).map(item => item.bibjson.title),
+    ["Upper boundary", "Lower boundary"]
+  );
 });
 
 test("provider deduplication mirrors PMCID and OpenAlex Work ID identity keys", () => {
@@ -339,6 +369,34 @@ test("candidate title and publication-year precedence mirror frontend mapArticle
   );
   assert.equal(result.first_page_candidates[0].title, "Frontend-selected title");
   assert.equal(result.first_page_candidates[0].year, 2023);
+  assert.equal(result.below_min_year_records_filtered, null);
+  assert.equal(result.missing_or_unparseable_year_records_filtered, null);
+});
+
+test("DOAJ year-filter counters are preserved in query summaries", () => {
+  const result = summarizeQueryResult(
+    { articles: [reference] },
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "doaj",
+    "broad",
+    "year-desc",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [],
+      candidate_count_received: 7,
+      candidate_count_after_year_filter: 2,
+      below_min_year_records_filtered: 1,
+      future_year_records_filtered: 1,
+      missing_or_unparseable_year_records_filtered: 3,
+      unique_candidate_count: 2,
+      pages_fetched: 1
+    },
+    ""
+  );
+  assert.equal(result.candidate_count_received - result.candidate_count_after_year_filter, 5);
+  assert.equal(result.below_min_year_records_filtered, 1);
+  assert.equal(result.future_year_records_filtered, 1);
+  assert.equal(result.missing_or_unparseable_year_records_filtered, 3);
 });
 
 test("query summaries retain selected sort mode", () => {

@@ -188,20 +188,40 @@ export function eligiblePositiveReferences(referenceSet, caseId, source) {
   );
 }
 
+export function countDoajYearFilterOutcomes(records, fromYear = MIN_YEAR, toYear = CURRENT_YEAR) {
+  const counts = {
+    in_range_records: 0,
+    below_min_year_records_filtered: 0,
+    future_year_records_filtered: 0,
+    missing_or_unparseable_year_records_filtered: 0
+  };
+
+  for (const record of records) {
+    const year = frontendVisibleYear(record, "doaj");
+    if (!year) {
+      counts.missing_or_unparseable_year_records_filtered += 1;
+    } else if (year < fromYear) {
+      counts.below_min_year_records_filtered += 1;
+    } else if (year > toYear) {
+      counts.future_year_records_filtered += 1;
+    } else {
+      counts.in_range_records += 1;
+    }
+  }
+
+  return counts;
+}
+
+export function filterDoajCandidatesByYear(records, fromYear = MIN_YEAR, toYear = CURRENT_YEAR) {
+  return records.filter(record => {
+    const year = frontendVisibleYear(record, "doaj");
+    return year >= fromYear && year <= toYear;
+  });
+}
+
 export function filterAndSortDoajCandidates(records, fromYear = MIN_YEAR, toYear = CURRENT_YEAR) {
-  return records
-    .filter(record => {
-      const rawYear = String(record?.bibjson?.year || "");
-      const yearMatch = rawYear.match(/\b(?:18|19|20)\d{2}\b/);
-      if (!yearMatch) return false;
-      const year = Number(yearMatch[0]);
-      return year >= fromYear && year <= toYear;
-    })
-    .sort((left, right) => {
-      const yearLeft = Number(String(left?.bibjson?.year || "").match(/\b(?:18|19|20)\d{2}\b/)?.[0] || 0);
-      const yearRight = Number(String(right?.bibjson?.year || "").match(/\b(?:18|19|20)\d{2}\b/)?.[0] || 0);
-      return yearRight - yearLeft;
-    });
+  return filterDoajCandidatesByYear(records, fromYear, toYear)
+    .sort((left, right) => frontendVisibleYear(right, "doaj") - frontendVisibleYear(left, "doaj"));
 }
 
 async function fetchJSON(url, label, options = {}) {
@@ -671,6 +691,7 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     requestUrls.push(url.toString());
     const payload = await fetchJSON(url.toString(), "DOAJ");
     const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
+    const yearFilterOutcomes = countDoajYearFilterOutcomes(candidates, MIN_YEAR, CURRENT_YEAR);
     const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
     const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
     const sortedUnique = filterAndSortDoajCandidates(deduped.records, MIN_YEAR, CURRENT_YEAR);
@@ -678,10 +699,12 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     return {
       records,
       candidate_count_received: candidates.length,
-      candidate_count_after_year_filter: yearFiltered.length,
+      candidate_count_after_year_filter: yearFilterOutcomes.in_range_records,
       unique_candidate_count: deduped.records.length,
       duplicate_records_filtered: deduped.duplicate_count,
-      future_year_records_filtered: candidates.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length,
+      below_min_year_records_filtered: yearFilterOutcomes.below_min_year_records_filtered,
+      future_year_records_filtered: yearFilterOutcomes.future_year_records_filtered,
+      missing_or_unparseable_year_records_filtered: yearFilterOutcomes.missing_or_unparseable_year_records_filtered,
       pages_fetched: 1,
       provider_total: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0),
       has_more: Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0) > candidates.length,
@@ -695,7 +718,9 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
   const records = [];
   let rawCount = 0;
   let afterYearCount = 0;
+  let belowMinYearFiltered = 0;
   let futureYearFiltered = 0;
+  let missingOrUnparseableYearFiltered = 0;
   let duplicateCount = 0;
   let providerTotal = 0;
   let hasMore = false;
@@ -712,12 +737,12 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     const rows = asArray(payload?.results);
     rawCount += rows.length;
     providerTotal = Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0);
-    const yearFiltered = rows.filter(record => {
-      const year = frontendVisibleYear(record, "doaj");
-      return year >= MIN_YEAR && year <= CURRENT_YEAR;
-    });
-    afterYearCount += yearFiltered.length;
-    futureYearFiltered += rows.filter(record => frontendVisibleYear(record, "doaj") > CURRENT_YEAR).length;
+    const yearFilterOutcomes = countDoajYearFilterOutcomes(rows, MIN_YEAR, CURRENT_YEAR);
+    const yearFiltered = filterDoajCandidatesByYear(rows, MIN_YEAR, CURRENT_YEAR);
+    afterYearCount += yearFilterOutcomes.in_range_records;
+    belowMinYearFiltered += yearFilterOutcomes.below_min_year_records_filtered;
+    futureYearFiltered += yearFilterOutcomes.future_year_records_filtered;
+    missingOrUnparseableYearFiltered += yearFilterOutcomes.missing_or_unparseable_year_records_filtered;
     const combined = [...records, ...yearFiltered];
     const deduped = deduplicateSourceRecords(combined, "doaj");
     records.splice(0, records.length, ...deduped.records.slice(0, PAGE_SIZE));
@@ -732,7 +757,9 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     candidate_count_after_year_filter: afterYearCount,
     unique_candidate_count: records.length,
     duplicate_records_filtered: duplicateCount,
+    below_min_year_records_filtered: belowMinYearFiltered,
     future_year_records_filtered: futureYearFiltered,
+    missing_or_unparseable_year_records_filtered: missingOrUnparseableYearFiltered,
     pages_fetched: requestUrls.length,
     pagination_cap_reached: records.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
     provider_total: providerTotal,
@@ -854,7 +881,9 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       candidate_count_after_year_filter: null,
       unique_candidate_count: null,
       duplicate_records_filtered: null,
+      below_min_year_records_filtered: null,
       future_year_records_filtered: null,
+      missing_or_unparseable_year_records_filtered: null,
       pages_fetched: null,
       pagination_cap_reached: false,
       result_count_first_page: null,
@@ -890,7 +919,9 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     candidate_identifier_coverage: candidateIdentifierCoverage(records, source),
     unique_candidate_count: fetchResult.unique_candidate_count ?? records.length,
     duplicate_records_filtered: fetchResult.duplicate_records_filtered ?? null,
+    below_min_year_records_filtered: fetchResult.below_min_year_records_filtered ?? null,
     future_year_records_filtered: fetchResult.future_year_records_filtered ?? 0,
+    missing_or_unparseable_year_records_filtered: fetchResult.missing_or_unparseable_year_records_filtered ?? null,
     pages_fetched: fetchResult.pages_fetched ?? 1,
     pagination_cap_reached: fetchResult.pagination_cap_reached === true,
     request_urls: fetchResult.request_urls || [fetchResult.request_url],
@@ -955,12 +986,13 @@ function toMarkdown(report) {
     }
   }
   lines.push("", "## Case-level results", "");
-  lines.push("| Case | Provider | Sort | Query | Eligible | Retrieved | Not retrieved | Pages | Future filtered | Boundary probe | Status |");
-  lines.push("|---|---|---|---|---:|---:|---|---:|---:|---|---|");
+  lines.push("| Case | Provider | Sort | Query | Eligible | Retrieved | Not retrieved | Pages | Pre-2010 filtered | Future filtered | Missing year filtered | Boundary probe | Status |");
+  lines.push("|---|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|");
   for (const row of report.results) {
-    lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
+    lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.below_min_year_records_filtered ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + (row.missing_or_unparseable_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
   }
-  lines.push("", "A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
+  lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
+  lines.push("A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   return lines.join("\n");
 }
 export async function runRetrievalBenchmark(referenceSet, benchmark) {
@@ -987,7 +1019,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     }
   }
   const report = {
-    schema_version: "1.1.0",
+    schema_version: "1.2.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
