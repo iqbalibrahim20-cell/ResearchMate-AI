@@ -349,7 +349,7 @@ test("All-source mode merges a shared DOI into one record and preserves all prov
   await waitForResults(page, 20);
 
   const matchingCards = page.locator("#results article.result").filter({
-    has: page.getByRole("heading", { name: sharedTitle })
+    hasText: sharedTitle
   });
   assert.equal(await matchingCards.count(), 1);
 
