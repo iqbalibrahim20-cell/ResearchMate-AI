@@ -378,14 +378,22 @@ function candidateIdentityProfile(record, source) {
     }
   }
 
-  const conflictedFields = new Set(
-    Object.entries(identifierValues)
+  const metadataValues = {
+    title: new Set(title ? [title] : []),
+    year: new Set(year ? [String(year)] : [])
+  };
+  const conflictedFields = new Set([
+    ...Object.entries(identifierValues)
+      .filter(([, values]) => values.size > 1)
+      .map(([field]) => field),
+    ...Object.entries(metadataValues)
       .filter(([, values]) => values.size > 1)
       .map(([field]) => field)
-  );
+  ]);
 
   return {
     identifierValues,
+    metadataValues,
     selected,
     strongKeys,
     fallbackKeys,
@@ -413,6 +421,11 @@ function mergeIdentityProfiles(existing, incoming) {
       existing.identifierValues[field].add(value);
     }
   }
+  for (const field of ["title", "year"]) {
+    for (const value of incoming.metadataValues[field]) {
+      existing.metadataValues[field].add(value);
+    }
+  }
   for (const key of incoming.fallbackKeys) {
     if (!existing.fallbackKeys.includes(key)) existing.fallbackKeys.push(key);
   }
@@ -430,11 +443,14 @@ function mergeIdentityProfiles(existing, incoming) {
       pmcid: "pmcid",
       openAlexId: "openalex"
     })[field] + ":" + value);
-  existing.conflictedFields = new Set(
-    Object.entries(existing.identifierValues)
+  existing.conflictedFields = new Set([
+    ...Object.entries(existing.identifierValues)
+      .filter(([, values]) => values.size > 1)
+      .map(([field]) => field),
+    ...Object.entries(existing.metadataValues)
       .filter(([, values]) => values.size > 1)
       .map(([field]) => field)
-  );
+  ]);
   existing.allKeys = [...new Set([...existing.strongKeys, ...existing.fallbackKeys])];
   return existing;
 }
