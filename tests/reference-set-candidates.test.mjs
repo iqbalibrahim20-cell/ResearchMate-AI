@@ -658,3 +658,50 @@ test("consolidated adjudication CSV contains all 75 provisional candidates exact
   assert.equal(caseCounts.size, 15);
   for (const [caseId, count] of caseCounts) assert.equal(count, 5, caseId);
 });
+
+
+test("reviewer-specific packets keep the two independent assessments blinded", () => {
+  const reviewer1 = parseCsvRows(readFileSync(
+    new URL("../validation/reviewer-packets/reviewer-1-independent-review-75-2026-12-10.csv", import.meta.url),
+    "utf8"
+  ));
+  const reviewer2 = parseCsvRows(readFileSync(
+    new URL("../validation/reviewer-packets/reviewer-2-independent-review-75-2026-12-10.csv", import.meta.url),
+    "utf8"
+  ));
+  for (const [name, rows, own, other] of [
+    ["reviewer1", reviewer1, "reviewer1_", "reviewer2_"],
+    ["reviewer2", reviewer2, "reviewer2_", "reviewer1_"]
+  ]) {
+    const headers = rows[0];
+    assert.equal(headers.length, 47, name + " column count");
+    assert.equal(new Set(headers).size, headers.length, name + " unique headers");
+    assert.equal(rows.length, 76, name + " candidate count");
+    assert.ok(headers.includes(own + "identity_status"));
+    assert.ok(headers.includes(own + "relevance_status"));
+    assert.ok(headers.includes(own + "publication_status"));
+    assert.ok(headers.includes(own + "decision"));
+    assert.ok(headers.includes(own + "notes"));
+    assert.ok(!headers.some(header => header.startsWith(other)), name + " must not expose other reviewer columns");
+    for (const forbidden of ["adjudicator", "final_decision", "final_reason", "review_complete_at"]) {
+      assert.ok(!headers.includes(forbidden), name + " must not expose " + forbidden);
+    }
+    for (const [index, row] of rows.slice(1).entries()) {
+      assert.equal(row.length, headers.length, name + " row " + (index + 2) + " alignment");
+      const ix = new Map(headers.map((header, i) => [header, i]));
+      assert.equal(row[ix.get(own + "decision")], "pending");
+    }
+  }
+
+  const ids1 = reviewer1.slice(1).map(row => row[0]);
+  const ids2 = reviewer2.slice(1).map(row => row[0]);
+  assert.deepEqual(ids1, ids2);
+  assert.equal(new Set(ids1).size, 75);
+  assert.deepEqual(ids1, [
+    ...candidates.articles,
+    ...candidates0911.articles,
+    ...candidates1214.articles,
+    ...candidatesclin1517.articles,
+    ...candidatesclin1820.articles
+  ].map(item => item.reference_id));
+});
