@@ -10,6 +10,8 @@ ResearchMate tetap menelusuri sumber artikel yang dipilih pengguna (OpenAlex, Pu
 
 ## Mulai
 
+Untuk memperluas reference set, gunakan [Protokol perluasan dan adjudikasi dua reviewer](reference-set-expansion-protocol.md) dan salin [template adjudikasi CSV](reference-set-adjudication-template.csv). Jangan memilih artikel acuan dari ranking ResearchMate; pilih dan verifikasi secara independen sebelum menjalankan benchmark.
+
 1. Baca `docs/PANDUAN_VALIDASI_ILMIAH.md`.
 2. Gunakan 20 topik dalam `clinical-query-benchmark-v1.json`. Ini adalah skenario uji query, bukan daftar artikel.
 3. Tinjau `known-item-reference-set-v1.json`, yang berisi 20 artikel acuan sementara untuk lima topik pertama. Artikel ini hanya untuk uji retrieval; bukan batas koleksi hasil pencarian. Untuk topik lain, pilih 3–5 artikel acuan secara independen bila diperlukan.
