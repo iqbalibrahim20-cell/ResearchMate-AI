@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   normalizeDOI,
   normalizePMID,
+  normalizePMCID,
+  normalizeOpenAlexId,
   extractRecordIdentifiers,
+  deduplicateSourceRecords,
+  paginationCapReached,
   matchReferenceToRecord,
   eligiblePositiveReferences,
   filterAndSortDoajCandidates,
@@ -22,36 +27,52 @@ const reference = {
   source_presence: { openalex: "present", pubmed: "present", europepmc: "present", doaj: "absent" }
 };
 
-test("DOI and PMID normalizers accept provider URL and prefix variants", () => {
+test("DOI, PMID, PMCID, and OpenAlex ID normalizers accept canonical and URL forms", () => {
   assert.equal(normalizeDOI("https://doi.org/10.1016/J.JAND.2019.04.002"), "10.1016/j.jand.2019.04.002");
   assert.equal(normalizeDOI("doi:10.1016/j.jand.2019.04.002."), "10.1016/j.jand.2019.04.002");
   assert.equal(normalizePMID("https://pubmed.ncbi.nlm.nih.gov/0031201104/"), "31201104");
   assert.equal(normalizePMID("PMID: 31201104"), "31201104");
+  assert.equal(normalizePMCID("PMC1234567"), "1234567");
+  assert.equal(normalizePMCID("PMCID: PMC001234567"), "1234567");
+  assert.equal(normalizePMCID("https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/"), "1234567");
+  assert.equal(normalizeOpenAlexId("https://openalex.org/W1234567890/"), "https://openalex.org/w1234567890");
+  assert.equal(normalizeOpenAlexId("https://example.org/W1234567890"), "");
 });
 
 test("identifier extraction handles OpenAlex, PubMed, Europe PMC and DOAJ shapes", () => {
   assert.deepEqual(extractRecordIdentifiers({
+    id: "https://openalex.org/W12345",
     ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/31201104/" },
     doi: "https://doi.org/10.1016/j.jand.2019.04.002"
   }, "openalex"), {
     doi: "10.1016/j.jand.2019.04.002",
-    pmid: "31201104"
+    pmid: "31201104",
+    pmcid: "",
+    openAlexId: "https://openalex.org/w12345"
   });
 
   assert.deepEqual(extractRecordIdentifiers({
     pmid: "31201104",
-    articleids: [{ idtype: "doi", value: "10.1016/j.jand.2019.04.002" }]
+    articleids: [
+      { idtype: "doi", value: "10.1016/j.jand.2019.04.002" },
+      { idtype: "pmc", value: "PMC1234567" }
+    ]
   }, "pubmed"), {
     doi: "10.1016/j.jand.2019.04.002",
-    pmid: "31201104"
+    pmid: "31201104",
+    pmcid: "1234567",
+    openAlexId: ""
   });
 
   assert.deepEqual(extractRecordIdentifiers({
     pmid: "31201104",
+    pmcid: "PMC1234567",
     doi: "10.1016/j.jand.2019.04.002"
   }, "europepmc"), {
     doi: "10.1016/j.jand.2019.04.002",
-    pmid: "31201104"
+    pmid: "31201104",
+    pmcid: "1234567",
+    openAlexId: ""
   });
 
   assert.deepEqual(extractRecordIdentifiers({
@@ -60,7 +81,9 @@ test("identifier extraction handles OpenAlex, PubMed, Europe PMC and DOAJ shapes
     }
   }, "doaj"), {
     doi: "10.1016/j.jand.2019.04.002",
-    pmid: ""
+    pmid: "",
+    pmcid: "",
+    openAlexId: ""
   });
 });
 
@@ -118,34 +141,67 @@ test("DOAJ candidates are filtered by the app year range and sorted newest first
   assert.deepEqual(result.map(item => item.bibjson.title), ["Newer", "Older"]);
 });
 
+test("provider deduplication mirrors PMCID and OpenAlex Work ID identity keys", () => {
+  const pmcidRecords = [
+    { pmcid: "PMC1234567", title: "Same article title", pubdate: "2022", author: [{ name: "Jane Smith" }] },
+    { pmcid: "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/", title: "Same article title", pubdate: "2022", author: [{ name: "Jane Smith" }] }
+  ];
+  const pmcidResult = deduplicateSourceRecords(pmcidRecords, "pubmed");
+  assert.equal(pmcidResult.records.length, 1);
+  assert.equal(pmcidResult.duplicate_count, 1);
 
-test("failed provider requests are unresolved and never counted as retrieval misses", () => {
-  const referenceSet = { articles: [reference] };
-  const benchmarkCase = { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" };
-  const result = summarizeQueryResult(
-    referenceSet,
-    benchmarkCase,
-    "openalex",
-    "broad",
-    "year-desc",
-    "gestational diabetes nutrition therapy",
-    null,
-    "Upstream HTTP 503"
-  );
-  assert.equal(result.status, "error");
-  assert.equal(result.retrieved_positive_reference_count, null);
-  assert.equal(result.retrieval_rate_first_page, null);
-  assert.equal(result.not_retrieved_positive_reference_ids, null);
+  const openAlexRecords = [
+    { id: "https://openalex.org/W12345", display_name: "Same article title", publication_year: 2022 },
+    { id: "https://openalex.org/W12345/", display_name: "A slightly different title from the same indexed work", publication_year: 2022 }
+  ];
+  assert.equal(deduplicateSourceRecords(openAlexRecords, "openalex").records.length, 1);
 });
 
+test("provider deduplication mirrors title-year-author and title-year-journal fallbacks", () => {
+  const authorRecords = [
+    { title: "GLIM criteria for hospital malnutrition", year: "2022", authors: [{ name: "Jane Smith" }], journal: "Clinical Nutrition" },
+    { title: "GLIM criteria for hospital malnutrition", year: "2022", authors: [{ name: "Jane Smith" }], journal: "Clinical Nutrition" }
+  ];
+  assert.equal(deduplicateSourceRecords(authorRecords, "europepmc").records.length, 1);
 
-test("unrelated records with different identifiers are not identity conflicts", () => {
-  const result = matchReferenceToRecord(reference, {
-    pmid: "99999999",
-    doi: "10.9999/unrelated.article"
-  }, "europepmc");
-  assert.equal(result.matched, false);
-  assert.equal(result.reason, "no_exact_identifier_match");
+  const journalRecords = [
+    { title: "Hospital malnutrition screening methods", year: "2021", journal: "Clinical Nutrition" },
+    { title: "Hospital malnutrition screening methods", year: "2021", journal: "Clinical Nutrition" }
+  ];
+  assert.equal(deduplicateSourceRecords(journalRecords, "europepmc").records.length, 1);
+});
+
+test("metadata conflicts after a strong-ID merge make title fallback keys ambiguous", () => {
+  const records = [
+    { doi: "10.1000/same-work", title: "Original indexed title", year: "2021", authors: [{ name: "Jane Smith" }] },
+    { doi: "10.1000/same-work", title: "Corrected title variant", year: "2022", authors: [{ name: "Jane Smith" }] },
+    { title: "Original indexed title", year: "2021", authors: [{ name: "Jane Smith" }] }
+  ];
+  const result = deduplicateSourceRecords(records, "europepmc");
+  // The first two share one DOI and merge. Their title/year conflict makes
+  // the old fallback key ambiguous, so the third record must remain separate.
+  assert.equal(result.records.length, 2);
+  assert.equal(result.duplicate_count, 1);
+});
+
+test("provider deduplication never merges on title-year alone or through conflicting shared IDs", () => {
+  const insufficientMetadata = [
+    { title: "Hospital malnutrition screening methods", year: "2021" },
+    { title: "Hospital malnutrition screening methods", year: "2021" }
+  ];
+  assert.equal(deduplicateSourceRecords(insufficientMetadata, "europepmc").records.length, 2);
+
+  const conflictingDOI = [
+    { title: "Hospital malnutrition screening methods", year: "2021", pmid: "12345678", doi: "10.1000/first" },
+    { title: "Hospital malnutrition screening methods", year: "2021", pmid: "12345678", doi: "10.1000/second" }
+  ];
+  assert.equal(deduplicateSourceRecords(conflictingDOI, "europepmc").records.length, 2);
+
+  const conflictingPMCID = [
+    { title: "Hospital malnutrition screening methods", year: "2021", pmcid: "PMC1234", doi: "10.1000/same" },
+    { title: "Hospital malnutrition screening methods", year: "2021", pmcid: "PMC9999", doi: "10.1000/same" }
+  ];
+  assert.equal(deduplicateSourceRecords(conflictingPMCID, "europepmc").records.length, 2);
 });
 
 test("matching DOI with a conflicting PMID is not accepted as the same record", () => {
@@ -157,6 +213,14 @@ test("matching DOI with a conflicting PMID is not accepted as the same record", 
   assert.equal(result.reason, "strong_identifier_conflict");
 });
 
+test("unrelated records with different identifiers are not identity conflicts", () => {
+  const result = matchReferenceToRecord(reference, {
+    pmid: "99999999",
+    doi: "10.9999/unrelated.article"
+  }, "europepmc");
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "no_exact_identifier_match");
+});
 
 test("frontend publication-year mapping is replicated for each provider", () => {
   assert.equal(frontendVisibleYear({ publication_year: 2026 }, "openalex"), 2026);
@@ -188,6 +252,31 @@ test("a record without a parsed year remains visible, matching the frontend", ()
   );
 });
 
+test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
+  const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
+  assert.match(runnerSource, /source_selection_mode: "Each provider is tested independently/);
+  assert.match(runnerSource, /combined_all_mode_tested: false/);
+  assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
+});
+
+test("failed provider requests are unresolved and never counted as retrieval misses", () => {
+  const referenceSet = { articles: [reference] };
+  const benchmarkCase = { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" };
+  const result = summarizeQueryResult(
+    referenceSet,
+    benchmarkCase,
+    "openalex",
+    "broad",
+    "year-desc",
+    "gestational diabetes nutrition therapy",
+    null,
+    "Upstream HTTP 503"
+  );
+  assert.equal(result.status, "error");
+  assert.equal(result.retrieved_positive_reference_count, null);
+  assert.equal(result.retrieval_rate_first_page, null);
+  assert.equal(result.not_retrieved_positive_reference_ids, null);
+});
 
 test("pagination cap is reported as incomplete rather than scored as a miss", () => {
   const referenceSet = { articles: [reference] };
@@ -216,6 +305,41 @@ test("pagination cap is reported as incomplete rather than scored as a miss", ()
   assert.equal(result.pagination_cap_reached, true);
 });
 
+test("pagination cap is detected exactly at the configured request limit", () => {
+  assert.equal(paginationCapReached(19, true, 19, 20), false);
+  assert.equal(paginationCapReached(19, true, 20, 20), true);
+  assert.equal(paginationCapReached(20, true, 20, 20), false);
+  assert.equal(paginationCapReached(19, false, 20, 20), false);
+  assert.equal(paginationCapReached(19, true, 49, 50), false);
+  assert.equal(paginationCapReached(19, true, 50, 50), true);
+});
+
+test("candidate title and publication-year precedence mirror frontend mapArticle", () => {
+  const result = summarizeQueryResult(
+    { articles: [reference] },
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "openalex",
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [{
+        title: "Frontend-selected title",
+        display_name: "Alternate display name",
+        year: "2023",
+        publication_year: 2020,
+        doi: reference.doi,
+        ids: { pmid: reference.pmid }
+      }],
+      request_url: "https://example.org/query",
+      pages_fetched: 1,
+      unique_candidate_count: 1
+    },
+    ""
+  );
+  assert.equal(result.first_page_candidates[0].title, "Frontend-selected title");
+  assert.equal(result.first_page_candidates[0].year, 2023);
+});
 
 test("query summaries retain selected sort mode", () => {
   const result = summarizeQueryResult(

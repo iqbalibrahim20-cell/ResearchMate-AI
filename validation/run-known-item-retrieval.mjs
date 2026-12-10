@@ -46,22 +46,63 @@ export function normalizePMID(value) {
   return normalized && normalized !== "0" ? normalized : "";
 }
 
+
+export function paginationCapReached(visibleUniqueCount, hasMore, pagesFetched, maxPages) {
+  return visibleUniqueCount < PAGE_SIZE &&
+    hasMore === true &&
+    Number.isInteger(pagesFetched) &&
+    Number.isInteger(maxPages) &&
+    pagesFetched >= maxPages;
+}
+
+export function normalizePMCID(value) {
+  let text = String(value || "").trim();
+  const urlMatch = text.match(
+    /^https?:\/\/(?:www\.)?(?:ncbi\.nlm\.nih\.gov\/pmc\/articles|pmc\.ncbi\.nlm\.nih\.gov\/articles)\/(?:PMC)?(\d+)(?:\.\d+)?(?:\/|$)/i
+  );
+  if (urlMatch) text = urlMatch[1];
+  text = text.replace(/^PMCID\s*:\s*/i, "").replace(/\/+$/, "").replace(/^PMC/i, "");
+  const accession = text.match(/^(\d+)(?:\.\d+)?$/);
+  return accession ? accession[1].replace(/^0+(?=\d)/, "") : "";
+}
+
+export function normalizeOpenAlexId(value) {
+  const text = String(value || "").trim();
+  return /^https:\/\/openalex\.org\/W\d+\/?$/i.test(text)
+    ? text.replace(/\/$/, "").toLowerCase()
+    : "";
+}
+
+function isValidDOI(value) {
+  return value.length <= 500 &&
+    /^10\.\d{4,9}\/\S+$/i.test(value) &&
+    !/[\u0000-\u001F\u007F]/.test(value);
+}
+
 function asArray(value) {
   return Array.isArray(value) ? value : value ? [value] : [];
 }
 
-export function extractRecordIdentifiers(record, source) {
+
+function recordArticleObject(record, source) {
   const item = record?.article && typeof record.article === "object"
     ? record.article
     : record;
-  const article = source === "doaj" ? (record?.bibjson || {}) : item;
+  return source === "doaj" ? (record?.bibjson || {}) : item;
+}
 
+function normalizeCandidateSet(values, normalizer) {
+  return new Set(values.map(normalizer).filter(Boolean));
+}
+
+function extractRecordIdentifierSets(record, source) {
+  const article = recordArticleObject(record, source);
   const doiCandidates = [
     article?.doi,
     article?.DOI,
     article?.ids?.doi,
     ...asArray(article?.articleids)
-      .filter(entry => String(entry?.idtype || "").toLowerCase() === "doi")
+      .filter(entry => entry?.idtype === "doi")
       .map(entry => entry?.value),
     ...asArray(article?.identifier)
       .filter(entry => String(entry?.type || "").toLowerCase() === "doi")
@@ -75,10 +116,32 @@ export function extractRecordIdentifiers(record, source) {
       .filter(entry => ["pubmed", "pmid"].includes(String(entry?.idtype || "").toLowerCase()))
       .map(entry => entry?.value)
   ];
+  const pmcidCandidates = [
+    article?.pmcid,
+    article?.ids?.pmcid,
+    ...asArray(article?.articleids)
+      .filter(entry => String(entry?.idtype || "").toLowerCase() === "pmc")
+      .map(entry => entry?.value)
+  ];
 
   return {
-    doi: doiCandidates.map(normalizeDOI).find(Boolean) || "",
-    pmid: pmidCandidates.map(normalizePMID).find(Boolean) || ""
+    doi: normalizeCandidateSet(doiCandidates, value => {
+      const normalized = normalizeDOI(value);
+      return isValidDOI(normalized) ? normalized : "";
+    }),
+    pmid: normalizeCandidateSet(pmidCandidates, normalizePMID),
+    pmcid: normalizeCandidateSet(pmcidCandidates, normalizePMCID),
+    openAlexId: normalizeCandidateSet([article?.id], normalizeOpenAlexId)
+  };
+}
+
+export function extractRecordIdentifiers(record, source) {
+  const values = extractRecordIdentifierSets(record, source);
+  return {
+    doi: [...values.doi][0] || "",
+    pmid: [...values.pmid][0] || "",
+    pmcid: [...values.pmcid][0] || "",
+    openAlexId: [...values.openAlexId][0] || ""
   };
 }
 
@@ -224,25 +287,276 @@ export function filterFutureYearRecords(records, source, currentYear = CURRENT_Y
   return records.filter(record => frontendVisibleYear(record, source) <= currentYear);
 }
 
-function deduplicateSourceRecords(records, source) {
-  const output = [];
-  const identityIndex = new Map();
-  let duplicateCount = 0;
-  for (const record of records) {
-    const ids = extractRecordIdentifiers(record, source);
-    const keys = [ids.doi ? "doi:" + ids.doi : "", ids.pmid ? "pmid:" + ids.pmid : ""].filter(Boolean);
-    const existingIndexes = new Set(keys.map(key => identityIndex.get(key)).filter(Number.isInteger));
-    if (existingIndexes.size) {
-      const existing = output[[...existingIndexes][0]];
-      const existingIds = extractRecordIdentifiers(existing, source);
-      const sharedMatch = Boolean((ids.doi && existingIds.doi && ids.doi === existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid === existingIds.pmid));
-      const conflict = Boolean((ids.doi && existingIds.doi && ids.doi !== existingIds.doi) || (ids.pmid && existingIds.pmid && ids.pmid !== existingIds.pmid));
-      if (existingIndexes.size === 1 && sharedMatch && !conflict) { duplicateCount += 1; continue; }
+
+function normalizeIdentityTitle(value) {
+  return String(value || "")
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function candidateAuthors(record, source) {
+  const article = recordArticleObject(record, source);
+  let authors = "Informasi penulis tidak tersedia";
+  if (source === "europepmc" && article?.authorString) authors = article.authorString;
+  else if (Array.isArray(article?.authors)) {
+    authors = article.authors.map(value =>
+      typeof value === "string"
+        ? value
+        : (value?.name || [value?.given, value?.family].filter(Boolean).join(" "))
+    ).filter(Boolean).join(", ") || authors;
+  } else if (Array.isArray(article?.authorships)) {
+    authors = article.authorships.map(value => value?.author?.display_name).filter(Boolean).join(", ") || authors;
+  } else if (Array.isArray(article?.author)) {
+    authors = article.author.map(value => value?.name || "").filter(Boolean).join(", ") || authors;
+  }
+  if (typeof article?.authors === "string") authors = article.authors;
+  return authors;
+}
+
+function candidateJournal(record, source) {
+  const article = recordArticleObject(record, source);
+  const journal = typeof article?.journal === "string"
+    ? article.journal
+    : (
+        article?.journal?.title ||
+        article?.journal?.name ||
+        article?.journalTitle ||
+        article?.fulljournalname ||
+        article?.source ||
+        article?.primary_location?.source?.display_name ||
+        article?.best_oa_location?.source?.display_name ||
+        ""
+      );
+  return String(journal || "");
+}
+
+function candidateIdentityProfile(record, source) {
+  const identifierValues = extractRecordIdentifierSets(record, source);
+  const selected = {
+    doi: [...identifierValues.doi][0] || "",
+    pmid: [...identifierValues.pmid][0] || "",
+    pmcid: [...identifierValues.pmcid][0] || "",
+    openAlexId: [...identifierValues.openAlexId][0] || ""
+  };
+  const fieldKeyTypes = {
+    doi: "doi",
+    pmid: "pmid",
+    pmcid: "pmcid",
+    openAlexId: "openalex"
+  };
+  const strongKeys = Object.entries(selected)
+    .filter(([, value]) => Boolean(value))
+    .map(([field, value]) => fieldKeyTypes[field] + ":" + value);
+
+  const article = recordArticleObject(record, source);
+  const title = normalizeIdentityTitle(
+    article?.title || article?.display_name || record?.display_name || ""
+  );
+  const rawYear = article?.year ||
+    article?.publication_year ||
+    article?.pubYear ||
+    article?.pubdate ||
+    article?.publication_date ||
+    "";
+  const yearMatch = String(rawYear).match(/\b(?:18|19|20)\d{2}\b/);
+  const year = yearMatch ? Number(yearMatch[0]) : 0;
+  const authors = normalizeIdentityTitle(candidateAuthors(record, source));
+  const journal = normalizeIdentityTitle(candidateJournal(record, source));
+  const hasAuthors = authors && !authors.includes("informasi penulis tidak tersedia");
+  const hasJournal = journal && !journal.includes("jurnal sumber tidak tersedia");
+  const fallbackKeys = [];
+
+  if (title.length >= 12 && year) {
+    if (hasAuthors) {
+      const firstAuthor = authors.split(" ").slice(0, 4).join(" ");
+      fallbackKeys.push("titleyearauthor:" + title + ":" + year + ":" + firstAuthor);
+    } else if (hasJournal) {
+      fallbackKeys.push("titleyearjournal:" + title + ":" + year + ":" + journal);
     }
+  }
+
+  const metadataValues = {
+    title: new Set(title ? [title] : []),
+    year: new Set(year ? [String(year)] : [])
+  };
+  const conflictedFields = new Set([
+    ...Object.entries(identifierValues)
+      .filter(([, values]) => values.size > 1)
+      .map(([field]) => field),
+    ...Object.entries(metadataValues)
+      .filter(([, values]) => values.size > 1)
+      .map(([field]) => field)
+  ]);
+
+  return {
+    identifierValues,
+    metadataValues,
+    selected,
+    strongKeys,
+    fallbackKeys,
+    conflictedFields,
+    allKeys: [...new Set([...strongKeys, ...fallbackKeys])]
+  };
+}
+
+function conflictingIdentityFields(left, right) {
+  const conflicts = [];
+  for (const field of ["doi", "pmid", "pmcid", "openAlexId"]) {
+    const leftValues = left.identifierValues[field];
+    const rightValues = right.identifierValues[field];
+    if (!leftValues.size || !rightValues.size) continue;
+    if ([...leftValues].some(value => [...rightValues].some(other => other !== value))) {
+      conflicts.push(field);
+    }
+  }
+  return conflicts;
+}
+
+function mergeIdentityProfiles(existing, incoming) {
+  for (const field of ["doi", "pmid", "pmcid", "openAlexId"]) {
+    for (const value of incoming.identifierValues[field]) {
+      existing.identifierValues[field].add(value);
+    }
+  }
+  for (const field of ["title", "year"]) {
+    for (const value of incoming.metadataValues[field]) {
+      existing.metadataValues[field].add(value);
+    }
+  }
+  for (const key of incoming.fallbackKeys) {
+    if (!existing.fallbackKeys.includes(key)) existing.fallbackKeys.push(key);
+  }
+  existing.selected = {
+    doi: [...existing.identifierValues.doi][0] || "",
+    pmid: [...existing.identifierValues.pmid][0] || "",
+    pmcid: [...existing.identifierValues.pmcid][0] || "",
+    openAlexId: [...existing.identifierValues.openAlexId][0] || ""
+  };
+  existing.strongKeys = Object.entries(existing.selected)
+    .filter(([, value]) => Boolean(value))
+    .map(([field, value]) => ({
+      doi: "doi",
+      pmid: "pmid",
+      pmcid: "pmcid",
+      openAlexId: "openalex"
+    })[field] + ":" + value);
+  existing.conflictedFields = new Set([
+    ...Object.entries(existing.identifierValues)
+      .filter(([, values]) => values.size > 1)
+      .map(([field]) => field),
+    ...Object.entries(existing.metadataValues)
+      .filter(([, values]) => values.size > 1)
+      .map(([field]) => field)
+  ]);
+  existing.allKeys = [...new Set([...existing.strongKeys, ...existing.fallbackKeys])];
+  return existing;
+}
+
+function profileKeyIsAmbiguous(profile, key) {
+  const separator = key.indexOf(":");
+  const keyType = separator >= 0 ? key.slice(0, separator) : "";
+  const field = ({
+    doi: "doi",
+    pmid: "pmid",
+    pmcid: "pmcid",
+    openalex: "openAlexId"
+  })[keyType];
+  if (field && profile.conflictedFields.has(field)) return true;
+  return keyType.startsWith("titleyear") && profile.conflictedFields.size > 0;
+}
+
+function registerIdentityProfile(profile, recordIndex, identityIndex, ambiguousKeys) {
+  for (const key of profile.allKeys) {
+    if (profileKeyIsAmbiguous(profile, key)) {
+      identityIndex.delete(key);
+      ambiguousKeys.add(key);
+      continue;
+    }
+    if (ambiguousKeys.has(key)) continue;
+    const previous = identityIndex.get(key);
+    if (Number.isInteger(previous) && previous !== recordIndex) {
+      identityIndex.delete(key);
+      ambiguousKeys.add(key);
+    } else {
+      identityIndex.set(key, recordIndex);
+    }
+  }
+}
+
+function matchingRecordIndexes(keys, identityIndex, ambiguousKeys) {
+  return new Set(
+    keys
+      .filter(key => !ambiguousKeys.has(key))
+      .map(key => identityIndex.get(key))
+      .filter(Number.isInteger)
+  );
+}
+
+export function deduplicateSourceRecords(records, source) {
+  const output = [];
+  const profiles = [];
+  const identityIndex = new Map();
+  const ambiguousKeys = new Set();
+  let duplicateCount = 0;
+
+  for (const record of records) {
+    const profile = candidateIdentityProfile(record, source);
+    const strongMatches = matchingRecordIndexes(profile.strongKeys, identityIndex, ambiguousKeys);
+    const ambiguousStrongKeys = profile.strongKeys.some(key => ambiguousKeys.has(key));
+
+    if (strongMatches.size > 1) {
+      const nextIndex = output.length;
+      output.push(record);
+      profiles.push(profile);
+      registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+      continue;
+    }
+
+    if (strongMatches.size === 1) {
+      const existingIndex = [...strongMatches][0];
+      const existingProfile = profiles[existingIndex];
+      if (conflictingIdentityFields(existingProfile, profile).length === 0) {
+        mergeIdentityProfiles(existingProfile, profile);
+        registerIdentityProfile(existingProfile, existingIndex, identityIndex, ambiguousKeys);
+        duplicateCount += 1;
+        continue;
+      }
+      const nextIndex = output.length;
+      output.push(record);
+      profiles.push(profile);
+      registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+      continue;
+    }
+
+    if (ambiguousStrongKeys) {
+      const nextIndex = output.length;
+      output.push(record);
+      profiles.push(profile);
+      registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+      continue;
+    }
+
+    const fallbackMatches = matchingRecordIndexes(profile.fallbackKeys, identityIndex, ambiguousKeys);
+    if (fallbackMatches.size === 1) {
+      const existingIndex = [...fallbackMatches][0];
+      const existingProfile = profiles[existingIndex];
+      if (conflictingIdentityFields(existingProfile, profile).length === 0) {
+        mergeIdentityProfiles(existingProfile, profile);
+        registerIdentityProfile(existingProfile, existingIndex, identityIndex, ambiguousKeys);
+        duplicateCount += 1;
+        continue;
+      }
+    }
+
     const nextIndex = output.length;
     output.push(record);
-    for (const key of keys) if (!identityIndex.has(key)) identityIndex.set(key, nextIndex);
+    profiles.push(profile);
+    registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
   }
+
   return { records: output, duplicate_count: duplicateCount };
 }
 
@@ -288,7 +602,7 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
-    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page >= maxPages,
+    pagination_cap_reached: paginationCapReached(records.length, hasMore, requestUrls.length, maxPages),
     request_url: requestUrls[0] || ""
   };
 }
@@ -340,7 +654,7 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
-    pagination_cap_reached: allRecords.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
+    pagination_cap_reached: paginationCapReached(allRecords.length, hasMore, requestUrls.length, maxPages),
     request_url: requestUrls[0] || ""
   };
 }
@@ -420,7 +734,7 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     duplicate_records_filtered: duplicateCount,
     future_year_records_filtered: futureYearFiltered,
     pages_fetched: requestUrls.length,
-    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page > maxPages,
+    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
@@ -437,20 +751,19 @@ async function fetchSource(source, rawQuery, sortMode = "year-desc") {
 }
 
 function candidateTitle(record, source) {
-  if (source === "doaj") return String(record?.bibjson?.title || "");
-  if (source === "openalex") return String(record?.display_name || record?.title || "");
-  return String(record?.title || "");
+  const article = recordArticleObject(record, source);
+  return String(article?.title || article?.display_name || record?.display_name || "");
 }
 
 function candidateYear(record, source) {
-  const raw = source === "openalex"
-    ? record?.publication_year
-    : source === "doaj"
-      ? record?.bibjson?.year
-      : source === "europepmc"
-        ? record?.pubYear
-        : (record?.pubdate || record?.sortpubdate);
-  const match = String(raw || "").match(/\b(?:18|19|20)\d{2}\b/);
+  const article = recordArticleObject(record, source);
+  const raw = article?.year ||
+    article?.publication_year ||
+    article?.pubYear ||
+    article?.pubdate ||
+    article?.publication_date ||
+    "";
+  const match = String(raw).match(/\b(?:18|19|20)\d{2}\b/);
   return match ? Number(match[0]) : null;
 }
 
@@ -473,8 +786,12 @@ function summarizeCandidate(record, source) {
   return {
     title: candidateTitle(record, source),
     year: candidateYear(record, source),
+    authors: candidateAuthors(record, source),
+    journal: candidateJournal(record, source),
     doi: identifiers.doi,
     pmid: identifiers.pmid,
+    pmcid: identifiers.pmcid,
+    openalex_id: identifiers.openAlexId,
     record_url: candidateRecordUrl(record, source, identifiers)
   };
 }
@@ -484,7 +801,11 @@ function candidateIdentifierCoverage(records, source) {
   return {
     records_with_doi: summaries.filter(item => item.doi).length,
     records_with_pmid: summaries.filter(item => item.pmid).length,
-    records_with_any_strong_identifier: summaries.filter(item => item.doi || item.pmid).length
+    records_with_pmcid: summaries.filter(item => item.pmcid).length,
+    records_with_openalex_id: summaries.filter(item => item.openAlexId).length,
+    records_with_any_strong_identifier: summaries.filter(item =>
+      item.doi || item.pmid || item.pmcid || item.openAlexId
+    ).length
   };
 }
 function matchResults(references, records, source) {
@@ -620,7 +941,7 @@ function toMarkdown(report) {
     "Benchmark: " + report.benchmark_id,
     "Worker endpoint: " + report.worker_endpoint,
     "",
-    "This tests the first visible results page for the current frontend request path. It is not an exhaustive search and does not evaluate relevance, risk of bias, or clinical evidence quality.",
+    "This tests the first 20 unique results for each provider when that provider is selected alone in the frontend. It does not simulate the combined All-provider page, is not an exhaustive search, and does not evaluate relevance, risk of bias, or clinical evidence quality.",
     "",
     "| Provider | Sort mode | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors | Incomplete |",
     "|---|---|---|---:|---:|---:|---|---|"
@@ -687,7 +1008,10 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
+      source_selection_mode: "Each provider is tested independently as the only selected source. The result window corresponds to the provider-specific first page, not the 20-record combined All-provider page.",
+      combined_all_mode_tested: false,
       future_year_policy: "Discard records whose mapped publication year exceeds current UTC year, matching index.html addUniqueArticles(). Continue provider cursors until 20 unique year-valid records are collected or pagination ends.",
+      deduplication_policy: "Mirror frontend article identity: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Never merge when shared strong identifiers conflict or identity keys are ambiguous.",
       source_page_sizes: { openalex: PAGE_SIZE, pubmed: PAGE_SIZE, europepmc: PAGE_SIZE, doaj: { "year-desc": DOAJ_CANDIDATE_WINDOW, relevance: PAGE_SIZE } }
     },
     reference_eligibility: {

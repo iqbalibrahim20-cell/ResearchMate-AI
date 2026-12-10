@@ -29,6 +29,10 @@ Untuk setiap topik, lakukan pengujian berikut:
 
 Jalankan setiap varian pada setiap sumber secara terpisah, lalu pada mode gabungan. Dengan demikian, kegagalan satu sumber tidak tertutupi oleh keberhasilan sumber lain.
 
+### Cakupan runner otomatis saat ini
+
+Workflow known-item retrieval yang ada menjalankan setiap provider secara terpisah, setara dengan memilih satu provider saja pada antarmuka. Hasilnya mengukur jendela 20 artikel unik pertama per provider; ini bukan simulasi halaman gabungan 20 artikel ketika pengguna memilih Semua sumber. Pengujian gabungan (termasuk pengurutan RRF dan deduplikasi lintas provider) tetap merupakan tahap terpisah dan belum tercakup pada retrieval pilot saat ini.
+
 ### Aturan konsistensi
 
 - Catat tanggal dan waktu lokal (Asia/Jakarta), build aplikasi, versi Worker, query yang diketik, query hasil preview per sumber, sumber yang dipilih, filter, dan status pagination.
