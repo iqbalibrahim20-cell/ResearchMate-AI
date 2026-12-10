@@ -7,6 +7,13 @@ const SEARCH = "anemia NOT malaria AND (nutrition OR metabolic)";
 const TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 3;
 
+class UpstreamBudgetUnavailableError extends Error {
+  constructor(provider, detail) {
+    super(provider + " smoke test skipped: upstream keyless daily budget is exhausted. " + detail);
+    this.name = "UpstreamBudgetUnavailableError";
+  }
+}
+
 async function fetchJSON(url, label) {
   let lastError;
 
@@ -38,6 +45,16 @@ async function fetchJSON(url, label) {
     if (!response.ok) {
       const message = label + " rejected the generated query (HTTP " +
         response.status + "): " + text.slice(0, 500);
+
+      // OpenAlex explicitly documents exhaustion of the shared keyless daily
+      // budget in its 429 body. Retrying cannot restore that quota; report the
+      // live provider check as skipped/indeterminate, not passed or a query bug.
+      if (
+        response.status === 429 &&
+        /daily budget|budget.*used up|used up.*budget/i.test(text)
+      ) {
+        throw new UpstreamBudgetUnavailableError(label, message);
+      }
 
       if (
         attempt < MAX_ATTEMPTS &&
@@ -76,7 +93,7 @@ async function fetchJSON(url, label) {
   throw lastError || new Error(label + " request failed.");
 }
 
-test("PubMed accepts the generated Boolean and MeSH query", async () => {
+test("PubMed accepts the generated Boolean and MeSH query", async t => {
   const query = buildSearchQuery("hypertension AND (" + SEARCH + ")", "pubmed");
   const url = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
   url.searchParams.set("db", "pubmed");
@@ -84,25 +101,43 @@ test("PubMed accepts the generated Boolean and MeSH query", async () => {
   url.searchParams.set("retmode", "json");
   url.searchParams.set("retmax", "1");
 
-  const data = await fetchJSON(url, "PubMed");
+  let data;
+  try {
+    data = await fetchJSON(url, "PubMed");
+  } catch (error) {
+    if (error instanceof UpstreamBudgetUnavailableError) {
+      t.skip(error.message);
+      return;
+    }
+    throw error;
+  }
   assert.ok(data?.esearchresult, "PubMed response must contain esearchresult");
   assert.match(String(data.esearchresult.count ?? ""), /^\d+$/);
   assert.ok(Array.isArray(data.esearchresult.idlist));
 });
 
-test("OpenAlex accepts the generated scoped Boolean query", async () => {
+test("OpenAlex accepts the generated scoped Boolean query", async t => {
   const query = buildSearchQuery(SEARCH, "openalex");
   const url = new URL("https://api.openalex.org/works");
   url.searchParams.set("search.title_abstract_keywords", query);
   url.searchParams.set("per-page", "1");
   url.searchParams.set("select", "id,title,publication_year");
 
-  const data = await fetchJSON(url, "OpenAlex");
+  let data;
+  try {
+    data = await fetchJSON(url, "OpenAlex");
+  } catch (error) {
+    if (error instanceof UpstreamBudgetUnavailableError) {
+      t.skip(error.message);
+      return;
+    }
+    throw error;
+  }
   assert.ok(data?.meta && typeof data.meta === "object");
   assert.ok(Array.isArray(data.results));
 });
 
-test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async () => {
+test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t => {
   const query = buildSearchQuery(SEARCH, "europepmc");
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
   url.searchParams.set("query", query);
@@ -111,18 +146,36 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async () =
   url.searchParams.set("pageSize", "1");
   url.searchParams.set("sort", "FIRST_PDATE_D desc");
 
-  const data = await fetchJSON(url, "Europe PMC with first-publication-date sort");
+  let data;
+  try {
+    data = await fetchJSON(url, "Europe PMC with first-publication-date sort");
+  } catch (error) {
+    if (error instanceof UpstreamBudgetUnavailableError) {
+      t.skip(error.message);
+      return;
+    }
+    throw error;
+  }
   assert.ok(data?.resultList && typeof data.resultList === "object");
   assert.match(String(data.hitCount ?? ""), /^\d+$/);
 });
 
-test("DOAJ accepts the generated title/keyword Boolean query", async () => {
+test("DOAJ accepts the generated title/keyword Boolean query", async t => {
   const query = buildSearchQuery(SEARCH, "doaj");
   const url = new URL("https://doaj.org/api/search/articles/" + encodeURIComponent(query));
   url.searchParams.set("page", "1");
   url.searchParams.set("pageSize", "1");
 
-  const data = await fetchJSON(url, "DOAJ");
+  let data;
+  try {
+    data = await fetchJSON(url, "DOAJ");
+  } catch (error) {
+    if (error instanceof UpstreamBudgetUnavailableError) {
+      t.skip(error.message);
+      return;
+    }
+    throw error;
+  }
   assert.ok(Array.isArray(data?.results), "DOAJ response must contain a results array");
   const count = data.total ?? data.totalResults ?? data.count;
   if (count !== undefined && count !== null) {

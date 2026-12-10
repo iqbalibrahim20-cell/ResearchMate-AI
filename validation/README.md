@@ -96,6 +96,20 @@ Catatan klinis dan metodologis yang harus dipertahankan saat adjudikasi:
 
 **Status batch:** longlist independen untuk adjudikasi, bukan kumpulan positive references final. Tidak ada kandidat yang otomatis ditambahkan ke active reference set atau denominator retrieval.
 
+
+## Batch kandidat independen CLIN-15 sampai CLIN-17
+
+File `reference-set-candidates-clin-15-17-2026-12-10.json` berisi 15 kandidat (masing-masing lima untuk CLIN-15, CLIN-16 dan CLIN-17). Baca [ringkasan reviewer](reference-candidate-review-clin15-17-2026-12-10.md) dan isi [CSV adjudikasi dua reviewer](reference-candidate-adjudication-clin15-17-2026-12-10.csv). Semua keputusan masih `pending`; status provider `not_assessed`. Batch ini tidak masuk active reference set v1.0.2.
+
+Audit provider akan berjalan melalui workflow `Proposed reference candidate provider presence audit CLIN-15 to CLIN-17` setelah merge. Audit exact-ID mengukur keberadaan rekaman pada indeks, bukan relevansi klinis atau kemampuan query menemukan artikel.
+
+Catatan reviewer:
+- **CLIN-15:** bedakan natrium dengan gram garam dan pembatasan cairan. Target <2300 mg sodium/hari bukan target khusus HF yang terbukti. Periksa erratum SODIUM-HF PMID 36216004 dan overlap trial dalam review/meta-analysis.
+- **CLIN-16:** pisahkan screening/swallow therapy, ONS pada pasien yang aman menelan, serta NG/enteral feeding. Periksa publication-type indexing RCT Yan et al. dan ukuran efek sangat besar pada meta-analysis 2025.
+- **CLIN-17:** pisahkan oral refeeding, tube EN dan PN serta catat severity AP. Meta-analisis 2022/2024/2026 dapat berbagi RCT; buat trial-overlap matrix.
+
+**Status:** longlist untuk adjudikasi, bukan positive references final. Tidak ada kandidat otomatis ditambahkan ke active reference set atau denominator retrieval.
+
 ## Status reference set terbaru
 
 Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Snapshot re-audit awal (10 Desember 2026) mencatat seluruh 20 rekaman present di PubMed/OpenAlex/Europe PMC, serta 4 present dan 16 absent pada indeks artikel DOAJ; satu item adalah boundary probe dan bukan referensi positif.
