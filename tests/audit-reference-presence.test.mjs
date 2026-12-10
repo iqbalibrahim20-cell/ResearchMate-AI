@@ -84,6 +84,11 @@ test("PubMed presence requires the exact PMID and a concordant title", () => {
     result: { uids: [] }
   });
   assert.equal(absent.status, "absent");
+  const incompleteDetails = classifyPubMed(reference, 200, {
+    result: { uids: ["31201104"] }
+  });
+  assert.equal(incompleteDetails.status, "uncertain");
+  assert.equal(incompleteDetails.evidence.detail_record_missing, true);
   assert.equal(classifyPubMed(reference, 200, { error: "temporary upstream issue" }).status, "uncertain");
   assert.equal(classifyPubMed(reference, 429, null).status, "uncertain");
 });
