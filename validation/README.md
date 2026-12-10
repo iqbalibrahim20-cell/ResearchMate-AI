@@ -279,3 +279,10 @@ Run #14 adalah run pertama setelah PR #40 menambahkan deteksi konflik identifier
 Pada run #14, All-source relevance broad dan focused masing-masing menemukan 3/19 positive references. Empat baris year-desc tetap incomplete karena PubMed memiliki kurang dari 20 kandidat tahun unik pada respons awal dan masih melaporkan hasil lanjutan; baris ini tidak diberi skor. Denominator All-source adalah union referensi positif yang berstatus present pada setidaknya satu provider, bukan intersection antar-keempat provider. Angka combined pilot #11 schema 1.3.0 tetap disupersesi dan tidak digunakan sebagai baseline.
 
 Run #13 merupakan snapshot sebelum perbaikan penghitung kandidat tahun fallback PR #37. Run #14 menguji kode setelah PR #39 dan PR #40; laporan setiap run menjelaskan commit yang diuji. Penanda frontend terbaru kemudian diperbarui ke `2026.12.10-r15` melalui PR #42.
+
+
+## Audit provider kandidat CLIN-18 sampai CLIN-20
+
+Hasil audit exact-identifier untuk batch CLIN-18–CLIN-20 diarsipkan pada [laporan provider presence CLIN-18 sampai CLIN-20](reports/reference-candidate-presence-clin-18-20-2026-12-10.md). Seluruh 15 kandidat ditemukan di OpenAlex, PubMed, dan Europe PMC; 3 ditemukan di indeks artikel DOAJ dan 12 tidak ditemukan di DOAJ. Tidak ada status `uncertain` pada snapshot tersebut. `Absent` hanya berarti tidak ditemukan di indeks DOAJ melalui exact-DOI lookup, bukan tidak ada di literatur ilmiah.
+
+Audit ini hanya memeriksa keberadaan rekaman provider, bukan relevansi klinis, kualitas bukti, atau keputusan inklusi. Semua keputusan Reviewer 1, Reviewer 2, dan final adjudication tetap `pending`; tidak ada kandidat yang masuk ke active reference set atau retrieval denominator.
