@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { resortProviderMergeBuffers } from "../retrieval-sort.mjs";
+
 import {
   normalizeDOI,
   normalizePMID,
@@ -585,6 +587,65 @@ test("frontend fallback identity merges count a provider's first unique year can
   assert.match(
     fallbackBlock,
     /if \(publicationYear && !existing\.sourceRanks\?\.\[source\]\) \{\s*state\.bySource\[source\]\.yearCandidateCount \+= 1;\s*\}/
+  );
+});
+
+test("year-sort provider buffers are re-sorted when a cross-provider merge fills a missing year", () => {
+  const enrichedFromOtherProvider = {
+    title: "Previously undated indexed article",
+    year: ""
+  };
+  const olderArticle = { title: "Older article", year: "2021" };
+  const pubmedRecent = { title: "PubMed recent", year: "2024" };
+  const pubmedOlder = { title: "PubMed older", year: "2022" };
+
+  const sourceStates = {
+    openalex: { mergeBuffer: [olderArticle, enrichedFromOtherProvider] },
+    pubmed: { mergeBuffer: [pubmedRecent, pubmedOlder] },
+    europepmc: { mergeBuffer: [] }
+  };
+  const sources = ["openalex", "pubmed", "europepmc"];
+  const compareYearDesc = (left, right) =>
+    (Number(right.year) || 0) - (Number(left.year) || 0);
+
+  // Before the metadata merge, the undated record correctly sits last.
+  assert.deepEqual(sourceStates.openalex.mergeBuffer, [
+    olderArticle,
+    enrichedFromOtherProvider
+  ]);
+
+  // A later provider contributes a valid publication year to the same article.
+  enrichedFromOtherProvider.year = "2025";
+  const sortedBuffers = resortProviderMergeBuffers(
+    sourceStates,
+    sources,
+    compareYearDesc
+  );
+
+  assert.equal(sortedBuffers, 3);
+  assert.deepEqual(sourceStates.openalex.mergeBuffer, [
+    enrichedFromOtherProvider,
+    olderArticle
+  ]);
+  assert.deepEqual(sourceStates.pubmed.mergeBuffer, [
+    pubmedRecent,
+    pubmedOlder
+  ]);
+});
+
+test("frontend invokes provider-buffer re-sorting after merging each source page", () => {
+  const frontendSource = readFileSync(
+    new URL("../index.html", import.meta.url),
+    "utf8"
+  );
+
+  assert.match(
+    frontendSource,
+    /import \{ resortProviderMergeBuffers \} from "\.\/retrieval-sort\.mjs";/
+  );
+  assert.match(
+    frontendSource,
+    /function addUniqueArticles\([\s\S]*?resortProviderMergeBuffers\(\s*state\.bySource,\s*state\.sources,\s*compareYearArticles\s*\)/
   );
 });
 
