@@ -169,5 +169,9 @@ test("prefilled NUTR-06 to NUTR-08 adjudication CSV has 56 aligned columns and a
 
   const guidelineRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-07-C05");
   assert.equal(guidelineRow[byId.get("title")], "Nutritional Management Guidelines for Sarcopenia and Frailty 2025");
-  assert.match(guidelineRow[byId.get("notes")], /Guest Editor: Masafumi Kuzuya/);\n\n  const timeoutRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-06-C02");\n  assert.equal(timeoutRow[byId.get("europepmc_presence")], "uncertain");\n  assert.match(timeoutRow[byId.get("notes")], /do not interpret as absent/);
+  assert.match(guidelineRow[byId.get("notes")], /Guest Editor: Masafumi Kuzuya/);
+
+  const timeoutRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-06-C02");
+  assert.equal(timeoutRow[byId.get("europepmc_presence")], "uncertain");
+  assert.match(timeoutRow[byId.get("notes")], /do not interpret as absent/);
 });
