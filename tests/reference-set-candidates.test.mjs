@@ -37,7 +37,8 @@ test("every proposed item has traceable identifiers and awaits reviewer adjudica
     assert.equal(item.final_decision, "pending");
     assert.equal(item.integrity_review_status.startsWith("pending") || item.integrity_review_status.endsWith("pending"), true);
     for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
-      assert.equal(item[provider === "openalex" ? "source_presence" : "source_presence"]?.[provider] ?? candidates.provider_presence_statuses[provider], "not_assessed");
+      assert.equal(item.source_presence?.[provider], "not_assessed");
+      assert.equal(item.source_presence_checked_at?.[provider], null);
     }
   }
 });
