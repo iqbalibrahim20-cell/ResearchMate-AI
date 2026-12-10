@@ -516,6 +516,62 @@ test("combined year-desc page is incomplete when a source has fewer than 20 init
   assert.deepEqual(result.incomplete_sources, ["pubmed"]);
 });
 
+test("year-desc treats 20 raw records with a within-provider duplicate as only 19 unique year candidates", () => {
+  const first = {
+    id: "https://openalex.org/W1000",
+    doi: "10.1000/unique-window.1",
+    title: "First unique article in the provider window",
+    publication_year: 2024
+  };
+  const raw = [
+    first,
+    ...Array.from({ length: 18 }, (_, index) => ({
+      id: "https://openalex.org/W" + (1001 + index),
+      doi: "10.1000/unique-window." + (index + 2),
+      title: "Unique provider article " + (index + 2),
+      publication_year: 2023
+    })),
+    { ...first, __researchmate_source_rank: 20 }
+  ];
+  const unique = deduplicateSourceRecords(raw, "openalex");
+  assert.equal(raw.length, 20);
+  assert.equal(unique.records.length, 19);
+
+  const providerRows = [
+    { source: "openalex", fetchResult: {
+      first_page_records: raw,
+      first_page_year_candidate_count: unique.records.length,
+      first_page_has_more: true
+    } },
+    { source: "pubmed", fetchResult: {
+      first_page_records: Array(20).fill({}),
+      first_page_year_candidate_count: 20,
+      first_page_has_more: true
+    } },
+    { source: "europepmc", fetchResult: {
+      first_page_records: Array(20).fill({}),
+      first_page_year_candidate_count: 20,
+      first_page_has_more: true
+    } },
+    { source: "doaj", fetchResult: {
+      first_page_records: Array(100).fill({}),
+      first_page_year_candidate_count: 100,
+      first_page_has_more: false
+    } }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more");
+  assert.deepEqual(result.incomplete_sources, ["openalex"]);
+
+  const runnerSource = readFileSync(
+    new URL("../validation/run-known-item-retrieval.mjs", import.meta.url),
+    "utf8"
+  );
+  assert.match(runnerSource, /firstPageYearCandidateCount = deduplicateSourceRecords\(/);
+});
+
 test("combined year-desc page can complete with fewer than 20 results when no source reports more", () => {
   const providerRows = [
     { source: "openalex", fetchResult: { first_page_records: Array(8).fill({}), first_page_year_candidate_count: 8, first_page_has_more: false } },

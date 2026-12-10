@@ -1871,6 +1871,11 @@ function storeNewArticle(article, keys) {
   ensureArticleMetadataProvenance(article);
   refreshArticleMetadataWarnings(article);
 
+  const source = Object.keys(article.sourceRanks || {})[0] || article.sources?.[0];
+  if (source && yearOf(article.year)) {
+    state.bySource[source].yearCandidateCount += 1;
+  }
+
   state.articles.push(article);
   state.pendingArticles.push(article);
 
@@ -1899,10 +1904,6 @@ function addUniqueArticles(raw, source) {
     if (source === "doaj" && !matchesDOAJMetadataFilters(raw[index])) {
       state.bySource.doaj.filteredCount += 1;
       continue;
-    }
-
-    if (publicationYear) {
-      state.bySource[source].yearCandidateCount += 1;
     }
 
     const identifierKeys = articleIdentifierKeys(article);
@@ -1948,6 +1949,9 @@ function addUniqueArticles(raw, source) {
         continue;
       }
 
+      if (publicationYear && !existing.sourceRanks?.[source]) {
+        state.bySource[source].yearCandidateCount += 1;
+      }
       mergeArticle(existing, article);
       registerArticleKeys(existing, [
         ...articleIdentifierKeys(existing),
