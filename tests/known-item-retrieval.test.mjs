@@ -438,6 +438,75 @@ test("matching DOI with a conflicting PMID is not accepted as the same record", 
   assert.equal(result.reason, "strong_identifier_conflict");
 });
 
+test("a record with conflicting DOI values cannot produce a false positive hit", () => {
+  const result = matchReferenceToRecord(reference, {
+    doi: "10.1016/j.jand.2019.04.002",
+    articleids: [
+      { idtype: "doi", value: "10.9999/different.record" }
+    ]
+  }, "pubmed");
+
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "intra_record_identifier_conflict");
+  assert.deepEqual(result.conflicting_fields, ["doi"]);
+});
+
+test("conflicting candidate identity is unresolved rather than counted as a retrieval miss", () => {
+  const summary = summarizeQueryResult(
+    { articles: [reference] },
+    { id: "NUTR-01", topic: "Clinical nutrition" },
+    "pubmed",
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [{
+        doi: "10.1016/j.jand.2019.04.002",
+        articleids: [
+          { idtype: "doi", value: "10.9999/different.record" }
+        ]
+      }],
+      pages_fetched: 1,
+      unique_candidate_count: 1,
+      has_more: false
+    },
+    null
+  );
+
+  assert.equal(summary.status, "completed");
+  assert.equal(summary.eligible_positive_reference_count, 1);
+  assert.equal(summary.assessable_positive_reference_count, 0);
+  assert.deepEqual(summary.unresolved_positive_reference_ids, ["NUTR-01-R01"]);
+  assert.deepEqual(summary.not_retrieved_positive_reference_ids, []);
+  assert.equal(summary.retrieved_positive_reference_count, 0);
+  assert.equal(summary.retrieval_rate_first_page, null);
+  assert.equal(summary.identity_conflicts[0].reason, "intra_record_identifier_conflict");
+});
+
+test("unrelated conflicting identifiers remain a confirmed no-hit, not an unresolved reference", () => {
+  const result = matchReferenceToRecord(reference, {
+    doi: "10.9999/unrelated.first",
+    articleids: [
+      { idtype: "doi", value: "10.9999/unrelated.second" }
+    ]
+  }, "pubmed");
+
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "no_exact_identifier_match");
+});
+
+test("equivalent DOI representations inside one record do not create a conflict", () => {
+  const result = matchReferenceToRecord(reference, {
+    doi: "https://doi.org/10.1016/j.jand.2019.04.002",
+    articleids: [
+      { idtype: "doi", value: "10.1016/j.jand.2019.04.002" }
+    ]
+  }, "pubmed");
+
+  assert.equal(result.matched, true);
+  assert.equal(result.reason, "exact_doi");
+});
+
 test("unrelated records with different identifiers are not identity conflicts", () => {
   const result = matchReferenceToRecord(reference, {
     pmid: "99999999",
@@ -674,7 +743,7 @@ test("combined results use only first_page_records and never provider-paginated 
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
   assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
   assert.match(runnerSource, /combined_first_page_only: true/);
-  assert.match(runnerSource, /schema_version: "1\.4\.0"/);
+  assert.match(runnerSource, /schema_version: "1\.5\.0"/);
 });
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
