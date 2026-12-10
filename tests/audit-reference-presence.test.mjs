@@ -84,6 +84,7 @@ test("PubMed presence requires the exact PMID and a concordant title", () => {
     result: { uids: [] }
   });
   assert.equal(absent.status, "absent");
+  assert.equal(classifyPubMed(reference, 200, { error: "temporary upstream issue" }).status, "uncertain");
   assert.equal(classifyPubMed(reference, 429, null).status, "uncertain");
 });
 
