@@ -406,7 +406,7 @@ test("a record without a parsed year remains visible, matching the frontend", ()
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
-  assert.match(runnerSource, /source_selection_mode: "Each provider is tested independently/);
+  assert.match(runnerSource, /source_selection_mode: "Provider-specific results are tested separately/);
   assert.match(runnerSource, /combined_all_mode_tested: true/);
   assert.match(runnerSource, /combined_results/);
   assert.match(runnerSource, /Reciprocal Rank Fusion/);
