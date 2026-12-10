@@ -1,0 +1,45 @@
+name: Proposed reference candidate provider presence audit NUTR-12 to NUTR-14
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "validation/reference-set-candidates-nutr-12-14-2026-12-10.json"
+      - "validation/audit-reference-presence.mjs"
+      - ".github/workflows/reference-candidate-presence-audit-nutr12-14.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: known-item-presence-audit
+  cancel-in-progress: false
+
+jobs:
+  provider-presence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RESEARCHMATE_REFERENCE_PATH: validation/reference-set-candidates-nutr-12-14-2026-12-10.json
+      RESEARCHMATE_PRESENCE_REPORT_PATH: validation/reports/reference-candidate-presence-nutr-12-14-2026-12-10.json
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Audit exact-ID presence across four providers
+        run: node validation/audit-reference-presence.mjs
+
+      - name: Upload proposed-candidate provider audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: proposed-reference-candidate-presence-nutr-12-14
+          path: validation/reports/reference-candidate-presence-nutr-12-14-2026-12-10.json
+          if-no-files-found: error
+          retention-days: 30
