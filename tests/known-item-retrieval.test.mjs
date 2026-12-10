@@ -451,6 +451,38 @@ test("a record with conflicting DOI values cannot produce a false positive hit",
   assert.deepEqual(result.conflicting_fields, ["doi"]);
 });
 
+test("conflicting candidate identity is unresolved rather than counted as a retrieval miss", () => {
+  const summary = summarizeQueryResult(
+    { articles: [reference] },
+    { id: "NUTR-01", topic: "Clinical nutrition" },
+    "pubmed",
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [{
+        doi: "10.1016/j.jand.2019.04.002",
+        articleids: [
+          { idtype: "doi", value: "10.9999/different.record" }
+        ]
+      }],
+      pages_fetched: 1,
+      unique_candidate_count: 1,
+      has_more: false
+    },
+    null
+  );
+
+  assert.equal(summary.status, "completed");
+  assert.equal(summary.eligible_positive_reference_count, 1);
+  assert.equal(summary.assessable_positive_reference_count, 0);
+  assert.deepEqual(summary.unresolved_positive_reference_ids, ["NUTR-01-R01"]);
+  assert.deepEqual(summary.not_retrieved_positive_reference_ids, []);
+  assert.equal(summary.retrieved_positive_reference_count, 0);
+  assert.equal(summary.retrieval_rate_first_page, null);
+  assert.equal(summary.identity_conflicts[0].reason, "intra_record_identifier_conflict");
+});
+
 test("equivalent DOI representations inside one record do not create a conflict", () => {
   const result = matchReferenceToRecord(reference, {
     doi: "https://doi.org/10.1016/j.jand.2019.04.002",
