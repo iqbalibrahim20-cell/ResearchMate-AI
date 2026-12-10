@@ -178,3 +178,7 @@ Referensi descriptor utama di MeSH Browser NLM 2026:
 - [Nutritional Support](https://meshb.nlm.nih.gov/record/ui?ui=D018529) dan [Enteral Nutrition](https://meshb.nlm.nih.gov/record/ui?dcmsLinks=true&ui=D004750)
 
 Descriptor dipilih berdasarkan definisi dan entry terms yang ditampilkan NLM. `Critical Illness` menunjuk kondisi pasien, `Critical Care` menunjuk pelayanan, sedangkan `Intensive Care Units` menunjuk unit fasilitas; ketiganya tidak dipertukarkan. Istilah `protein dosing` dipertahankan sebagai free text dan tidak dipetakan ke `Dietary Proteins`. Beberapa istilah seperti protein delivery atau hospitalized adults masih dipertahankan sebagai teks bebas bila tidak identik dengan entry term terkontrol; penambahan MeSH tidak boleh menghapus istilah yang digunakan peneliti.
+
+## Laporan hasil pilot retrieval (10 Desember 2026)
+
+Hasil terbaru setelah koreksi initial-page v1.4.0 telah didokumentasikan terpisah agar angka dan batasannya dapat ditelusuri: [Laporan pilot #12 — provider-specific dan All-source](reports/known-item-retrieval-pilot-2026-12-10.md). Laporan mencakup status 80 baris provider-specific, 20 baris gabungan, empat baris year-desc yang tidak diberi skor, pemeriksaan rumus RRF, deduplikasi, dan keterbatasan reference set. Angka gabungan dari pilot #11 schema 1.3.0 tetap disupersesi dan tidak digunakan sebagai baseline.
