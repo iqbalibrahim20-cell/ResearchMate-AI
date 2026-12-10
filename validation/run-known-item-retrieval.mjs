@@ -772,7 +772,10 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
     const visible = filterFutureYearRecords(rankedRaw, source, CURRENT_YEAR);
     if (page === 0) {
       firstPageRecords = visible;
-      firstPageYearCandidateCount = visible.filter(record => frontendVisibleYear(record, source) > 0).length;
+      firstPageYearCandidateCount = deduplicateSourceRecords(
+        visible.filter(record => frontendVisibleYear(record, source) > 0),
+        source
+      ).records.length;
     }
     futureYearFiltered += raw.length - visible.length;
     const combined = [...records, ...visible];
@@ -850,7 +853,10 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     const visible = filterFutureYearRecords(rankedRows, "europepmc", CURRENT_YEAR);
     if (requestUrls.length === 1) {
       firstPageRecords = visible;
-      firstPageYearCandidateCount = visible.filter(record => frontendVisibleYear(record, "europepmc") > 0).length;
+      firstPageYearCandidateCount = deduplicateSourceRecords(
+        visible.filter(record => frontendVisibleYear(record, "europepmc") > 0),
+        "europepmc"
+      ).records.length;
     }
     futureYearFiltered += rows.length - visible.length;
     const combined = [...allRecords, ...visible];
@@ -909,7 +915,10 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
       records,
       combined_records: sortedUnique,
       first_page_records: yearValidCandidates,
-      first_page_year_candidate_count: yearValidCandidates.filter(record => frontendVisibleYear(record, "doaj") > 0).length,
+      first_page_year_candidate_count: deduplicateSourceRecords(
+        yearValidCandidates.filter(record => frontendVisibleYear(record, "doaj") > 0),
+        "doaj"
+      ).records.length,
       first_page_has_more: false,
       candidate_count_received: candidates.length,
       candidate_count_after_year_filter: yearFilterOutcomes.in_range_records,
@@ -972,7 +981,10 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     const yearFiltered = filterDoajCandidatesByYear(rankedRows, MIN_YEAR, CURRENT_YEAR);
     if (page === 1) {
       firstPageRecords = yearFiltered;
-      firstPageYearCandidateCount = yearFiltered.filter(record => frontendVisibleYear(record, "doaj") > 0).length;
+      firstPageYearCandidateCount = deduplicateSourceRecords(
+        yearFiltered.filter(record => frontendVisibleYear(record, "doaj") > 0),
+        "doaj"
+      ).records.length;
     }
     afterYearCount += yearFilterOutcomes.in_range_records;
     belowMinYearFiltered += yearFilterOutcomes.below_min_year_records_filtered;
