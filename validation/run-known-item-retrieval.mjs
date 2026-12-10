@@ -1465,6 +1465,11 @@ function aggregateCombinedSummary(results) {
       const rows = results.filter(item => item.sort_mode === sortMode && item.query_type === queryType);
       const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
       const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
+      const conflictedIds = new Set(rows.flatMap(item => item.unresolved_positive_reference_ids || []));
+      const unresolvedIds = [...conflictedIds].filter(id => !retrievedIds.has(id));
+      const unresolvedSet = new Set(unresolvedIds);
+      const assessableIds = [...eligibleIds].filter(id => !unresolvedSet.has(id));
+      const notRetrievedIds = assessableIds.filter(id => !retrievedIds.has(id));
       const failedRows = rows.filter(item => item.status === "error");
       const incompleteRows = rows.filter(item => item.status === "incomplete");
       const eligibleCount = eligibleIds.size;
@@ -1473,13 +1478,14 @@ function aggregateCombinedSummary(results) {
         cases_with_errors: failedRows.map(item => item.case_id),
         cases_incomplete: incompleteRows.map(item => item.case_id),
         eligible_positive_reference_count: eligibleCount,
+        assessable_positive_reference_count: failedRows.length || incompleteRows.length ? null : assessableIds.length,
         retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedIds.size,
-        not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length
+        unresolved_positive_reference_ids: unresolvedIds,
+        unresolved_positive_reference_count: unresolvedIds.length,
+        not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length ? null : notRetrievedIds,
+        retrieval_rate_first_page: failedRows.length || incompleteRows.length || !assessableIds.length
           ? null
-          : [...eligibleIds].filter(id => !retrievedIds.has(id)),
-        retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount
-          ? null
-          : Number((retrievedIds.size / eligibleCount).toFixed(4))
+          : Number((retrievedIds.size / assessableIds.length).toFixed(4))
       };
     }
   }
@@ -1496,6 +1502,11 @@ function aggregateSummary(results) {
         const rows = results.filter(item => item.source === source && item.sort_mode === sortMode && item.query_type === queryType);
         const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
         const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
+        const conflictedIds = new Set(rows.flatMap(item => item.unresolved_positive_reference_ids || []));
+        const unresolvedIds = [...conflictedIds].filter(id => !retrievedIds.has(id));
+        const unresolvedSet = new Set(unresolvedIds);
+        const assessableIds = [...eligibleIds].filter(id => !unresolvedSet.has(id));
+        const notRetrievedIds = assessableIds.filter(id => !retrievedIds.has(id));
         const failedRows = rows.filter(item => item.status === "error");
         const incompleteRows = rows.filter(item => item.status === "incomplete");
         const eligibleCount = eligibleIds.size;
@@ -1505,9 +1516,14 @@ function aggregateSummary(results) {
           cases_with_errors: failedRows.map(item => item.case_id),
           cases_incomplete: incompleteRows.map(item => item.case_id),
           eligible_positive_reference_count: eligibleCount,
+          assessable_positive_reference_count: failedRows.length || incompleteRows.length ? null : assessableIds.length,
           retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedCount,
-          not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length ? null : [...eligibleIds].filter(id => !retrievedIds.has(id)),
-          retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount ? null : Number((retrievedCount / eligibleCount).toFixed(4))
+          unresolved_positive_reference_ids: unresolvedIds,
+          unresolved_positive_reference_count: unresolvedIds.length,
+          not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length ? null : notRetrievedIds,
+          retrieval_rate_first_page: failedRows.length || incompleteRows.length || !assessableIds.length
+            ? null
+            : Number((retrievedCount / assessableIds.length).toFixed(4))
         };
       }
     }
@@ -1525,31 +1541,31 @@ function toMarkdown(report) {
     "",
     "This tests provider-specific first pages and the combined All-source first page using the same initial provider responses. It is not an exhaustive search and does not evaluate reviewer relevance, risk of bias, or clinical evidence quality.",
     "",
-    "| Provider | Sort mode | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors | Incomplete |",
-    "|---|---|---|---:|---:|---:|---|---|"
+    "| Provider | Sort mode | Query | Eligible | Assessable | Retrieved | Unresolved | First-page retrieval | Query errors | Incomplete |",
+    "|---|---|---|---:|---:|---:|---:|---:|---|---|"
   ];
   for (const source of SOURCES) {
     for (const sortMode of SORT_MODES) {
       for (const queryType of QUERY_TYPES) {
         const row = report.summary[source][sortMode][queryType];
-        lines.push("| " + source + " | " + sortMode + " | " + queryType + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + (row.cases_with_errors.join(", ") || "none") + " | " + (row.cases_incomplete.join(", ") || "none") + " |");
+        lines.push("| " + source + " | " + sortMode + " | " + queryType + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "not scored") + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.unresolved_positive_reference_count || 0) + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + (row.cases_with_errors.join(", ") || "none") + " | " + (row.cases_incomplete.join(", ") || "none") + " |");
       }
     }
   }
   lines.push("", "## Case-level results", "");
-  lines.push("| Case | Provider | Sort | Query | Eligible | Retrieved | Not retrieved | Pages | Pre-2010 filtered | Future filtered | Missing year filtered | Boundary probe | Status |");
-  lines.push("|---|---|---|---|---:|---:|---|---:|---:|---:|---:|---|---|");
+  lines.push("| Case | Provider | Sort | Query | Eligible | Assessable | Retrieved | Unresolved | Not retrieved | Pages | Pre-2010 filtered | Future filtered | Missing year filtered | Boundary probe | Status |");
+  lines.push("|---|---|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|");
   for (const row of report.results) {
-    lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.below_min_year_records_filtered ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + (row.missing_or_unparseable_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
+    lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "—") + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + (row.unresolved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.below_min_year_records_filtered ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + (row.missing_or_unparseable_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
   }
   lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
   lines.push("A reference is counted as retrieved only when PMID or DOI matches without contradictory identifiers, including multiple conflicting values inside a single provider record. Identity conflicts are reported separately. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   lines.push("", "## Combined All-source results", "");
   lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
-  lines.push("| Case | Sort | Query | Eligible | Retrieved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |");
-  lines.push("|---|---|---|---:|---:|---:|---:|---:|---|");
+  lines.push("| Case | Sort | Query | Eligible | Assessable | Retrieved | Unresolved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |");
+  lines.push("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
   for (const row of report.combined_results || []) {
-    lines.push("| " + row.case_id + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + row.cross_provider_duplicates_filtered + " | " + row.unique_candidate_count_after_cross_provider_deduplication + " | " + row.status + " |");
+    lines.push("| " + row.case_id + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "not scored") + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.unresolved_positive_reference_count || 0) + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + row.cross_provider_duplicates_filtered + " | " + row.unique_candidate_count_after_cross_provider_deduplication + " | " + row.status + " |");
   }
   return lines.join("\n");
 }
