@@ -595,3 +595,66 @@ test("prefilled CLIN-18 to CLIN-20 adjudication CSV has 56 aligned columns and 1
     }
   }
 });
+
+
+test("consolidated adjudication CSV contains all 75 provisional candidates exactly once", () => {
+  const csv = readFileSync(
+    new URL("../validation/reference-candidate-adjudication-all-2026-12-10.csv", import.meta.url),
+    "utf8"
+  );
+  const rows = parseCsvRows(csv);
+  const headers = rows[0];
+  assert.equal(headers.length, 56);
+  assert.equal(new Set(headers).size, headers.length);
+  assert.equal(rows.length, 76);
+
+  for (const [index, row] of rows.slice(1).entries()) {
+    assert.equal(row.length, headers.length, "row " + (index + 2) + " has misaligned fields");
+  }
+
+  const allCandidateSets = [
+    candidates,
+    candidates0911,
+    candidates1214,
+    candidatesclin1517,
+    candidatesclin1820
+  ];
+  const expectedItems = allCandidateSets.flatMap(set => set.articles);
+  const expectedById = new Map(expectedItems.map(item => [item.reference_id, item]));
+  assert.equal(expectedItems.length, 75);
+  assert.equal(expectedById.size, 75);
+
+  const byId = new Map(headers.map((header, index) => [header, index]));
+  const csvIds = rows.slice(1).map(row => row[byId.get("reference_id")]);
+  assert.equal(new Set(csvIds).size, 75);
+  assert.deepEqual(new Set(csvIds), new Set(expectedById.keys()));
+
+  const caseCounts = new Map();
+  for (const row of rows.slice(1)) {
+    const id = row[byId.get("reference_id")];
+    const item = expectedById.get(id);
+    assert.ok(item, id);
+    const caseId = row[byId.get("case_id")];
+    caseCounts.set(caseId, (caseCounts.get(caseId) || 0) + 1);
+
+    for (const field of ["reviewer1_decision", "reviewer2_decision", "final_decision"]) {
+      assert.equal(row[byId.get(field)], "pending", id + " " + field);
+    }
+
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(
+        row[byId.get(provider + "_presence")],
+        item.source_presence?.[provider] || "not_assessed",
+        id + " " + provider + " nomination-time status"
+      );
+      assert.equal(
+        row[byId.get(provider + "_checked_at")],
+        item.source_presence_checked_at?.[provider] || "",
+        id + " " + provider + " nomination-time date"
+      );
+    }
+  }
+
+  assert.equal(caseCounts.size, 15);
+  for (const [caseId, count] of caseCounts) assert.equal(count, 5, caseId);
+});
