@@ -11,7 +11,7 @@ test("the application build metadata and visible footer version stay in sync", (
   assert.ok(metaVersion, "researchmate-build metadata must exist");
   assert.ok(footerVersion, "visible footer version must exist");
   assert.equal(metaVersion, footerVersion);
-  assert.equal(metaVersion, "2026.12.10-r14");
+  assert.equal(metaVersion, "2026.12.10-r15");
 });
 
 test("the search form explains comma and semicolon Boolean semantics", () => {
