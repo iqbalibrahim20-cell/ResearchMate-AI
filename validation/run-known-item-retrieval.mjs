@@ -1296,7 +1296,7 @@ function toMarkdown(report) {
     "Benchmark: " + report.benchmark_id,
     "Worker endpoint: " + report.worker_endpoint,
     "",
-    "This tests the first 20 unique results for each provider when that provider is selected alone in the frontend. It does not simulate the combined All-provider page, is not an exhaustive search, and does not evaluate relevance, risk of bias, or clinical evidence quality.",
+    "This tests provider-specific first pages and the combined All-source first page using the same initial provider responses. It is not an exhaustive search and does not evaluate reviewer relevance, risk of bias, or clinical evidence quality.",
     "",
     "| Provider | Sort mode | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors | Incomplete |",
     "|---|---|---|---:|---:|---:|---|---|"
