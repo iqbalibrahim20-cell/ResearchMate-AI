@@ -9,6 +9,7 @@ import {
   normalizeOpenAlexId,
   extractRecordIdentifiers,
   deduplicateSourceRecords,
+  paginationCapReached,
   matchReferenceToRecord,
   eligiblePositiveReferences,
   filterAndSortDoajCandidates,
@@ -289,6 +290,42 @@ test("pagination cap is reported as incomplete rather than scored as a miss", ()
   assert.equal(result.retrieval_rate_first_page, null);
   assert.equal(result.not_retrieved_positive_reference_ids, null);
   assert.equal(result.pagination_cap_reached, true);
+});
+
+test("pagination cap is detected exactly at the configured request limit", () => {
+  assert.equal(paginationCapReached(19, true, 19, 20), false);
+  assert.equal(paginationCapReached(19, true, 20, 20), true);
+  assert.equal(paginationCapReached(20, true, 20, 20), false);
+  assert.equal(paginationCapReached(19, false, 20, 20), false);
+  assert.equal(paginationCapReached(19, true, 49, 50), false);
+  assert.equal(paginationCapReached(19, true, 50, 50), true);
+});
+
+test("candidate title and publication-year precedence mirror frontend mapArticle", () => {
+  const result = summarizeQueryResult(
+    { articles: [reference] },
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "openalex",
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    {
+      records: [{
+        title: "Frontend-selected title",
+        display_name: "Alternate display name",
+        year: "2023",
+        publication_year: 2020,
+        doi: reference.doi,
+        ids: { pmid: reference.pmid }
+      }],
+      request_url: "https://example.org/query",
+      pages_fetched: 1,
+      unique_candidate_count: 1
+    },
+    ""
+  );
+  assert.equal(result.first_page_candidates[0].title, "Frontend-selected title");
+  assert.equal(result.first_page_candidates[0].year, 2023);
 });
 
 test("query summaries retain selected sort mode", () => {
