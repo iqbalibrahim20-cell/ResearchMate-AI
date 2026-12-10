@@ -286,3 +286,19 @@ Run #13 merupakan snapshot sebelum perbaikan penghitung kandidat tahun fallback 
 Hasil audit exact-identifier untuk batch CLIN-18–CLIN-20 diarsipkan pada [laporan provider presence CLIN-18 sampai CLIN-20](reports/reference-candidate-presence-clin-18-20-2026-12-10.md). Seluruh 15 kandidat ditemukan di OpenAlex, PubMed, dan Europe PMC; 3 ditemukan di indeks artikel DOAJ dan 12 tidak ditemukan di DOAJ. Tidak ada status `uncertain` pada snapshot tersebut. `Absent` hanya berarti tidak ditemukan di indeks DOAJ melalui exact-DOI lookup, bukan tidak ada di literatur ilmiah.
 
 Audit ini hanya memeriksa keberadaan rekaman provider, bukan relevansi klinis, kualitas bukti, atau keputusan inklusi. Semua keputusan Reviewer 1, Reviewer 2, dan final adjudication tetap `pending`; tidak ada kandidat yang masuk ke active reference set atau retrieval denominator.
+
+
+## Ringkasan audit provider seluruh kandidat ekspansi
+
+Gunakan [ringkasan lima batch audit provider](reports/reference-candidate-provider-audit-summary-2026-12-10.md) sebagai indeks hasil audit 75 kandidat. Snapshot ini mencakup 300 pemeriksaan pada OpenAlex, PubMed, Europe PMC, dan DOAJ. Hasil provider presence adalah pemeriksaan indeks bibliografi, bukan penilaian relevansi atau mutu bukti. Status `uncertain` tetap terpisah dari `absent`.
+
+## Lembar adjudikasi gabungan
+
+File [CSV adjudikasi gabungan 75 kandidat](reference-candidate-adjudication-all-2026-12-10.csv) menggabungkan lima CSV batch dalam satu lembar kerja dengan 56 kolom. Setiap kandidat muncul satu kali dan tiga kolom keputusan (`reviewer1_decision`, `reviewer2_decision`, `final_decision`) tetap `pending`. Reviewer harus mengisi penilaian secara independen; jangan mengubah status keputusan reviewer lain. CSV per batch tetap dipertahankan untuk jejak audit dan pemeriksaan per topik.
+
+Catatan: kolom provider pada CSV gabungan mempertahankan data yang ada di lembar batch saat nominasi. Snapshot audit provider yang lebih baru dibaca dari laporan audit bertanggal, bukan dengan mengubah keputusan adjudikasi atau file active reference set.
+
+
+## Paket reviewer independen
+
+Untuk mencegah Reviewer 2 melihat keputusan Reviewer 1 sebelum penilaian selesai, gunakan dua file terpisah dalam [paket adjudikasi independen](reviewer-packets/README.md). Paket Reviewer 1 tidak memuat kolom Reviewer 2 atau keputusan final; paket Reviewer 2 tidak memuat kolom Reviewer 1 atau keputusan final. Berikan masing-masing file hanya kepada reviewer yang ditugaskan. Setelah kedua penilaian selesai, baru rekonsiliasikan hasil ke CSV adjudikasi gabungan.
