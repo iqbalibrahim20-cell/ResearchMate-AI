@@ -595,6 +595,15 @@ export function deduplicateAcrossProviders(entries) {
   const identityIndex = new Map();
   const ambiguousKeys = new Set();
   let duplicateCount = 0;
+  let crossProviderDuplicateCount = 0;
+  let withinProviderDuplicateCount = 0;
+
+  function countDuplicateMerge(groupIndex, source) {
+    const alreadyPresentFromSource = groups[groupIndex].members.some(member => member.source === source);
+    if (alreadyPresentFromSource) withinProviderDuplicateCount += 1;
+    else crossProviderDuplicateCount += 1;
+    duplicateCount += 1;
+  }
 
   for (const entry of entries) {
     const source = String(entry?.source || "");
@@ -618,9 +627,9 @@ export function deduplicateAcrossProviders(entries) {
       const existingProfile = profiles[existingIndex];
       if (conflictingIdentityFields(existingProfile, profile).length === 0) {
         mergeIdentityProfiles(existingProfile, profile);
+        countDuplicateMerge(existingIndex, source);
         groups[existingIndex].members.push(entry);
         registerIdentityProfile(existingProfile, existingIndex, identityIndex, ambiguousKeys);
-        duplicateCount += 1;
         continue;
       }
       const nextIndex = groups.length;
@@ -644,9 +653,9 @@ export function deduplicateAcrossProviders(entries) {
       const existingProfile = profiles[existingIndex];
       if (conflictingIdentityFields(existingProfile, profile).length === 0) {
         mergeIdentityProfiles(existingProfile, profile);
+        countDuplicateMerge(existingIndex, source);
         groups[existingIndex].members.push(entry);
         registerIdentityProfile(existingProfile, existingIndex, identityIndex, ambiguousKeys);
-        duplicateCount += 1;
         continue;
       }
     }
@@ -691,7 +700,12 @@ export function deduplicateAcrossProviders(entries) {
     };
   });
 
-  return { groups: enrichedGroups, duplicate_count: duplicateCount };
+  return {
+    groups: enrichedGroups,
+    duplicate_count: duplicateCount,
+    cross_provider_duplicate_count: crossProviderDuplicateCount,
+    within_provider_duplicate_count: withinProviderDuplicateCount
+  };
 }
 
 export function sortCombinedGroups(groups, sortMode = "relevance") {
@@ -921,7 +935,7 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
   let futureYearFiltered = 0;
   let missingOrUnparseableYearFiltered = 0;
   let duplicateCount = 0;
-  let providerTotal = 0;
+  let providerTotal = null;
   let hasMore = false;
   let firstPageRecords = [];
   let firstPageYearCandidateCount = 0;
@@ -947,7 +961,9 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     const rows = asArray(payload?.results);
     const sourceOffset = rawCount;
     rawCount += rows.length;
-    providerTotal = Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0);
+    const totalValue = payload?.total ?? payload?.totalResults ?? payload?.count;
+    const parsedTotal = Number(totalValue);
+    providerTotal = Number.isFinite(parsedTotal) ? parsedTotal : null;
     const rankedRows = rows.map((record, index) => ({
       ...record,
       __researchmate_source_rank: sourceOffset + index + 1
@@ -966,7 +982,8 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     const deduped = deduplicateSourceRecords(combined, "doaj");
     records.splice(0, records.length, ...deduped.records.slice(0, PAGE_SIZE));
     duplicateCount += deduped.duplicate_count;
-    hasMore = providerTotal > page * PAGE_SIZE && rows.length > 0;
+    const accessibleTotal = providerTotal === null ? 1000 : Math.min(providerTotal, 1000);
+    hasMore = page * PAGE_SIZE < accessibleTotal && rows.length >= PAGE_SIZE;
     if (page === 1) firstPageHasMore = hasMore;
     if (!hasMore || records.length >= PAGE_SIZE) break;
     page += 1;
@@ -1324,7 +1341,9 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     provider_followup_pagination_errors: providerFollowupPaginationErrors,
     candidate_count_before_cross_provider_deduplication: entries.length,
     unique_candidate_count_after_cross_provider_deduplication: merged.groups.length,
-    cross_provider_duplicates_filtered: merged.duplicate_count,
+    cross_provider_duplicates_filtered: merged.cross_provider_duplicate_count,
+    within_provider_duplicates_filtered: merged.within_provider_duplicate_count,
+    all_duplicate_merges: merged.duplicate_count,
     result_count_first_page: firstPageGroups.length,
     first_page_candidates: firstPageGroups.map(group => {
       const primary = group.members[0];
@@ -1541,8 +1560,8 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       year_from: MIN_YEAR,
       year_to: CURRENT_YEAR,
       sort_modes: {
-        "year-desc": "Provider-specific candidates are fetched as in single-source mode; the All-source first page globally deduplicates and selects the newest 20. DOAJ contributes up to 100 locally year-sorted candidates.",
-        relevance: "Provider ranks from each source are combined with the frontend Reciprocal Rank Fusion formula, then the globally deduplicated candidate pool is sorted to select the first 20."
+        "year-desc": "The first response page from each selected source is globally deduplicated and sorted by publication year; DOAJ contributes its initial 100-candidate window.",
+        relevance: "The first response page from each selected source is globally deduplicated and ranked with the frontend Reciprocal Rank Fusion formula, then the first 20 are selected."
       },
       exact_phrase: false,
       open_access_only: false,
