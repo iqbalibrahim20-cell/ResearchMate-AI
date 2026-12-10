@@ -438,10 +438,10 @@
       "reference_id": "NUTR-07-C05",
       "case_id": "NUTR-07",
       "candidate_role": "proposed_positive_reference",
-      "title": "Guidelines for Nutritional Management of Sarcopenia and Frailty 2025",
+      "title": "Nutritional Management Guidelines for Sarcopenia and Frailty 2025",
       "authors": "Masafumi Kuzuya et al.; Japan Geriatrics Society and National Center for Geriatrics and Gerontology",
       "publication_year": 2025,
-      "publication_date": "2026-01-12 (publisher first-online date; PubMed issue year is 2025-12)",
+      "publication_date": "2026-01-12 (Wiley first published); issue year 2025 (PubMed); Japanese version published April 2025 (Wiley article text)",
       "journal": "Geriatrics & Gerontology International",
       "volume_issue_pages": "25(Suppl 2):5-53",
       "publication_type": "Clinical Practice Guideline; journal article",
@@ -455,10 +455,10 @@
       "pmcid": null,
       "primary_record_url": "https://pubmed.ncbi.nlm.nih.gov/41524691/",
       "doi_resolver_url": "https://doi.org/10.1111/ggi.70275",
-      "independent_selection_source": "PubMed and publisher direct bibliographic records",
+      "independent_selection_source": "PubMed direct bibliographic record and Wiley publisher record",
       "independent_selection_query": "\"Guidelines for Nutritional Management of Sarcopenia and Frailty 2025\"",
-      "relevance_rationale": "Contains an explicit clinical question on protein interventions for sarcopenia/frailty and recommendations based on systematic evidence review.",
-      "scope_limitations": "Publication-year metadata differs between PubMed issue year (2025) and publisher first-online date (12 January 2026); reviewer must preserve this distinction and decide whether a guideline is appropriate as a positive reference.",
+      "relevance_rationale": "Publisher classifies this as a guideline and explicitly formulates CQ4 on protein interventions for sarcopenia and frailty, with subquestions on muscle/frailty outcomes and poor outcomes such as death, hospitalization and ADL. It is therefore directly relevant to dietary protein interventions and an especially useful benchmark guideline.",
+      "scope_limitations": "The publisher's canonical English title differs from the expanded PubMed/Europe PMC title field, which appends guest-editor and sponsor notes. The exact DOI and PMID agree across these records; preserve both title variants rather than treating them as different works. PubMed issue year is 2025-12 while Wiley first-published date is 12 January 2026; the Japanese version was published April 2025. Reviewer must decide whether this translated guideline and its broad older-adult/disease-associated scope are appropriate for the exact case.",
       "linked_corrections_or_retractions": [],
       "integrity_review_status": "pending_manual_check",
       "reviewer1_decision": "pending",
@@ -476,7 +476,13 @@
         "pubmed": null,
         "europepmc": null,
         "doaj": null
-      }
+      },
+      "provider_title_variants": {
+        "publisher": "Nutritional Management Guidelines for Sarcopenia and Frailty 2025",
+        "pubmed_and_europepmc": "Guidelines for Nutritional Management of Sarcopenia and Frailty 2025. Guest Editor: Masafumi Kuzuya. This publication has been supported by The Japan Geriatrics Society and National Center for Geriatrics and Gerontology (NCGG) (Japan).",
+        "openalex": "Nutritional Management Guidelines for Sarcopenia and Frailty 2025"
+      },
+      "publisher_record_url": "https://onlinelibrary.wiley.com/doi/10.1111/ggi.70275"
     },
     {
       "reference_id": "NUTR-08-C01",
