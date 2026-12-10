@@ -12,6 +12,7 @@ import {
   deduplicateAcrossProviders,
   reciprocalRankFusionScore,
   sortCombinedGroups,
+  assessCombinedFirstPageCompleteness,
   paginationCapReached,
   matchReferenceToRecord,
   eligiblePositiveReferences,
@@ -404,12 +405,82 @@ test("a record without a parsed year remains visible, matching the frontend", ()
   );
 });
 
+test("combined relevance page is complete when 20 unique initial-page records are available", () => {
+  const providerRows = ["openalex", "pubmed", "europepmc", "doaj"].map(source => ({
+    source,
+    fetchResult: {
+      first_page_records: Array.from({ length: 20 }, (_, index) => ({ id: source + "-" + index })),
+      first_page_year_candidate_count: 20,
+      first_page_has_more: true
+    }
+  }));
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "relevance", 20);
+  assert.equal(result.status, "completed");
+  assert.equal(result.reason, null);
+});
+
+test("combined relevance page is incomplete when fewer than 20 initial unique records remain and a source has more", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true } },
+    { source: "pubmed", fetchResult: { first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true } }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "relevance", 17);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.reason, "initial_cross_provider_deduplication_left_fewer_than_20_while_a_provider_reports_more");
+  assert.deepEqual(result.incomplete_sources, ["openalex", "pubmed"]);
+});
+
+test("combined year-desc page is incomplete when a source has fewer than 20 initial year candidates and more results", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true } },
+    { source: "pubmed", fetchResult: { first_page_records: Array(11).fill({}), first_page_year_candidate_count: 11, first_page_has_more: true } },
+    { source: "europepmc", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true } },
+    { source: "doaj", fetchResult: { first_page_records: Array(60).fill({}), first_page_year_candidate_count: 60, first_page_has_more: false } }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more");
+  assert.deepEqual(result.incomplete_sources, ["pubmed"]);
+});
+
+test("combined year-desc page can complete with fewer than 20 results when no source reports more", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { first_page_records: Array(8).fill({}), first_page_year_candidate_count: 8, first_page_has_more: false } },
+    { source: "pubmed", fetchResult: { first_page_records: Array(5).fill({}), first_page_year_candidate_count: 5, first_page_has_more: false } }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 13);
+  assert.equal(result.status, "completed");
+});
+
+test("combined first-page errors are reported even when other sources return candidates", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: false } },
+    { source: "pubmed", error: "HTTP 503", fetchResult: null }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "relevance", 20);
+  assert.equal(result.status, "error");
+  assert.deepEqual(result.provider_errors, [{ source: "pubmed", error: "HTTP 503" }]);
+});
+
+test("combined results use only first_page_records and never provider-paginated records as a fallback", () => {
+  const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
+  assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
+  assert.match(runnerSource, /combined_first_page_only: true/);
+  assert.match(runnerSource, /schema_version: "1\.4\.0"/);
+});
+
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
   assert.match(runnerSource, /source_selection_mode: "Provider-specific results are tested separately/);
   assert.match(runnerSource, /combined_all_mode_tested: true/);
   assert.match(runnerSource, /combined_results/);
   assert.match(runnerSource, /Reciprocal Rank Fusion/);
+  assert.match(runnerSource, /combined_first_page_only: true/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
 });
 
