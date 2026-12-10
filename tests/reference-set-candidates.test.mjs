@@ -56,7 +56,7 @@ test("four-provider candidate presence audit is traceable and keeps transient er
 
   const singleTimeout = candidates.articles.find(item => item.reference_id === "NUTR-06-C02");
   assert.equal(singleTimeout.source_presence.europepmc, "uncertain");
-  assert.match(singleTimeout.provider_presence_evidence.europepmc, /europepmc/);
+  assert.match(singleTimeout.source_presence_evidence.europepmc, /europepmc/);
   assert.equal(singleTimeout.source_presence.doaj, "absent");
 
   const titleVariant = candidates.articles.find(item => item.reference_id === "NUTR-07-C05");
