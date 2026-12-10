@@ -31,7 +31,7 @@ Jalankan setiap varian pada setiap sumber secara terpisah, lalu pada mode gabung
 
 ### Cakupan runner otomatis saat ini
 
-Workflow known-item retrieval yang ada menjalankan setiap provider secara terpisah, setara dengan memilih satu provider saja pada antarmuka. Hasilnya mengukur jendela 20 artikel unik pertama per provider; ini bukan simulasi halaman gabungan 20 artikel ketika pengguna memilih Semua sumber. Pengujian gabungan (termasuk pengurutan RRF dan deduplikasi lintas provider) tetap merupakan tahap terpisah dan belum tercakup pada retrieval pilot saat ini.
+Workflow known-item retrieval menjalankan baris provider-specific dan benchmark gabungan Semua sumber secara terpisah. Baris gabungan dibentuk dari respons awal empat provider yang sama, lalu menerapkan deduplikasi identitas lintas provider dan pemilihan halaman pertama menurut sort yang digunakan. Untuk relevance, digunakan Reciprocal Rank Fusion (RRF). Baris error atau incomplete tidak diberi retrieval score.
 
 ### Aturan konsistensi
 
