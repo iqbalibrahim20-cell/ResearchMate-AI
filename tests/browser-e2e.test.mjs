@@ -124,7 +124,17 @@ async function createPage(t, viewport = { width: 1280, height: 900 }) {
 
 async function submitSearch(page, { query = "hypertension", source = "openalex", sort = "relevance" } = {}) {
   await page.locator("#sourceSelect").selectOption(source);
-  await page.locator("#sortSelect").selectOption(sort);
+
+  // Sorting controls live inside the collapsed "Filter pencarian" details panel.
+  // The default is year-desc, so open the panel only when the test needs another mode.
+  if (sort !== "year-desc") {
+    const filterSummary = page.locator("#searchForm details summary");
+    if (!(await page.locator("#sortSelect").isVisible())) {
+      await filterSummary.click();
+    }
+    await page.locator("#sortSelect").selectOption(sort);
+  }
+
   await page.locator("#query").fill(query);
   await page.getByRole("button", { name: "Cari artikel" }).click();
 }
@@ -186,7 +196,7 @@ test("OpenAlex search renders 20 results and a live query interpretation", async
   await waitForResults(page, 20);
 
   assert.equal(await page.locator("#results article.result").count(), 20);
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).count(), 1);
   assert.equal(await page.locator("#results .source-badge").first().textContent(), "OpenAlex");
   assert.equal(requests.length, 1);
   assert.equal(requests[0].searchParams.get("source"), "openalex");
@@ -217,21 +227,21 @@ test("pagination requests the next cursor and changes the visible page without d
   await submitSearch(page);
   await waitForResults(page, 20);
 
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).count(), 1);
   assert.equal(await page.locator("#moreButton").isVisible(), true);
 
   await page.locator("#moreButton").click();
   await waitForResults(page, 20);
 
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 21" }).count(), 1);
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 21" , exact: true }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).count(), 0);
   assert.equal(requests.length, 2);
   assert.equal(requests[1].searchParams.get("cursor"), "cursor-page-2");
   assert.equal(requests[1].searchParams.get("page"), "1");
   assert.equal(await page.locator("#moreButton").isVisible(), false);
 
   await page.getByRole("button", { name: "Buka halaman 1" }).click();
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).count(), 1);
 });
 
 test("a failed provider is shown as an error and its retry action recovers", async t => {
@@ -261,7 +271,7 @@ test("a failed provider is shown as an error and its retry action recovers", asy
   await waitForResults(page, 20);
 
   assert.equal(requests, 2);
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).count(), 1);
   assert.doesNotMatch(await page.locator("#results").innerText(), /Coba lagi OpenAlex/);
 });
 
@@ -381,5 +391,5 @@ test("the search page remains usable at a narrow mobile viewport", async t => {
     dimensions.document <= dimensions.viewport,
     `mobile page should not overflow horizontally: ${JSON.stringify(dimensions)}`
   );
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" }).isVisible(), true);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).isVisible(), true);
 });
