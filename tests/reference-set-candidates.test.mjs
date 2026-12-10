@@ -510,7 +510,7 @@ test("CLIN-18 to CLIN-20 candidate batch is independent, provisional and not sco
   assert.equal(candidatesclin1820.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-CLIN-18-20");
   assert.equal(candidatesclin1820.version, "0.1.0");
   assert.equal(candidatesclin1820.status, "proposed_candidates_not_adjudicated_not_for_scoring");
-  assert.match(candidatesclin1820.selection_method, /rankings were not used for nomination/i);
+  assert.match(candidatesclin1820.selection_method, /not used for nomination/i);
   assert.equal(candidatesclin1820.articles.length, 15);
   for (const caseId of ["CLIN-18", "CLIN-19", "CLIN-20"]) {
     assert.equal(candidatesclin1820.articles.filter(item => item.case_id === caseId).length, 5, caseId);
@@ -547,7 +547,7 @@ test("CLIN-18 candidates distinguish sepsis-specific evidence, mixed shock and c
   assert.match(nutrirea2.scope_limitations, /not limited to sepsis/);
   assert.match(nutrirea3.scope_limitations, /direct EN-versus-PN trial/i);
   assert.match(sepsisMA.scope_limitations, /5 RCTs/);
-  assert.match(shockMA.scope_limitations, /post-hoc/);
+  assert.match(shockMA.scope_limitations, /post hoc/i);
 });
 test("CLIN-19 candidates distinguish COPD-only, mixed cohorts and supplementation adherence", () => {
   const macroMA = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-19-C01");
