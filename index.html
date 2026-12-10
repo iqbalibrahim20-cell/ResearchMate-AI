@@ -529,6 +529,7 @@
 <script type="module">
 import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields, extractPubMedIdentifier } from "./research-query-engine.mjs";
 import { buildSearchCoverageStatus } from "./search-coverage.mjs";
+import { resortProviderMergeBuffers } from "./retrieval-sort.mjs";
 
 "use strict";
 
@@ -2015,6 +2016,17 @@ function addUniqueArticles(raw, source) {
     }
 
     storeNewArticle(article, allKeys);
+  }
+
+  // Identity merges can fill a previously missing year on an article already
+  // queued by another provider. Re-sort every pending provider buffer so the
+  // year-based k-way merge never reads stale article positions.
+  if (state.sort === "year-desc" || state.sort === "year-asc") {
+    resortProviderMergeBuffers(
+      state.bySource,
+      state.sources,
+      compareYearArticles
+    );
   }
 }
 
