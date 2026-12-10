@@ -1019,7 +1019,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     }
   }
   const report = {
-    schema_version: "1.1.0",
+    schema_version: "1.2.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
