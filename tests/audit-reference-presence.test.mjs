@@ -5,6 +5,7 @@ import {
   normalizeTitle,
   titleAgreement,
   classifyOpenAlex,
+  classifyPubMed,
   classifyEuropePmc,
   classifyDoaj
 } from "../validation/audit-reference-presence.mjs";
@@ -46,6 +47,44 @@ test("OpenAlex presence requires persistent identifier and concordant title", ()
 test("OpenAlex exact PMID 404 is classified absent", () => {
   assert.equal(classifyOpenAlex(reference, 404, null).status, "absent");
   assert.equal(classifyOpenAlex(reference, 429, null).status, "uncertain");
+});
+
+test("PubMed presence requires the exact PMID and a concordant title", () => {
+  const present = classifyPubMed(reference, 200, {
+    result: {
+      uids: ["31201104"],
+      "31201104": {
+        uid: "31201104",
+        title: reference.title,
+        articleids: [
+          { idtype: "doi", value: reference.doi }
+        ]
+      }
+    }
+  });
+  assert.equal(present.status, "present");
+  assert.equal(present.evidence.matched_by, "PMID");
+
+  const doiConflict = classifyPubMed(reference, 200, {
+    result: {
+      uids: ["31201104"],
+      "31201104": {
+        uid: "31201104",
+        title: reference.title,
+        articleids: [
+          { idtype: "doi", value: "10.9999/different.article" }
+        ]
+      }
+    }
+  });
+  assert.equal(doiConflict.status, "uncertain");
+  assert.equal(doiConflict.evidence.doi_conflict, true);
+
+  const absent = classifyPubMed(reference, 200, {
+    result: { uids: [] }
+  });
+  assert.equal(absent.status, "absent");
+  assert.equal(classifyPubMed(reference, 429, null).status, "uncertain");
 });
 
 test("Europe PMC requires exact MED PMID plus concordant title", () => {
