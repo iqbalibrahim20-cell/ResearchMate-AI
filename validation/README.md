@@ -59,7 +59,7 @@ Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai
 
 ### Cakupan mode benchmark dan deduplikasi
 
-Runner retrieval saat ini menguji setiap provider secara terpisah, setara dengan menjalankan pencarian ketika pengguna memilih satu database saja. Ia mengukur 20 artikel unik pertama dari provider itu, bukan 20 artikel teratas pada halaman gabungan ketika pengguna memilih Semua sumber. Mode gabungan (termasuk Reciprocal Rank Fusion dan deduplikasi lintas provider) masih memerlukan benchmark terpisah dan tidak boleh diklaim sudah diuji oleh angka provider-specific ini.
+Runner retrieval menguji setiap provider secara terpisah dan juga membentuk benchmark terpisah untuk halaman gabungan Semua sumber. Baris provider-specific mengukur 20 artikel unik pertama dari satu sumber. Baris gabungan menggabungkan respons awal empat provider, menerapkan deduplikasi lintas provider, dan memilih 20 artikel pertama dengan urutan tahun atau RRF sesuai mode sort. Keduanya dilaporkan terpisah; angka provider-specific bukan pengganti hasil gabungan.
 
 Untuk menyamakan jendela hasil single-provider dengan aplikasi, runner menggunakan identity keys DOI, PMID, PMCID, dan OpenAlex Work ID, lalu fallback judul+tahun+penulis pertama atau judul+tahun+jurnal ketika penulis tidak tersedia. Bila identifier kuat yang sama-sama tersedia saling bertentangan, rekaman tidak digabung otomatis. Artifact menyimpan DOI, PMID, PMCID, OpenAlex ID, judul, tahun, penulis, jurnal, dan tautan rekaman untuk pemeriksaan reviewer.
 
