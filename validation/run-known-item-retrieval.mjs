@@ -725,12 +725,28 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
   let cursor = "";
   let page = 0;
   let duplicateCount = 0;
+  let firstPageRecords = [];
+  let firstPageYearCandidateCount = 0;
+  let firstPageHasMore = false;
+  let paginationError = "";
   const maxPages = 20;
   while (records.length < PAGE_SIZE && page < maxPages) {
     const url = workerSearchUrl(source, rawQuery, page, cursor, sortMode);
     requestUrls.push(url);
-    const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
-    if (!Array.isArray(payload.results)) throw new Error("ResearchMate Worker returned no results array for " + source + ".");
+    let payload;
+    try {
+      payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
+    } catch (error) {
+      if (page === 0) throw error;
+      paginationError = String(error?.message || error);
+      break;
+    }
+    if (!Array.isArray(payload.results)) {
+      const error = new Error("ResearchMate Worker returned no results array for " + source + ".");
+      if (page === 0) throw error;
+      paginationError = error.message;
+      break;
+    }
     const raw = payload.results;
     const sourceOffset = rawCount;
     rawCount += raw.length;
@@ -740,6 +756,10 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
       __researchmate_source_rank: sourceOffset + index + 1
     }));
     const visible = filterFutureYearRecords(rankedRaw, source, CURRENT_YEAR);
+    if (page === 0) {
+      firstPageRecords = visible;
+      firstPageYearCandidateCount = visible.filter(record => frontendVisibleYear(record, source) > 0).length;
+    }
     futureYearFiltered += raw.length - visible.length;
     const combined = [...records, ...visible];
     const deduped = deduplicateSourceRecords(combined, source);
@@ -747,12 +767,17 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
     duplicateCount += deduped.duplicate_count;
     const nextCursor = String(payload.meta?.next_cursor || "");
     hasMore = payload.meta?.has_more === true && Boolean(nextCursor) && nextCursor !== cursor && raw.length > 0;
+    if (page === 0) firstPageHasMore = hasMore;
     if (!hasMore || records.length >= PAGE_SIZE) break;
     cursor = nextCursor;
     page += 1;
   }
   return {
     records: records.slice(0, PAGE_SIZE),
+    first_page_records: firstPageRecords,
+    first_page_year_candidate_count: firstPageYearCandidateCount,
+    first_page_has_more: firstPageHasMore,
+    pagination_error: paginationError || null,
     candidate_count_received: rawCount,
     candidate_count_after_year_filter: rawCount - futureYearFiltered,
     unique_candidate_count: records.length,
@@ -778,6 +803,10 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
   let cursorMark = "*";
   let hasMore = false;
   let duplicateCount = 0;
+  let firstPageRecords = [];
+  let firstPageYearCandidateCount = 0;
+  let firstPageHasMore = false;
+  let paginationError = "";
   const maxPages = 20;
   while (allRecords.length < PAGE_SIZE && requestUrls.length < maxPages) {
     const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
@@ -788,7 +817,14 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     url.searchParams.set("cursorMark", cursorMark);
     if (sortMode === "year-desc") url.searchParams.set("sort", "FIRST_PDATE_D desc");
     requestUrls.push(url.toString());
-    const payload = await fetchJSON(url.toString(), "Europe PMC");
+    let payload;
+    try {
+      payload = await fetchJSON(url.toString(), "Europe PMC");
+    } catch (error) {
+      if (requestUrls.length === 1) throw error;
+      paginationError = String(error?.message || error);
+      break;
+    }
     const rows = asArray(payload?.resultList?.result);
     const sourceOffset = rawCount;
     rawCount += rows.length;
@@ -798,6 +834,10 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
       __researchmate_source_rank: sourceOffset + index + 1
     }));
     const visible = filterFutureYearRecords(rankedRows, "europepmc", CURRENT_YEAR);
+    if (requestUrls.length === 1) {
+      firstPageRecords = visible;
+      firstPageYearCandidateCount = visible.filter(record => frontendVisibleYear(record, "europepmc") > 0).length;
+    }
     futureYearFiltered += rows.length - visible.length;
     const combined = [...allRecords, ...visible];
     const deduped = deduplicateSourceRecords(combined, "europepmc");
@@ -805,11 +845,16 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     duplicateCount += deduped.duplicate_count;
     const nextCursor = String(payload?.nextCursorMark || "");
     hasMore = Boolean(nextCursor && nextCursor !== cursorMark && rows.length);
+    if (requestUrls.length === 1) firstPageHasMore = hasMore;
     if (!hasMore || allRecords.length >= PAGE_SIZE) break;
     cursorMark = nextCursor;
   }
   return {
     records: allRecords.slice(0, PAGE_SIZE),
+    first_page_records: firstPageRecords,
+    first_page_year_candidate_count: firstPageYearCandidateCount,
+    first_page_has_more: firstPageHasMore,
+    pagination_error: paginationError || null,
     candidate_count_received: rawCount,
     candidate_count_after_year_filter: rawCount - futureYearFiltered,
     unique_candidate_count: allRecords.length,
@@ -841,6 +886,7 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
       __researchmate_source_rank: index + 1
     }));
     const yearFilterOutcomes = countDoajYearFilterOutcomes(candidates, MIN_YEAR, CURRENT_YEAR);
+    const yearValidCandidates = filterDoajCandidatesByYear(candidates, MIN_YEAR, CURRENT_YEAR);
     const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
     const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
     const sortedUnique = filterAndSortDoajCandidates(deduped.records, MIN_YEAR, CURRENT_YEAR);
@@ -848,6 +894,9 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     return {
       records,
       combined_records: sortedUnique,
+      first_page_records: yearValidCandidates,
+      first_page_year_candidate_count: yearValidCandidates.filter(record => frontendVisibleYear(record, "doaj") > 0).length,
+      first_page_has_more: false,
       candidate_count_received: candidates.length,
       candidate_count_after_year_filter: yearFilterOutcomes.in_range_records,
       unique_candidate_count: deduped.records.length,
@@ -874,6 +923,10 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
   let duplicateCount = 0;
   let providerTotal = 0;
   let hasMore = false;
+  let firstPageRecords = [];
+  let firstPageYearCandidateCount = 0;
+  let firstPageHasMore = false;
+  let paginationError = "";
   let page = 1;
   const maxPages = 50;
   while (records.length < PAGE_SIZE && page <= maxPages) {
@@ -883,7 +936,14 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     url.searchParams.set("page", String(page));
     url.searchParams.set("pageSize", String(PAGE_SIZE));
     requestUrls.push(url.toString());
-    const payload = await fetchJSON(url.toString(), "DOAJ");
+    let payload;
+    try {
+      payload = await fetchJSON(url.toString(), "DOAJ");
+    } catch (error) {
+      if (page === 1) throw error;
+      paginationError = String(error?.message || error);
+      break;
+    }
     const rows = asArray(payload?.results);
     const sourceOffset = rawCount;
     rawCount += rows.length;
@@ -894,6 +954,10 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     }));
     const yearFilterOutcomes = countDoajYearFilterOutcomes(rankedRows, MIN_YEAR, CURRENT_YEAR);
     const yearFiltered = filterDoajCandidatesByYear(rankedRows, MIN_YEAR, CURRENT_YEAR);
+    if (page === 1) {
+      firstPageRecords = yearFiltered;
+      firstPageYearCandidateCount = yearFiltered.filter(record => frontendVisibleYear(record, "doaj") > 0).length;
+    }
     afterYearCount += yearFilterOutcomes.in_range_records;
     belowMinYearFiltered += yearFilterOutcomes.below_min_year_records_filtered;
     futureYearFiltered += yearFilterOutcomes.future_year_records_filtered;
@@ -903,11 +967,16 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     records.splice(0, records.length, ...deduped.records.slice(0, PAGE_SIZE));
     duplicateCount += deduped.duplicate_count;
     hasMore = providerTotal > page * PAGE_SIZE && rows.length > 0;
+    if (page === 1) firstPageHasMore = hasMore;
     if (!hasMore || records.length >= PAGE_SIZE) break;
     page += 1;
   }
   return {
     records: records.slice(0, PAGE_SIZE),
+    first_page_records: firstPageRecords,
+    first_page_year_candidate_count: firstPageYearCandidateCount,
+    first_page_has_more: firstPageHasMore,
+    pagination_error: paginationError || null,
     candidate_count_received: rawCount,
     candidate_count_after_year_filter: afterYearCount,
     unique_candidate_count: records.length,
@@ -1051,6 +1120,7 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
   }
 
   const records = fetchResult.records;
+  const paginationIncomplete = fetchResult.pagination_cap_reached === true || Boolean(fetchResult.pagination_error);
   const positiveMatches = matchResults(eligible, records, source);
   const boundaryMatches = matchResults(boundary, records, source);
   const matched = new Set(positiveMatches.matched_reference_ids);
@@ -1065,13 +1135,13 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     query_type: queryType,
     sort_mode: sortMode,
     query,
-    status: fetchResult.pagination_cap_reached ? "incomplete" : "completed",
+    status: paginationIncomplete ? "incomplete" : "completed",
     eligible_positive_reference_ids: eligible.map(item => item.reference_id),
     eligible_positive_reference_count: eligible.length,
     retrieved_positive_reference_ids: [...matched],
-    not_retrieved_positive_reference_ids: fetchResult.pagination_cap_reached ? null : missing,
-    retrieved_positive_reference_count: fetchResult.pagination_cap_reached ? null : matched.size,
-    retrieval_rate_first_page: fetchResult.pagination_cap_reached || !eligible.length ? null : Number((matched.size / eligible.length).toFixed(4)),
+    not_retrieved_positive_reference_ids: paginationIncomplete ? null : missing,
+    retrieved_positive_reference_count: paginationIncomplete ? null : matched.size,
+    retrieval_rate_first_page: paginationIncomplete || !eligible.length ? null : Number((matched.size / eligible.length).toFixed(4)),
     boundary_probe_ids: boundary.map(item => item.reference_id),
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
@@ -1083,6 +1153,7 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     missing_or_unparseable_year_records_filtered: fetchResult.missing_or_unparseable_year_records_filtered ?? null,
     pages_fetched: fetchResult.pages_fetched ?? 1,
     pagination_cap_reached: fetchResult.pagination_cap_reached === true,
+    pagination_error: fetchResult.pagination_error || null,
     request_urls: fetchResult.request_urls || [fetchResult.request_url],
     first_page_candidates: records.map(record => summarizeCandidate(record, source)),
     candidate_count_received: fetchResult.candidate_count_received,
@@ -1129,6 +1200,62 @@ function matchCombinedGroupsToReferences(references, groups) {
   return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
 }
 
+export function assessCombinedFirstPageCompleteness(providerRows, sortMode, uniqueCandidateCount) {
+  const providerErrors = providerRows
+    .filter(row => row.error || !Array.isArray(row.fetchResult?.first_page_records))
+    .map(row => ({
+      source: row.source,
+      error: row.error || "first_page_response_unavailable"
+    }));
+
+  if (providerErrors.length) {
+    return {
+      status: "error",
+      reason: "one_or_more_initial_provider_requests_failed",
+      provider_errors: providerErrors,
+      incomplete_sources: []
+    };
+  }
+
+  const incompleteYearSources = sortMode === "year-desc"
+    ? providerRows
+        .filter(row =>
+          Number(row.fetchResult.first_page_year_candidate_count || 0) < PAGE_SIZE &&
+          row.fetchResult.first_page_has_more === true
+        )
+        .map(row => row.source)
+    : [];
+
+  if (incompleteYearSources.length) {
+    return {
+      status: "incomplete",
+      reason: "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more",
+      provider_errors: [],
+      incomplete_sources: incompleteYearSources
+    };
+  }
+
+  const moreSources = providerRows
+    .filter(row => row.fetchResult.first_page_has_more === true)
+    .map(row => row.source);
+
+  if (uniqueCandidateCount < PAGE_SIZE && moreSources.length) {
+    return {
+      status: "incomplete",
+      reason: "initial_cross_provider_deduplication_left_fewer_than_20_while_a_provider_reports_more",
+      provider_errors: [],
+      incomplete_sources: moreSources
+    };
+  }
+
+  return {
+    status: "completed",
+    reason: null,
+    provider_errors: [],
+    incomplete_sources: []
+  };
+}
+
 function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, sortMode, query, providerRows) {
   const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
   const eligible = eligiblePositiveReferencesAcrossSources(referenceSet, benchmarkCase.id);
@@ -1136,38 +1263,22 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     item.reference_role === "boundary_probe" &&
     SOURCES.some(source => item.source_presence?.[source] === "present")
   );
-  const providerErrors = providerRows
-    .filter(row => row.error)
-    .map(row => ({ source: row.source, error: row.error }));
-  const providerIncomplete = providerRows
-    .filter(row => row.fetchResult?.pagination_cap_reached)
-    .map(row => row.source);
-
   const entries = providerRows.flatMap(row => {
-    const candidates = row.fetchResult?.combined_records || row.fetchResult?.records || [];
+    const candidates = row.fetchResult?.first_page_records || [];
     return candidates.map(record => ({ source: row.source, record }));
   });
   const merged = deduplicateAcrossProviders(entries);
   const orderedGroups = sortCombinedGroups(merged.groups, sortMode);
   const firstPageGroups = orderedGroups.slice(0, PAGE_SIZE);
-  const combinedHasMore = providerRows.some(row =>
-    row.source === "doaj" && sortMode === "year-desc"
-      ? false
-      : row.fetchResult?.has_more === true
-  );
-  const pageCouldBeFilled = firstPageGroups.length < PAGE_SIZE && combinedHasMore;
-
-  let status = "completed";
-  let notScoredReason = "";
-  if (providerErrors.length) {
-    status = "error";
-    notScoredReason = "one_or_more_provider_requests_failed";
-  } else if (providerIncomplete.length || pageCouldBeFilled) {
-    status = "incomplete";
-    notScoredReason = providerIncomplete.length
-      ? "provider_pagination_cap_reached"
-      : "combined_deduplication_left_fewer_than_20_while_provider_has_more";
-  }
+  const completeness = assessCombinedFirstPageCompleteness(providerRows, sortMode, merged.groups.length);
+  const providerErrors = completeness.provider_errors;
+  const providerIncomplete = completeness.incomplete_sources;
+  const providerFollowupPaginationErrors = providerRows
+    .filter(row => row.fetchResult?.pagination_error)
+    .map(row => ({ source: row.source, error: row.fetchResult.pagination_error }));
+  const combinedHasMore = providerRows.some(row => row.fetchResult?.first_page_has_more === true);
+  const status = completeness.status;
+  const notScoredReason = completeness.reason;
 
   const positiveMatches = matchCombinedGroupsToReferences(eligible, firstPageGroups);
   const boundaryMatches = matchCombinedGroupsToReferences(boundary, firstPageGroups);
@@ -1200,8 +1311,17 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     provider_incomplete_sources: providerIncomplete,
     provider_candidate_counts: Object.fromEntries(providerRows.map(row => [
       row.source,
-      row.fetchResult?.combined_records?.length ?? row.fetchResult?.records?.length ?? null
+      row.fetchResult?.first_page_records?.length ?? null
     ])),
+    provider_first_page_year_candidate_counts: Object.fromEntries(providerRows.map(row => [
+      row.source,
+      row.fetchResult?.first_page_year_candidate_count ?? null
+    ])),
+    provider_first_page_has_more: Object.fromEntries(providerRows.map(row => [
+      row.source,
+      row.fetchResult?.first_page_has_more ?? null
+    ])),
+    provider_followup_pagination_errors: providerFollowupPaginationErrors,
     candidate_count_before_cross_provider_deduplication: entries.length,
     unique_candidate_count_after_cross_provider_deduplication: merged.groups.length,
     cross_provider_duplicates_filtered: merged.duplicate_count,
@@ -1226,7 +1346,10 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
       };
     }),
     combined_has_more: combinedHasMore,
-    combined_first_page_complete: status === "completed"
+    combined_first_page_complete: status === "completed",
+    candidate_window_policy: sortMode === "year-desc"
+      ? "Initial provider pages only; rows are unscored if a provider has fewer than 20 year-valid candidates and reports more, because a later page could change the global year top 20."
+      : "Initial provider pages only; if fewer than 20 unique cross-provider records remain while a provider reports more, the row is unscored."
   };
 }
 
@@ -1318,7 +1441,7 @@ function toMarkdown(report) {
   lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
   lines.push("A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   lines.push("", "## Combined All-source results", "");
-  lines.push("The combined score reuses the same provider responses as the source-specific benchmark, applies cross-provider deduplication, and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. Rows marked error or incomplete are not scored.", "");
+  lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
   lines.push("| Case | Sort | Query | Eligible | Retrieved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |");
   lines.push("|---|---|---|---:|---:|---:|---:|---:|---|");
   for (const row of report.combined_results || []) {
@@ -1403,7 +1526,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.3.0",
+    schema_version: "1.4.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1427,10 +1550,11 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       display_page_size: PAGE_SIZE,
       source_selection_mode: "Provider-specific results are tested separately and the All-source mode is tested from the same provider responses, matching the initial source-page fetches of the frontend.",
       combined_all_mode_tested: true,
-      combined_all_mode_policy: "For a complete combined score, all four source requests must complete and the globally deduplicated initial candidate pool must contain at least 20 unique records. If it contains fewer than 20 while any provider reports more results, the combined row is incomplete and is not scored; the runner does not silently treat unrequested later pages as misses.",
+      combined_all_mode_policy: "Combined rows use only the first response page from each provider: 20 raw candidates for OpenAlex, PubMed, and Europe PMC; 20 for DOAJ relevance; and up to 100 for DOAJ year-desc. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored.",
       deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
       relevance_ranking_policy: "RRF score = sum(1 / (60 + provider_rank)) over all contributing sources. Provider rank is retained from the raw provider result position before future-year filtering and within-provider deduplication. RRF ties are broken by normalized title using the Indonesian locale, matching the frontend comparator.",
       year_tie_policy: "Year-descending ties preserve deterministic source enumeration order (OpenAlex, PubMed, Europe PMC, DOAJ) in this runner. Browser source responses are concurrent, so equal-year tie order can differ in a live session.",
+      combined_first_page_only: true,
       source_page_sizes: {
         openalex: PAGE_SIZE,
         pubmed: PAGE_SIZE,
