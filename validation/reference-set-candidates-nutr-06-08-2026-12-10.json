@@ -68,7 +68,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-06-C02",
@@ -100,7 +112,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-06-C03",
@@ -132,7 +156,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-06-C04",
@@ -164,7 +200,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-06-C05",
@@ -196,7 +244,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-07-C01",
@@ -228,7 +288,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-07-C02",
@@ -260,7 +332,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-07-C03",
@@ -292,7 +376,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-07-C04",
@@ -324,7 +420,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-07-C05",
@@ -356,7 +464,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-08-C01",
@@ -388,7 +508,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-08-C02",
@@ -420,7 +552,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-08-C03",
@@ -459,7 +603,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-08-C04",
@@ -491,7 +647,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     },
     {
       "reference_id": "NUTR-08-C05",
@@ -523,7 +691,19 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "source_presence": {
+        "openalex": "not_assessed",
+        "pubmed": "not_assessed",
+        "europepmc": "not_assessed",
+        "doaj": "not_assessed"
+      },
+      "source_presence_checked_at": {
+        "openalex": null,
+        "pubmed": null,
+        "europepmc": null,
+        "doaj": null
+      }
     }
   ]
 }
