@@ -578,7 +578,7 @@ test("frontend fallback identity merges count a provider's first unique year can
     "utf8"
   );
   const fallbackBlock = frontendSource.match(
-    /if \(fallbackMatches\.size === 1\) \{([\\s\\S]*?)\\n    \}/
+    /if \(fallbackMatches\.size === 1\) \{([\s\S]*?)\n    \}/
   )?.[1];
 
   assert.ok(fallbackBlock, "frontend fallback-merge branch must exist");
