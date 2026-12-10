@@ -1560,8 +1560,8 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       year_from: MIN_YEAR,
       year_to: CURRENT_YEAR,
       sort_modes: {
-        "year-desc": "The first response page from each selected source is globally deduplicated and sorted by publication year; DOAJ contributes its initial 100-candidate window.",
-        relevance: "The first response page from each selected source is globally deduplicated and ranked with the frontend Reciprocal Rank Fusion formula, then the first 20 are selected."
+        "year-desc": "Use the first response page from each source, deduplicate globally, then select the newest 20. DOAJ contributes up to 100 candidates sorted locally by year.",
+        relevance: "Use only each source's first response page, deduplicate globally, then rank with the frontend Reciprocal Rank Fusion formula and select the first 20."
       },
       exact_phrase: false,
       open_access_only: false,
