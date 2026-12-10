@@ -240,3 +240,40 @@ test("NUTR-09 to NUTR-11 provider audit shares the serialized provider-audit gro
   assert.match(existingWorkflow, /group: known-item-presence-audit/);
   assert.match(workflow, /reference-set-candidates-nutr-09-11-2026-12-10\.json/);
 });
+
+test("prefilled NUTR-09 to NUTR-11 adjudication CSV has 56 aligned columns and all candidates", () => {
+  const csv = readFileSync(
+    new URL("../validation/reference-candidate-adjudication-nutr09-11-2026-12-10.csv", import.meta.url),
+    "utf8"
+  );
+  const rows = parseCsvRows(csv);
+  const headers = rows[0];
+  assert.equal(headers.length, 56);
+  assert.equal(new Set(headers).size, headers.length);
+  assert.equal(rows.length, 16);
+
+  for (const [index, row] of rows.slice(1).entries()) {
+    assert.equal(row.length, headers.length, "row " + (index + 2) + " has misaligned fields");
+  }
+
+  const byId = new Map(headers.map((header, index) => [header, index]));
+  const csvIds = rows.slice(1).map(row => row[byId.get("reference_id")]);
+  assert.deepEqual(new Set(csvIds), new Set(candidates0911.articles.map(item => item.reference_id)));
+  assert.equal(new Set(csvIds).size, 15);
+
+  for (const row of rows.slice(1)) {
+    for (const field of ["reviewer1_decision", "reviewer2_decision", "final_decision"]) {
+      assert.equal(row[byId.get(field)], "pending");
+    }
+    for (const field of ["openalex_presence", "pubmed_presence", "europepmc_presence", "doaj_presence"]) {
+      assert.equal(row[byId.get(field)], "not_assessed");
+    }
+  }
+
+  const lookAheadRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-10-C01");
+  assert.match(lookAheadRow[byId.get("retraction_or_correction_status")], /publisher_correction_or_update/);
+  const esmoRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-11-C02");
+  assert.match(esmoRow[byId.get("retraction_or_correction_status")], /36567081/);
+  const epaRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-11-C05");
+  assert.match(epaRow[byId.get("notes")], /primary endpoint/);
+});
