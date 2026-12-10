@@ -116,12 +116,20 @@ export function classifyPubMed(reference, httpStatus, payload) {
   }
   const record = result[uid];
   const returnedUids = result.uids;
+  const exactUidReturned = returnedUids.some(value => digitsFromPmid(value) === uid);
 
-  if (!record || !returnedUids.some(value => digitsFromPmid(value) === uid)) {
-    return response("absent", "PubMed ESummary returned a valid result with no record for the exact PMID.", {
+  if (!exactUidReturned) {
+    return response("absent", "PubMed ESummary returned a valid result that does not contain the exact PMID.", {
       matched_by: "PMID",
       requested_pmid: uid,
       returned_uids: returnedUids
+    });
+  }
+  if (!record) {
+    return response("uncertain", "PubMed ESummary listed the requested PMID but omitted its detail record.", {
+      requested_pmid: uid,
+      returned_uids: returnedUids,
+      detail_record_missing: true
     });
   }
 
