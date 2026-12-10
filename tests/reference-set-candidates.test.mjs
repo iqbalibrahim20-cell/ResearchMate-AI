@@ -53,6 +53,9 @@ test("linked KDOQI erratum and ahead-of-print/year discrepancy remain explicitly
   const kdoqi = candidates.articles.find(item => item.reference_id === "NUTR-08-C03");
   const sarcopeniaGuideline = candidates.articles.find(item => item.reference_id === "NUTR-07-C05");
   assert.equal(kdoqi.linked_corrections_or_retractions[0].pmid, "33229127");
-  assert.match(sarcopeniaGuideline.publication_date, /publisher first-online date/);
+  assert.match(sarcopeniaGuideline.publication_date, /Wiley first published/);
+  assert.equal(sarcopeniaGuideline.title, "Nutritional Management Guidelines for Sarcopenia and Frailty 2025");
+  assert.match(sarcopeniaGuideline.provider_title_variants.pubmed_and_europepmc, /Guest Editor: Masafumi Kuzuya/);
+  assert.match(sarcopeniaGuideline.publisher_record_url, /onlinelibrary.wiley.com/);
   assert.match(sarcopeniaGuideline.scope_limitations, /issue year/);
 });
