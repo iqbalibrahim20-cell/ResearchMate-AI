@@ -82,6 +82,20 @@ Catatan khusus:
 - NUTR-11-C02 ESMO cachexia guideline memiliki PubMed ErratumIn link yang judulnya tampak mengarah pada artikel framework ESMO lain; reviewer harus memeriksa isi correction record, bukan mengasumsikan link tersebut pasti mengubah guideline.
 - NUTR-11-C05 adalah single-arm phase II EPA-enriched ONS study; primary endpoint tidak tercapai dan adherence rendah; tidak bisa menyimpulkan kausalitas atau efficacy dibanding usual care.
 
+
+## Batch kandidat independen NUTR-12 sampai NUTR-14
+
+File `reference-set-candidates-nutr-12-14-2026-12-10.json` berisi 15 calon artikel (lima untuk masing-masing NUTR-12, NUTR-13, dan NUTR-14). Gunakan [ringkasan reviewer](reference-candidate-review-nutr12-14-2026-12-10.md) untuk menilai relevansi, desain, outcome, batasan dan isu integritas, serta [lembar adjudikasi CSV](reference-candidate-adjudication-nutr12-14-2026-12-10.csv) untuk keputusan Reviewer 1 dan Reviewer 2. Seluruh keputusan masih `pending`; semua provider masih `not_assessed`. Kandidat belum masuk active reference set v1.0.2 dan tidak boleh dipakai untuk scoring sebelum adjudikasi final.
+
+Audit keberadaan provider akan dijalankan melalui workflow `Proposed reference candidate provider presence audit NUTR-12 to NUTR-14` setelah batch masuk ke `main`. Untuk WHO guideline NUTR-12-C01, DOI tidak tersedia; karena itu, DOAJ exact-DOI lookup tidak dapat menetapkan presence/absence dan statusnya harus tetap `uncertain` atau `not_assessed` setelah pemeriksaan, bukan `absent`. Audit exact PMID pada provider lain tidak menggantikan pemeriksaan manual atas identitas dan relevansi.
+
+Catatan klinis dan metodologis yang harus dipertahankan saat adjudikasi:
+- NUTR-12 membedakan feeding-practice outcomes dari LAZ/stunting. Cluster trial Ethiopia mempunyai empat co-primary outcomes tanpa multiplicity adjustment; temuan stunting bersifat suggestive, bukan confirmatory. Companion report dari trial NCT05871346 tidak boleh dihitung sebagai RCT independen kedua.
+- NUTR-13 membedakan vitamin D versus placebo dari regimen dosis tinggi versus dosis rendah, serta pencegahan pada kehamilan umum dari suplementasi adjuvan pada perempuan yang sudah didiagnosis GDM. Periksa overlap trial antar-review.
+- NUTR-14 membedakan surrogate (CAP, ALT, LSM) dari fibrosis progression dan hard clinical outcomes. RCT Co-Co-Nut memiliki desain alokasi yang perlu diperiksa terhadap protokol/registrasi dan comparability antar-kelompok.
+
+**Status batch:** longlist independen untuk adjudikasi, bukan kumpulan positive references final. Tidak ada kandidat yang otomatis ditambahkan ke active reference set atau denominator retrieval.
+
 ## Status reference set terbaru
 
 Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Snapshot re-audit awal (10 Desember 2026) mencatat seluruh 20 rekaman present di PubMed/OpenAlex/Europe PMC, serta 4 present dan 16 absent pada indeks artikel DOAJ; satu item adalah boundary probe dan bukan referensi positif.
