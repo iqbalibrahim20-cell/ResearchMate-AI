@@ -110,6 +110,20 @@ Catatan reviewer:
 
 **Status:** longlist untuk adjudikasi, bukan positive references final. Tidak ada kandidat otomatis ditambahkan ke active reference set atau denominator retrieval.
 
+
+## Batch kandidat independen CLIN-18 sampai CLIN-20
+
+File `reference-set-candidates-clin-18-20-2026-12-10.json` berisi 15 kandidat; baca [ringkasan reviewer](reference-candidate-review-clin18-20-2026-12-10.md) dan isi [CSV adjudikasi 56 kolom](reference-candidate-adjudication-clin18-20-2026-12-10.csv). Semua keputusan masih `pending`, status provider `not_assessed`, dan batch tidak mengubah active reference set v1.0.2.
+
+Audit provider akan dijalankan oleh workflow `Proposed reference candidate provider presence audit CLIN-18 to CLIN-20` setelah merge. Keberadaan index tidak membuktikan relevansi klinis atau retrieval success.
+
+Catatan reviewer:
+- **CLIN-18:** bedakan sepsis dari mixed shock; EN versus PN dari dosis kalori/protein; stable from unstable shock. NUTRIREA-2 dan NUTRIREA-3 menjawab pertanyaan berbeda. Meta-analisis 2024/2026 dapat berbagi RCT primer, jadi buat overlap map.
+- **CLIN-19:** bedakan stable COPD dengan exacerbation, malnutrition dengan sarcopenia, COPD-only versus mixed pulmonary rehabilitation cohorts, dan formula ONS versus individualized counselling/adherence. Meta-analisis supplement dapat overlap RCT primer.
+- **CLIN-20:** pisahkan sleeve, RYGB, OAGB, band dan BPD/DS; preoperative repletion versus lifelong postoperative monitoring; perhatikan baseline, adherence, inflammation dan missing biochemical data.
+
+**Status:** 15 longlist candidates untuk adjudication, bukan positive references final.
+
 ## Status reference set terbaru
 
 Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Snapshot re-audit awal (10 Desember 2026) mencatat seluruh 20 rekaman present di PubMed/OpenAlex/Europe PMC, serta 4 present dan 16 absent pada indeks artikel DOAJ; satu item adalah boundary probe dan bukan referensi positif.
