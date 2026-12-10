@@ -63,6 +63,16 @@ Runner retrieval saat ini menguji setiap provider secara terpisah, setara dengan
 
 Untuk menyamakan jendela hasil single-provider dengan aplikasi, runner menggunakan identity keys DOI, PMID, PMCID, dan OpenAlex Work ID, lalu fallback judul+tahun+penulis pertama atau judul+tahun+jurnal ketika penulis tidak tersedia. Bila identifier kuat yang sama-sama tersedia saling bertentangan, rekaman tidak digabung otomatis. Artifact menyimpan DOI, PMID, PMCID, OpenAlex ID, judul, tahun, penulis, jurnal, dan tautan rekaman untuk pemeriksaan reviewer.
 
+### Benchmark gabungan Semua sumber
+
+Run retrieval pilot juga membentuk 20 baris benchmark gabungan (lima kasus × broad/focused × dua sort) dari respons empat provider yang sama pada pengujian provider-spesifik. Tidak ada panggilan provider kedua untuk baris gabungan. Setiap kandidat diberi posisi peringkat mentah provider sebelum filter tahun dan deduplikasi lokal agar skor RRF dapat direkonstruksi.
+
+Untuk mode relevance, kandidat digabung lintas sumber menggunakan identitas kuat DOI, PMID, PMCID, dan OpenAlex Work ID; fallback memerlukan judul+tahun+penulis pertama atau judul+tahun+jurnal. Konflik identifier kuat dan kunci ambigu mencegah penggabungan. Artikel yang sama dari beberapa provider dihitung sebagai satu kandidat dan memperoleh skor RRF `sum(1 / (60 + rank_provider))`. Jika skor RRF sama, judul ternormalisasi digunakan sebagai tie-breaker sesuai comparator frontend.
+
+Untuk mode year-desc, kandidat unik dari sumber-sumber digabung lalu diurutkan menurut tahun publikasi terbaru. Pada tahun yang sama, runner mempertahankan urutan deterministik provider OpenAlex, PubMed, Europe PMC, lalu DOAJ; urutan tie pada sesi browser dapat berbeda karena respons sumber tiba secara paralel.
+
+Skor combined hanya tersedia bila keempat provider selesai dan kumpulan unik awal cukup untuk mengisi 20 artikel. Jika setelah deduplikasi lintas provider masih kurang dari 20 sementara ada provider yang menyatakan memiliki halaman berikutnya, baris ditandai `incomplete` dan tidak diberi retrieval rate. Ini menghindari penghitungan halaman berikutnya yang belum diambil sebagai miss. Pengujian ini meniru halaman awal All-source dari respons awal; bukan exhaustive search dan tidak menilai relevansi kandidat.
+
 ## Ruang lingkup
 
 Hasil validasi hanya berlaku untuk benchmark, tanggal, build, konfigurasi, dan sumber yang benar-benar diuji. Hasil tidak membuktikan recall absolut, kelengkapan seluruh literatur, mutu metodologi artikel, atau validitas kesimpulan klinis.
