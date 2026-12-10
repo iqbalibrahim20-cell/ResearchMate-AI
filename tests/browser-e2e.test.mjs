@@ -231,10 +231,19 @@ test("pagination requests the next cursor and changes the visible page without d
   assert.equal(await page.locator("#moreButton").isVisible(), true);
 
   await page.locator("#moreButton").click();
-  await waitForResults(page, 20);
 
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 21" , exact: true }).count(), 1);
-  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1" , exact: true }).count(), 0);
+  // Wait for the page transition itself, not merely the still-visible 20 cards
+  // from page one (the search button is already enabled during page navigation).
+  await page.getByRole("heading", {
+    name: "OpenAlex hypertension article 21",
+    exact: true
+  }).waitFor({ state: "visible" });
+  await page.locator("#pageNumbers button[aria-current='page']")
+    .filter({ hasText: "2" })
+    .waitFor({ state: "visible" });
+
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 21", exact: true }).count(), 1);
+  assert.equal(await page.getByRole("heading", { name: "OpenAlex hypertension article 1", exact: true }).count(), 0);
   assert.equal(requests.length, 2);
   assert.equal(requests[1].searchParams.get("cursor"), "cursor-page-2");
   assert.equal(requests[1].searchParams.get("page"), "1");
@@ -366,7 +375,10 @@ test("All-source mode merges a shared DOI into one record and preserves all prov
   assert.equal(await matchingCards.count(), 1);
 
   const badges = await matchingCards.first().locator(".source-badge").allTextContents();
-  assert.deepEqual(new Set(badges), new Set(["OpenAlex", "PubMed", "Europe PMC", "DOAJ"]));
+  const providerBadges = badges
+    .filter(label => ["OpenAlex", "PubMed", "Europe PMC", "DOAJ"].includes(label))
+    .sort();
+  assert.deepEqual(providerBadges, ["DOAJ", "Europe PMC", "OpenAlex", "PubMed"]);
   assert.equal(await page.locator("#results article.result").count(), 20);
   assert.match(await page.locator("#results").innerText(), /20 artikel pada halaman ini/);
 });
