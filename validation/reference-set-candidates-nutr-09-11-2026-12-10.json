@@ -562,7 +562,17 @@
       "reviewer1_decision": "pending",
       "reviewer2_decision": "pending",
       "final_decision": "pending",
-      "reviewer_notes": ""
+      "reviewer_notes": "",
+      "linked_corrections_or_retractions": [
+        {
+          "type": "pubmed_erratumin_link_requires_scope_review",
+          "pmid": "36567081",
+          "doi": "10.1016/j.esmoop.2022.100614",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/36567081/",
+          "note": "PubMed links this item as ErratumIn; the erratum title appears to reference a different ESMO cachexia-framework article. Reviewer must inspect the linked record and determine whether this guideline itself is affected."
+        }
+      ],
+      "integrity_review_status": "erratum_link_identified_scope_review_pending"
     },
     {
       "reference_id": "NUTR-11-C03",
