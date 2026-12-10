@@ -438,6 +438,31 @@ test("matching DOI with a conflicting PMID is not accepted as the same record", 
   assert.equal(result.reason, "strong_identifier_conflict");
 });
 
+test("a record with conflicting DOI values cannot produce a false positive hit", () => {
+  const result = matchReferenceToRecord(reference, {
+    doi: "10.1016/j.jand.2019.04.002",
+    articleids: [
+      { idtype: "doi", value: "10.9999/different.record" }
+    ]
+  }, "pubmed");
+
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "intra_record_identifier_conflict");
+  assert.deepEqual(result.conflicting_fields, ["doi"]);
+});
+
+test("equivalent DOI representations inside one record do not create a conflict", () => {
+  const result = matchReferenceToRecord(reference, {
+    doi: "https://doi.org/10.1016/j.jand.2019.04.002",
+    articleids: [
+      { idtype: "doi", value: "10.1016/j.jand.2019.04.002" }
+    ]
+  }, "pubmed");
+
+  assert.equal(result.matched, true);
+  assert.equal(result.reason, "exact_doi");
+});
+
 test("unrelated records with different identifiers are not identity conflicts", () => {
   const result = matchReferenceToRecord(reference, {
     pmid: "99999999",
@@ -674,7 +699,7 @@ test("combined results use only first_page_records and never provider-paginated 
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
   assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
   assert.match(runnerSource, /combined_first_page_only: true/);
-  assert.match(runnerSource, /schema_version: "1\.4\.0"/);
+  assert.match(runnerSource, /schema_version: "1\.5\.0"/);
 });
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
