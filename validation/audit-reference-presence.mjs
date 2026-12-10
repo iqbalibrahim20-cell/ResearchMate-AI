@@ -159,7 +159,7 @@ export function classifyPubMed(reference, httpStatus, payload) {
         ? "PubMed returned the exact PMID and DOI; its title field includes additional bibliographic notes and is retained as a title variant."
         : "PubMed returned the exact PMID with a concordant title and no contradictory DOI.",
       {
-        matched_by: exactDoiMatch ? "PMID + DOI" : "PMID",
+        matched_by: matchingTitle ? "PMID" : (exactDoiMatch ? "PMID + DOI" : "PMID"),
         returned_pmid: uid,
         returned_doi: returnedDoi,
         returned_title: returnedTitle,
