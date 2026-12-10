@@ -31,7 +31,7 @@ Jalankan setiap varian pada setiap sumber secara terpisah, lalu pada mode gabung
 
 ### Cakupan runner otomatis saat ini
 
-Workflow known-item retrieval yang ada menjalankan setiap provider secara terpisah, setara dengan memilih satu provider saja pada antarmuka. Hasilnya mengukur jendela 20 artikel unik pertama per provider; ini bukan simulasi halaman gabungan 20 artikel ketika pengguna memilih Semua sumber. Pengujian gabungan (termasuk pengurutan RRF dan deduplikasi lintas provider) tetap merupakan tahap terpisah dan belum tercakup pada retrieval pilot saat ini.
+Workflow known-item retrieval menjalankan baris provider-specific dan benchmark gabungan Semua sumber secara terpisah. Baris gabungan dibentuk dari respons awal empat provider yang sama, lalu menerapkan deduplikasi identitas lintas provider dan pemilihan halaman pertama menurut sort yang digunakan. Untuk relevance, digunakan Reciprocal Rank Fusion (RRF). Baris error atau incomplete tidak diberi retrieval score.
 
 ### Aturan konsistensi
 
@@ -141,6 +141,14 @@ Tampilkan sekurang-kurangnya:
 - contoh kegagalan yang penting, bukan hanya rata-rata.
 
 Jangan menggabungkan semua metrik menjadi satu skor tunggal sebelum bobot dan ambang keberhasilan ditentukan secara tertulis. Tampilkan angka per sumber karena jumlah dan relevansi hasil dapat berbeda akibat indeks, field, thesaurus, filter, serta aturan query masing-masing database.
+
+### Uji mode Semua sumber
+
+Mode gabungan harus diuji terpisah dari setiap provider tunggal. Gabungkan respons awal OpenAlex, PubMed, Europe PMC, dan DOAJ, lalu terapkan kunci deduplikasi frontend (DOI, PMID, PMCID, OpenAlex Work ID, dan fallback judul+tahun+penulis pertama atau jurnal yang konservatif). Jangan menggabungkan rekaman ketika identifier kuat yang sama-sama tersedia saling bertentangan.
+
+Untuk pengurutan relevance, hitung Reciprocal Rank Fusion dari posisi rekaman pada setiap provider: jumlahkan `1 / (60 + rank_provider)` untuk setiap sumber yang menyumbang rekaman tersebut. Pertahankan posisi mentah provider sebelum filter tahun/deduplikasi. Untuk year-desc, urutkan kandidat unik berdasarkan tahun publikasi menurun. Catat kebijakan tie-breaker dan ketidakpastian urutan tie akibat respons sumber paralel.
+
+Jika setelah deduplikasi gabungan masih kurang dari 20 artikel dan provider menyatakan masih memiliki halaman berikutnya, hasil mode gabungan harus ditandai incomplete dan tidak boleh dihitung sebagai retrieval miss. Mode gabungan yang lengkap harus diuji dengan query, filter, dan parameter yang sama untuk semua provider.
 
 ## 7. Kriteria pilot dan keputusan rilis
 

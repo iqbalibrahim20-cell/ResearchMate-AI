@@ -580,6 +580,141 @@ export function deduplicateSourceRecords(records, source) {
   return { records: output, duplicate_count: duplicateCount };
 }
 
+export function reciprocalRankFusionScore(sourceRanks) {
+  return Object.values(sourceRanks || {}).reduce((total, value) => {
+    const rank = Number(value);
+    return Number.isSafeInteger(rank) && rank > 0
+      ? total + 1 / (60 + rank)
+      : total;
+  }, 0);
+}
+
+export function deduplicateAcrossProviders(entries) {
+  const groups = [];
+  const profiles = [];
+  const identityIndex = new Map();
+  const ambiguousKeys = new Set();
+  let duplicateCount = 0;
+
+  for (const entry of entries) {
+    const source = String(entry?.source || "");
+    const record = entry?.record;
+    if (!SOURCES.includes(source) || !record || typeof record !== "object") continue;
+
+    const profile = candidateIdentityProfile(record, source);
+    const strongMatches = matchingRecordIndexes(profile.strongKeys, identityIndex, ambiguousKeys);
+    const ambiguousStrongKeys = profile.strongKeys.some(key => ambiguousKeys.has(key));
+
+    if (strongMatches.size > 1) {
+      const nextIndex = groups.length;
+      groups.push({ members: [entry] });
+      profiles.push(profile);
+      registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+      continue;
+    }
+
+    if (strongMatches.size === 1) {
+      const existingIndex = [...strongMatches][0];
+      const existingProfile = profiles[existingIndex];
+      if (conflictingIdentityFields(existingProfile, profile).length === 0) {
+        mergeIdentityProfiles(existingProfile, profile);
+        groups[existingIndex].members.push(entry);
+        registerIdentityProfile(existingProfile, existingIndex, identityIndex, ambiguousKeys);
+        duplicateCount += 1;
+        continue;
+      }
+      const nextIndex = groups.length;
+      groups.push({ members: [entry] });
+      profiles.push(profile);
+      registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+      continue;
+    }
+
+    if (ambiguousStrongKeys) {
+      const nextIndex = groups.length;
+      groups.push({ members: [entry] });
+      profiles.push(profile);
+      registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+      continue;
+    }
+
+    const fallbackMatches = matchingRecordIndexes(profile.fallbackKeys, identityIndex, ambiguousKeys);
+    if (fallbackMatches.size === 1) {
+      const existingIndex = [...fallbackMatches][0];
+      const existingProfile = profiles[existingIndex];
+      if (conflictingIdentityFields(existingProfile, profile).length === 0) {
+        mergeIdentityProfiles(existingProfile, profile);
+        groups[existingIndex].members.push(entry);
+        registerIdentityProfile(existingProfile, existingIndex, identityIndex, ambiguousKeys);
+        duplicateCount += 1;
+        continue;
+      }
+    }
+
+    const nextIndex = groups.length;
+    groups.push({ members: [entry] });
+    profiles.push(profile);
+    registerIdentityProfile(profile, nextIndex, identityIndex, ambiguousKeys);
+  }
+
+  const enrichedGroups = groups.map((group, index) => {
+    const profile = profiles[index];
+    const sourceRanks = {};
+    const sources = [];
+
+    for (const member of group.members) {
+      if (!sources.includes(member.source)) sources.push(member.source);
+      const rank = Number(member.record?.__researchmate_source_rank);
+      if (!Number.isSafeInteger(rank) || rank < 1) continue;
+      const current = sourceRanks[member.source];
+      sourceRanks[member.source] =
+        Number.isSafeInteger(current) && current > 0
+          ? Math.min(current, rank)
+          : rank;
+    }
+
+    const primary = group.members[0];
+    return {
+      members: group.members,
+      sources,
+      source_ranks: sourceRanks,
+      reciprocal_rank_fusion_score: reciprocalRankFusionScore(sourceRanks),
+      identity: {
+        doi: profile.selected.doi,
+        pmid: profile.selected.pmid,
+        pmcid: profile.selected.pmcid,
+        openalex_id: profile.selected.openAlexId
+      },
+      identity_conflicts: [...profile.conflictedFields],
+      title: candidateTitle(primary.record, primary.source),
+      year: candidateYear(primary.record, primary.source)
+    };
+  });
+
+  return { groups: enrichedGroups, duplicate_count: duplicateCount };
+}
+
+export function sortCombinedGroups(groups, sortMode = "relevance") {
+  return [...groups].sort((left, right) => {
+    if (sortMode === "year-desc") {
+      const leftYear = Number(left.year) || 0;
+      const rightYear = Number(right.year) || 0;
+      if (!leftYear && rightYear) return 1;
+      if (leftYear && !rightYear) return -1;
+      return rightYear - leftYear;
+    }
+
+    const scoreDifference =
+      reciprocalRankFusionScore(right.source_ranks) -
+      reciprocalRankFusionScore(left.source_ranks);
+    if (scoreDifference !== 0) return scoreDifference;
+    return normalizeIdentityTitle(left.title).localeCompare(
+      normalizeIdentityTitle(right.title),
+      "id"
+    );
+  });
+}
+
 async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
   const records = [];
   const requestUrls = [];
@@ -597,9 +732,14 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
     const payload = await fetchJSON(url, source === "openalex" ? "ResearchMate Worker / OpenAlex" : "ResearchMate Worker / PubMed");
     if (!Array.isArray(payload.results)) throw new Error("ResearchMate Worker returned no results array for " + source + ".");
     const raw = payload.results;
+    const sourceOffset = rawCount;
     rawCount += raw.length;
     if (payload.meta?.count !== undefined) providerTotal = payload.meta.count;
-    const visible = filterFutureYearRecords(raw, source, CURRENT_YEAR);
+    const rankedRaw = raw.map((record, index) => ({
+      ...record,
+      __researchmate_source_rank: sourceOffset + index + 1
+    }));
+    const visible = filterFutureYearRecords(rankedRaw, source, CURRENT_YEAR);
     futureYearFiltered += raw.length - visible.length;
     const combined = [...records, ...visible];
     const deduped = deduplicateSourceRecords(combined, source);
@@ -650,9 +790,14 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     requestUrls.push(url.toString());
     const payload = await fetchJSON(url.toString(), "Europe PMC");
     const rows = asArray(payload?.resultList?.result);
+    const sourceOffset = rawCount;
     rawCount += rows.length;
     providerTotal = Number(payload?.hitCount ?? 0);
-    const visible = filterFutureYearRecords(rows, "europepmc", CURRENT_YEAR);
+    const rankedRows = rows.map((record, index) => ({
+      ...record,
+      __researchmate_source_rank: sourceOffset + index + 1
+    }));
+    const visible = filterFutureYearRecords(rankedRows, "europepmc", CURRENT_YEAR);
     futureYearFiltered += rows.length - visible.length;
     const combined = [...allRecords, ...visible];
     const deduped = deduplicateSourceRecords(combined, "europepmc");
@@ -690,7 +835,11 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     url.searchParams.set("pageSize", String(DOAJ_CANDIDATE_WINDOW));
     requestUrls.push(url.toString());
     const payload = await fetchJSON(url.toString(), "DOAJ");
-    const candidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
+    const rawCandidates = asArray(payload?.results).slice(0, DOAJ_CANDIDATE_WINDOW);
+    const candidates = rawCandidates.map((record, index) => ({
+      ...record,
+      __researchmate_source_rank: index + 1
+    }));
     const yearFilterOutcomes = countDoajYearFilterOutcomes(candidates, MIN_YEAR, CURRENT_YEAR);
     const yearFiltered = filterAndSortDoajCandidates(candidates, MIN_YEAR, CURRENT_YEAR);
     const deduped = deduplicateSourceRecords(yearFiltered, "doaj");
@@ -698,6 +847,7 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     const records = sortedUnique.slice(0, PAGE_SIZE);
     return {
       records,
+      combined_records: sortedUnique,
       candidate_count_received: candidates.length,
       candidate_count_after_year_filter: yearFilterOutcomes.in_range_records,
       unique_candidate_count: deduped.records.length,
@@ -735,10 +885,15 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     requestUrls.push(url.toString());
     const payload = await fetchJSON(url.toString(), "DOAJ");
     const rows = asArray(payload?.results);
+    const sourceOffset = rawCount;
     rawCount += rows.length;
     providerTotal = Number(payload?.total ?? payload?.totalResults ?? payload?.count ?? 0);
-    const yearFilterOutcomes = countDoajYearFilterOutcomes(rows, MIN_YEAR, CURRENT_YEAR);
-    const yearFiltered = filterDoajCandidatesByYear(rows, MIN_YEAR, CURRENT_YEAR);
+    const rankedRows = rows.map((record, index) => ({
+      ...record,
+      __researchmate_source_rank: sourceOffset + index + 1
+    }));
+    const yearFilterOutcomes = countDoajYearFilterOutcomes(rankedRows, MIN_YEAR, CURRENT_YEAR);
+    const yearFiltered = filterDoajCandidatesByYear(rankedRows, MIN_YEAR, CURRENT_YEAR);
     afterYearCount += yearFilterOutcomes.in_range_records;
     belowMinYearFiltered += yearFilterOutcomes.below_min_year_records_filtered;
     futureYearFiltered += yearFilterOutcomes.future_year_records_filtered;
@@ -819,6 +974,10 @@ function summarizeCandidate(record, source) {
     pmid: identifiers.pmid,
     pmcid: identifiers.pmcid,
     openalex_id: identifiers.openAlexId,
+    source_rank: Number.isSafeInteger(Number(record?.__researchmate_source_rank)) &&
+      Number(record.__researchmate_source_rank) > 0
+      ? Number(record.__researchmate_source_rank)
+      : null,
     record_url: candidateRecordUrl(record, source, identifiers)
   };
 }
@@ -935,6 +1094,171 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
   };
 }
 
+function eligiblePositiveReferencesAcrossSources(referenceSet, caseId) {
+  return referenceSet.articles.filter(article =>
+    article.case_id === caseId &&
+    article.reference_role === "positive_reference" &&
+    SOURCES.some(source => article.source_presence?.[source] === "present")
+  );
+}
+
+function matchCombinedGroupsToReferences(references, groups) {
+  const matched = new Set();
+  const conflicts = [];
+
+  for (const group of groups) {
+    for (const reference of references) {
+      for (const member of group.members) {
+        const result = matchReferenceToRecord(reference, member.record, member.source);
+        if (result.matched) {
+          matched.add(reference.reference_id);
+          break;
+        }
+        if (result.reason === "strong_identifier_conflict") {
+          conflicts.push({
+            reference_id: reference.reference_id,
+            source: member.source,
+            expected: result.expected,
+            actual: result.actual
+          });
+        }
+      }
+    }
+  }
+
+  return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
+}
+
+function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, sortMode, query, providerRows) {
+  const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
+  const eligible = eligiblePositiveReferencesAcrossSources(referenceSet, benchmarkCase.id);
+  const boundary = caseReferences.filter(item =>
+    item.reference_role === "boundary_probe" &&
+    SOURCES.some(source => item.source_presence?.[source] === "present")
+  );
+  const providerErrors = providerRows
+    .filter(row => row.error)
+    .map(row => ({ source: row.source, error: row.error }));
+  const providerIncomplete = providerRows
+    .filter(row => row.fetchResult?.pagination_cap_reached)
+    .map(row => row.source);
+
+  const entries = providerRows.flatMap(row => {
+    const candidates = row.fetchResult?.combined_records || row.fetchResult?.records || [];
+    return candidates.map(record => ({ source: row.source, record }));
+  });
+  const merged = deduplicateAcrossProviders(entries);
+  const orderedGroups = sortCombinedGroups(merged.groups, sortMode);
+  const firstPageGroups = orderedGroups.slice(0, PAGE_SIZE);
+  const combinedHasMore = providerRows.some(row =>
+    row.source === "doaj" && sortMode === "year-desc"
+      ? false
+      : row.fetchResult?.has_more === true
+  );
+  const pageCouldBeFilled = firstPageGroups.length < PAGE_SIZE && combinedHasMore;
+
+  let status = "completed";
+  let notScoredReason = "";
+  if (providerErrors.length) {
+    status = "error";
+    notScoredReason = "one_or_more_provider_requests_failed";
+  } else if (providerIncomplete.length || pageCouldBeFilled) {
+    status = "incomplete";
+    notScoredReason = providerIncomplete.length
+      ? "provider_pagination_cap_reached"
+      : "combined_deduplication_left_fewer_than_20_while_provider_has_more";
+  }
+
+  const positiveMatches = matchCombinedGroupsToReferences(eligible, firstPageGroups);
+  const boundaryMatches = matchCombinedGroupsToReferences(boundary, firstPageGroups);
+  const matched = new Set(positiveMatches.matched_reference_ids);
+  const missing = eligible
+    .filter(item => !matched.has(item.reference_id))
+    .map(item => item.reference_id);
+
+  return {
+    case_id: benchmarkCase.id,
+    topic: benchmarkCase.topic,
+    source: "all",
+    query_type: queryType,
+    sort_mode: sortMode,
+    query,
+    status,
+    not_scored_reason: notScoredReason || null,
+    eligible_positive_reference_ids: eligible.map(item => item.reference_id),
+    eligible_positive_reference_count: eligible.length,
+    retrieved_positive_reference_ids: [...matched],
+    not_retrieved_positive_reference_ids: status === "completed" ? missing : null,
+    retrieved_positive_reference_count: status === "completed" ? matched.size : null,
+    retrieval_rate_first_page: status !== "completed" || !eligible.length
+      ? null
+      : Number((matched.size / eligible.length).toFixed(4)),
+    boundary_probe_ids: boundary.map(item => item.reference_id),
+    boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
+    identity_conflicts: positiveMatches.identity_conflicts,
+    provider_errors: providerErrors,
+    provider_incomplete_sources: providerIncomplete,
+    provider_candidate_counts: Object.fromEntries(providerRows.map(row => [
+      row.source,
+      row.fetchResult?.combined_records?.length ?? row.fetchResult?.records?.length ?? null
+    ])),
+    candidate_count_before_cross_provider_deduplication: entries.length,
+    unique_candidate_count_after_cross_provider_deduplication: merged.groups.length,
+    cross_provider_duplicates_filtered: merged.duplicate_count,
+    result_count_first_page: firstPageGroups.length,
+    first_page_candidates: firstPageGroups.map(group => {
+      const primary = group.members[0];
+      return {
+        title: group.title,
+        year: group.year,
+        doi: group.identity.doi,
+        pmid: group.identity.pmid,
+        pmcid: group.identity.pmcid,
+        openalex_id: group.identity.openalex_id,
+        sources: group.sources,
+        source_ranks: group.source_ranks,
+        reciprocal_rank_fusion_score: Number(group.reciprocal_rank_fusion_score.toFixed(8)),
+        contributing_records: group.members.map(member => ({
+          source: member.source,
+          ...summarizeCandidate(member.record, member.source)
+        })),
+        primary_record_source: primary.source
+      };
+    }),
+    combined_has_more: combinedHasMore,
+    combined_first_page_complete: status === "completed"
+  };
+}
+
+function aggregateCombinedSummary(results) {
+  const summary = {};
+  for (const sortMode of SORT_MODES) {
+    summary[sortMode] = {};
+    for (const queryType of QUERY_TYPES) {
+      const rows = results.filter(item => item.sort_mode === sortMode && item.query_type === queryType);
+      const eligibleIds = new Set(rows.flatMap(item => item.eligible_positive_reference_ids || []));
+      const retrievedIds = new Set(rows.flatMap(item => item.retrieved_positive_reference_ids || []));
+      const failedRows = rows.filter(item => item.status === "error");
+      const incompleteRows = rows.filter(item => item.status === "incomplete");
+      const eligibleCount = eligibleIds.size;
+      summary[sortMode][queryType] = {
+        cases_tested: rows.length,
+        cases_with_errors: failedRows.map(item => item.case_id),
+        cases_incomplete: incompleteRows.map(item => item.case_id),
+        eligible_positive_reference_count: eligibleCount,
+        retrieved_positive_reference_count: failedRows.length || incompleteRows.length ? null : retrievedIds.size,
+        not_retrieved_positive_reference_ids: failedRows.length || incompleteRows.length
+          ? null
+          : [...eligibleIds].filter(id => !retrievedIds.has(id)),
+        retrieval_rate_first_page: failedRows.length || incompleteRows.length || !eligibleCount
+          ? null
+          : Number((retrievedIds.size / eligibleCount).toFixed(4))
+      };
+    }
+  }
+  return summary;
+}
+
 function aggregateSummary(results) {
   const summary = {};
   for (const source of SOURCES) {
@@ -972,7 +1296,7 @@ function toMarkdown(report) {
     "Benchmark: " + report.benchmark_id,
     "Worker endpoint: " + report.worker_endpoint,
     "",
-    "This tests the first 20 unique results for each provider when that provider is selected alone in the frontend. It does not simulate the combined All-provider page, is not an exhaustive search, and does not evaluate relevance, risk of bias, or clinical evidence quality.",
+    "This tests provider-specific first pages and the combined All-source first page using the same initial provider responses. It is not an exhaustive search and does not evaluate reviewer relevance, risk of bias, or clinical evidence quality.",
     "",
     "| Provider | Sort mode | Query | Eligible positive refs | Retrieved | First-page retrieval | Query errors | Incomplete |",
     "|---|---|---|---:|---:|---:|---|---|"
@@ -993,12 +1317,23 @@ function toMarkdown(report) {
   }
   lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
   lines.push("A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
+  lines.push("", "## Combined All-source results", "");
+  lines.push("The combined score reuses the same provider responses as the source-specific benchmark, applies cross-provider deduplication, and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. Rows marked error or incomplete are not scored.", "");
+  lines.push("| Case | Sort | Query | Eligible | Retrieved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |");
+  lines.push("|---|---|---|---:|---:|---:|---:|---:|---|");
+  for (const row of report.combined_results || []) {
+    lines.push("| " + row.case_id + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + row.cross_provider_duplicates_filtered + " | " + row.unique_candidate_count_after_cross_provider_deduplication + " | " + row.status + " |");
+  }
   return lines.join("\n");
 }
 export async function runRetrievalBenchmark(referenceSet, benchmark) {
-  const selectedCases = benchmark.cases.filter(testCase => referenceSet.articles.some(item => item.case_id === testCase.id));
+  const selectedCases = benchmark.cases.filter(testCase =>
+    referenceSet.articles.some(item => item.case_id === testCase.id)
+  );
   const results = [];
+  const providerFetchResults = [];
   const delayMs = { openalex: 300, pubmed: 650, europepmc: 500, doaj: 650 };
+
   for (const source of SOURCES) {
     for (const sortMode of SORT_MODES) {
       for (const benchmarkCase of selectedCases) {
@@ -1012,14 +1347,63 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
           } catch (caught) {
             error = String(caught?.message || caught);
           }
-          results.push(summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, sortMode, query, fetchResult, error));
+          providerFetchResults.push({
+            case_id: benchmarkCase.id,
+            source,
+            query_type: queryType,
+            sort_mode: sortMode,
+            query,
+            fetchResult,
+            error
+          });
+          results.push(
+            summarizeQueryResult(
+              referenceSet,
+              benchmarkCase,
+              source,
+              queryType,
+              sortMode,
+              query,
+              fetchResult,
+              error
+            )
+          );
           await sleep(delayMs[source]);
         }
       }
     }
   }
+
+  const combinedResults = [];
+  for (const sortMode of SORT_MODES) {
+    for (const benchmarkCase of selectedCases) {
+      for (const queryType of QUERY_TYPES) {
+        const query = benchmarkCase[queryType + "_query"];
+        if (!query) continue;
+        const providerRows = SOURCES.map(source =>
+          providerFetchResults.find(row =>
+            row.case_id === benchmarkCase.id &&
+            row.source === source &&
+            row.query_type === queryType &&
+            row.sort_mode === sortMode
+          )
+        ).filter(Boolean);
+        combinedResults.push(
+          summarizeCombinedQueryResult(
+            referenceSet,
+            benchmarkCase,
+            queryType,
+            sortMode,
+            query,
+            providerRows
+          )
+        );
+      }
+    }
+  }
+
   const report = {
-    schema_version: "1.2.0",
+    schema_version: "1.3.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1029,32 +1413,52 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
     sources: SOURCES,
+    combined_source: "all",
     frontend_request_model: {
       year_from: MIN_YEAR,
       year_to: CURRENT_YEAR,
       sort_modes: {
-        "year-desc": "Newest-first ordering; DOAJ fetches up to 100 relevance-ranked candidates, filters by year, deduplicates, sorts locally by year descending, then selects up to 20.",
-        relevance: "Provider relevance ordering; OpenAlex, PubMed, Europe PMC and DOAJ preserve provider ranking and fetch additional pages only when year filtering or deduplication leaves fewer than 20 unique visible records."
+        "year-desc": "Provider-specific candidates are fetched as in single-source mode; the All-source first page globally deduplicates and selects the newest 20. DOAJ contributes up to 100 locally year-sorted candidates.",
+        relevance: "Provider ranks from each source are combined with the frontend Reciprocal Rank Fusion formula, then the globally deduplicated candidate pool is sorted to select the first 20."
       },
       exact_phrase: false,
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
-      source_selection_mode: "Each provider is tested independently as the only selected source. The result window corresponds to the provider-specific first page, not the 20-record combined All-provider page.",
-      combined_all_mode_tested: false,
-      future_year_policy: "Discard records whose mapped publication year exceeds current UTC year, matching index.html addUniqueArticles(). Continue provider cursors until 20 unique year-valid records are collected or pagination ends.",
-      deduplication_policy: "Mirror frontend article identity: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Never merge when shared strong identifiers conflict or identity keys are ambiguous.",
-      source_page_sizes: { openalex: PAGE_SIZE, pubmed: PAGE_SIZE, europepmc: PAGE_SIZE, doaj: { "year-desc": DOAJ_CANDIDATE_WINDOW, relevance: PAGE_SIZE } }
+      source_selection_mode: "Provider-specific results are tested separately and the All-source mode is tested from the same provider responses, matching the initial source-page fetches of the frontend.",
+      combined_all_mode_tested: true,
+      combined_all_mode_policy: "For a complete combined score, all four source requests must complete and the globally deduplicated initial candidate pool must contain at least 20 unique records. If it contains fewer than 20 while any provider reports more results, the combined row is incomplete and is not scored; the runner does not silently treat unrequested later pages as misses.",
+      deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
+      relevance_ranking_policy: "RRF score = sum(1 / (60 + provider_rank)) over all contributing sources. Provider rank is retained from the raw provider result position before future-year filtering and within-provider deduplication. RRF ties are broken by normalized title using the Indonesian locale, matching the frontend comparator.",
+      year_tie_policy: "Year-descending ties preserve deterministic source enumeration order (OpenAlex, PubMed, Europe PMC, DOAJ) in this runner. Browser source responses are concurrent, so equal-year tie order can differ in a live session.",
+      source_page_sizes: {
+        openalex: PAGE_SIZE,
+        pubmed: PAGE_SIZE,
+        europepmc: PAGE_SIZE,
+        doaj: { "year-desc": DOAJ_CANDIDATE_WINDOW, relevance: PAGE_SIZE }
+      }
     },
     reference_eligibility: {
       positive_references: referenceSet.articles.filter(item => item.reference_role === "positive_reference").length,
       boundary_probes: referenceSet.articles.filter(item => item.reference_role === "boundary_probe").length,
-      eligible_by_source: Object.fromEntries(SOURCES.map(source => [source, referenceSet.articles.filter(item => item.reference_role === "positive_reference" && item.source_presence?.[source] === "present").length]))
+      eligible_by_source: Object.fromEntries(SOURCES.map(source => [
+        source,
+        referenceSet.articles.filter(item =>
+          item.reference_role === "positive_reference" &&
+          item.source_presence?.[source] === "present"
+        ).length
+      ])),
+      eligible_for_all: referenceSet.articles.filter(item =>
+        item.reference_role === "positive_reference" &&
+        SOURCES.some(source => item.source_presence?.[source] === "present")
+      ).length
     },
-    summary: {},
-    results
+    summary: aggregateSummary(results),
+    combined_summary: aggregateCombinedSummary(combinedResults),
+    results,
+    combined_results: combinedResults
   };
-  report.summary = aggregateSummary(results);
+
   return report;
 }
 async function main() {
