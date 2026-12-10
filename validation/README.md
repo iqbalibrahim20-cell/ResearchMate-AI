@@ -187,6 +187,13 @@ Descriptor dipilih berdasarkan definisi dan entry terms yang ditampilkan NLM. `C
 
 ## Laporan hasil pilot retrieval (10 Desember 2026)
 
-Laporan run #12 dipertahankan sebagai arsip: [Laporan pilot #12](reports/known-item-retrieval-pilot-2026-12-10.md). Hasil berikutnya setelah koreksi penghitung kandidat unik tersedia pada [Laporan pilot #13](reports/known-item-retrieval-pilot-run13-2026-12-10.md). Run #13 mencakup 80 baris provider-specific dan 20 baris All-source; 16 baris gabungan lengkap dan empat baris year-desc belum dinilai. Pemeriksaan independen mencakup rumus RRF, ranking, jendela peringkat sumber, dan rekonsiliasi deduplikasi. Denominator All-source adalah union referensi positif yang berstatus present pada setidaknya satu provider, bukan intersection antar-keempat provider. Angka gabungan pilot #11 schema 1.3.0 tetap disupersesi dan tidak digunakan sebagai baseline.
+Arsip pilot yang perlu dibaca berurutan:
+- [Laporan pilot #12 — schema 1.4.0](reports/known-item-retrieval-pilot-2026-12-10.md).
+- [Laporan pilot #13 — schema 1.4.0](reports/known-item-retrieval-pilot-run13-2026-12-10.md).
+- [Laporan pilot #14 — schema 1.5.0](reports/known-item-retrieval-pilot-run14-2026-12-10.md).
 
-Perlu dicatat bahwa run #13 menguji commit sebelum perbaikan frontend PR #37. PR #37 kemudian menyelaraskan penghitung kandidat tahun pada jalur fallback identity merge; validasi pasca-perubahan mencapai 130/130 regression tests dan 4/4 live provider smoke tests. Hasil run #13 tidak boleh dianggap sebagai benchmark setelah PR #37.
+Run #14 adalah run pertama setelah PR #40 menambahkan deteksi konflik identifier di dalam satu rekaman dan pemisahan `unresolved` dari retrieval miss. Run #14 menguji 80 baris provider-specific (semuanya completed) dan 20 baris All-source (16 completed, empat year-desc incomplete). Tidak ada provider request/pagination error dan tidak ada unresolved identity pada reference set yang diuji. Pemeriksaan independen meliputi partisi eligible/assessable/retrieved/unresolved/not-retrieved, persamaan deduplikasi, skor dan urutan RRF, tahun publikasi, serta jendela peringkat sumber.
+
+Pada run #14, All-source relevance broad dan focused masing-masing menemukan 3/19 positive references. Empat baris year-desc tetap incomplete karena PubMed memiliki kurang dari 20 kandidat tahun unik pada respons awal dan masih melaporkan hasil lanjutan; baris ini tidak diberi skor. Denominator All-source adalah union referensi positif yang berstatus present pada setidaknya satu provider, bukan intersection antar-keempat provider. Angka combined pilot #11 schema 1.3.0 tetap disupersesi dan tidak digunakan sebagai baseline.
+
+Run #13 merupakan snapshot sebelum perbaikan penghitung kandidat tahun fallback PR #37. Run #14 menguji kode setelah PR #39 dan PR #40; laporan setiap run menjelaskan commit yang diuji. Penanda frontend terbaru kemudian diperbarui ke `2026.12.10-r15` melalui PR #42.
