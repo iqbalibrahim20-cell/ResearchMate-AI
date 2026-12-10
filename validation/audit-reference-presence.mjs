@@ -107,11 +107,18 @@ export function classifyPubMed(reference, httpStatus, payload) {
   }
 
   const uid = digitsFromPmid(reference.pmid);
-  const record = payload?.result?.[uid];
-  const returnedUids = payload?.result?.uids || [];
+  const result = payload?.result;
+  if (!result || typeof result !== "object" || !Array.isArray(result.uids)) {
+    return response("uncertain", "PubMed ESummary payload did not contain the expected result/UID structure.", {
+      http_status: httpStatus,
+      payload_shape_valid: false
+    });
+  }
+  const record = result[uid];
+  const returnedUids = result.uids;
 
   if (!record || !returnedUids.some(value => digitsFromPmid(value) === uid)) {
-    return response("absent", "PubMed ESummary returned no record for the exact PMID.", {
+    return response("absent", "PubMed ESummary returned a valid result with no record for the exact PMID.", {
       matched_by: "PMID",
       requested_pmid: uid,
       returned_uids: returnedUids
