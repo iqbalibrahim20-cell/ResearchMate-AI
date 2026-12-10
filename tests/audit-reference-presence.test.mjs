@@ -110,6 +110,11 @@ test("Europe PMC requires exact MED PMID plus concordant title", () => {
     resultList: { result: [] }
   });
   assert.equal(absent.status, "absent");
+  assert.equal(classifyEuropePmc(reference, 200, {}).status, "uncertain");
+  assert.equal(classifyEuropePmc(reference, 200, {
+    hitCount: 2,
+    resultList: { result: [] }
+  }).status, "uncertain");
 });
 
 test("DOAJ only confirms presence from exact DOI and concordant title", () => {
@@ -128,6 +133,8 @@ test("DOAJ only confirms presence from exact DOI and concordant title", () => {
 
   const absent = classifyDoaj(reference, 200, { total: 0, results: [] });
   assert.equal(absent.status, "absent");
+  assert.equal(classifyDoaj(reference, 200, {}).status, "uncertain");
+  assert.equal(classifyDoaj(reference, 200, { total: 1, results: [] }).status, "uncertain");
   assert.equal(classifyDoaj(reference, 503, null).status, "uncertain");
 });
 
