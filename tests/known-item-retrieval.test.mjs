@@ -483,6 +483,18 @@ test("conflicting candidate identity is unresolved rather than counted as a retr
   assert.equal(summary.identity_conflicts[0].reason, "intra_record_identifier_conflict");
 });
 
+test("unrelated conflicting identifiers remain a confirmed no-hit, not an unresolved reference", () => {
+  const result = matchReferenceToRecord(reference, {
+    doi: "10.9999/unrelated.first",
+    articleids: [
+      { idtype: "doi", value: "10.9999/unrelated.second" }
+    ]
+  }, "pubmed");
+
+  assert.equal(result.matched, false);
+  assert.equal(result.reason, "no_exact_identifier_match");
+});
+
 test("equivalent DOI representations inside one record do not create a conflict", () => {
   const result = matchReferenceToRecord(reference, {
     doi: "https://doi.org/10.1016/j.jand.2019.04.002",
