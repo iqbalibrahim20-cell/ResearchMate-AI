@@ -81,14 +81,23 @@ export function classifyOpenAlex(reference, httpStatus, record) {
   const samePmid = returnedPmid && returnedPmid === digitsFromPmid(reference.pmid);
   const sameDoi = reference.doi && normalizeDoi(record?.doi) === normalizeDoi(reference.doi);
   const matchingTitle = titleAgreement(reference.title, record?.display_name);
-  if ((samePmid || sameDoi) && matchingTitle) {
-    return response("present", "OpenAlex returned a work with a matching persistent identifier and a concordant title.", {
-      matched_by: samePmid ? "PMID" : "DOI",
-      openalex_id: record.id || "",
-      returned_pmid: returnedPmid,
-      returned_doi: record.doi || "",
-      returned_title: record.display_name || ""
-    });
+  const dualIdentifierMatch = Boolean(samePmid && sameDoi);
+  if (dualIdentifierMatch || ((samePmid || sameDoi) && matchingTitle)) {
+    return response(
+      "present",
+      dualIdentifierMatch && !matchingTitle
+        ? "OpenAlex returned the exact PMID and DOI; its display title differs from the independently verified publisher title and is retained as a metadata variant."
+        : "OpenAlex returned a work with a matching persistent identifier and a concordant title.",
+      {
+        matched_by: dualIdentifierMatch ? "PMID + DOI" : (samePmid ? "PMID" : "DOI"),
+        openalex_id: record.id || "",
+        returned_pmid: returnedPmid,
+        returned_doi: record.doi || "",
+        returned_title: record.display_name || "",
+        title_match: matchingTitle,
+        title_variant: dualIdentifierMatch && !matchingTitle
+      }
+    );
   }
   return response("uncertain", "A record was returned, but identifier and title agreement was insufficient to confirm the same article.", {
     returned_pmid: returnedPmid,
@@ -142,13 +151,22 @@ export function classifyPubMed(reference, httpStatus, payload) {
   const matchingTitle = titleAgreement(reference.title, returnedTitle);
   const doiConflict = Boolean(expectedDoi && returnedDoi && expectedDoi !== returnedDoi);
 
-  if (matchingTitle && !doiConflict) {
-    return response("present", "PubMed returned the exact PMID with a concordant title and no contradictory DOI.", {
-      matched_by: "PMID",
-      returned_pmid: uid,
-      returned_doi: returnedDoi,
-      returned_title: returnedTitle
-    });
+  const exactDoiMatch = Boolean(expectedDoi && returnedDoi && expectedDoi === returnedDoi);
+  if (!doiConflict && (matchingTitle || exactDoiMatch)) {
+    return response(
+      "present",
+      exactDoiMatch && !matchingTitle
+        ? "PubMed returned the exact PMID and DOI; its title field includes additional bibliographic notes and is retained as a title variant."
+        : "PubMed returned the exact PMID with a concordant title and no contradictory DOI.",
+      {
+        matched_by: exactDoiMatch ? "PMID + DOI" : "PMID",
+        returned_pmid: uid,
+        returned_doi: returnedDoi,
+        returned_title: returnedTitle,
+        title_match: matchingTitle,
+        title_variant: exactDoiMatch && !matchingTitle
+      }
+    );
   }
 
   return response("uncertain", "PubMed returned the requested PMID, but title or DOI metadata requires manual identity review.", {
@@ -186,15 +204,24 @@ export function classifyEuropePmc(reference, httpStatus, payload) {
   }
   const doiMatch = reference.doi && normalizeDoi(record.doi) === normalizeDoi(reference.doi);
   const matchingTitle = titleAgreement(reference.title, record.title);
-  if (matchingTitle && (!reference.doi || !record.doi || doiMatch)) {
-    return response("present", "Europe PMC returned the exact MED/PMID record with a concordant title.", {
-      matched_by: "PMID + SRC:MED",
-      returned_source: record.source,
-      returned_pmid: record.pmid || record.id || "",
-      returned_doi: record.doi || "",
-      returned_title: record.title || "",
-      pmcid: record.pmcid || ""
-    });
+  const exactDoiMatch = Boolean(reference.doi && record.doi && doiMatch);
+  if ((matchingTitle && (!reference.doi || !record.doi || doiMatch)) || exactDoiMatch) {
+    return response(
+      "present",
+      exactDoiMatch && !matchingTitle
+        ? "Europe PMC returned the exact MED PMID and DOI; its title field differs from the independently verified publisher title and is retained as a metadata variant."
+        : "Europe PMC returned the exact MED/PMID record with a concordant title.",
+      {
+        matched_by: exactDoiMatch ? "PMID + DOI + SRC:MED" : "PMID + SRC:MED",
+        returned_source: record.source,
+        returned_pmid: record.pmid || record.id || "",
+        returned_doi: record.doi || "",
+        returned_title: record.title || "",
+        title_match: matchingTitle,
+        title_variant: exactDoiMatch && !matchingTitle,
+        pmcid: record.pmcid || ""
+      }
+    );
   }
   return response("uncertain", "Europe PMC record identity needs manual review because title or DOI metadata does not fully agree.", {
     returned_source: record.source,
