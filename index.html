@@ -1997,6 +1997,13 @@ function addUniqueArticles(raw, source) {
         continue;
       }
 
+      // A fallback match may add this provider's first unique contribution
+      // to an article already stored from another provider. Count it once,
+      // just as in the strong-identifier merge path.
+      if (publicationYear && !existing.sourceRanks?.[source]) {
+        state.bySource[source].yearCandidateCount += 1;
+      }
+
       mergeArticle(existing, article);
       registerArticleKeys(existing, [
         ...articleIdentifierKeys(existing),
