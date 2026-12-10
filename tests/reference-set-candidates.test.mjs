@@ -146,8 +146,11 @@ test("prefilled NUTR-06 to NUTR-08 adjudication CSV has 56 aligned columns and a
     for (const field of ["reviewer1_decision", "reviewer2_decision", "final_decision"]) {
       assert.equal(row[byId.get(field)], "pending");
     }
-    for (const field of ["openalex_presence", "pubmed_presence", "europepmc_presence", "doaj_presence"]) {
-      assert.equal(row[byId.get(field)], "not_assessed");
+    const item = candidates.articles.find(candidate => candidate.reference_id === row[byId.get("reference_id")]);
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(row[byId.get(provider + "_presence")], item.source_presence[provider]);
+      assert.equal(row[byId.get(provider + "_checked_at")], "2026-12-10");
+      assert.match(row[byId.get(provider + "_evidence_url")], /^https:\/\//);
     }
   }
 
