@@ -55,6 +55,14 @@ Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul 
 
 Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed, OpenAlex, dan Europe PMC yang terkonfirmasi. Audit ulang 10 Desember 2026 mencatat 4 present dan 16 absent pada indeks artikel DOAJ, tanpa status uncertain pada tiga provider yang diaudit ulang. Satu item adalah boundary probe dan bukan referensi positif. Semua artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
 
+
+
+### Cakupan mode benchmark dan deduplikasi
+
+Runner retrieval saat ini menguji setiap provider secara terpisah, setara dengan menjalankan pencarian ketika pengguna memilih satu database saja. Ia mengukur 20 artikel unik pertama dari provider itu, bukan 20 artikel teratas pada halaman gabungan ketika pengguna memilih Semua sumber. Mode gabungan (termasuk Reciprocal Rank Fusion dan deduplikasi lintas provider) masih memerlukan benchmark terpisah dan tidak boleh diklaim sudah diuji oleh angka provider-specific ini.
+
+Untuk menyamakan jendela hasil single-provider dengan aplikasi, runner menggunakan identity keys DOI, PMID, PMCID, dan OpenAlex Work ID, lalu fallback judul+tahun+penulis pertama atau judul+tahun+jurnal ketika penulis tidak tersedia. Bila identifier kuat yang sama-sama tersedia saling bertentangan, rekaman tidak digabung otomatis. Artifact menyimpan DOI, PMID, PMCID, OpenAlex ID, judul, tahun, penulis, jurnal, dan tautan rekaman untuk pemeriksaan reviewer.
+
 ## Ruang lingkup
 
 Hasil validasi hanya berlaku untuk benchmark, tanggal, build, konfigurasi, dan sumber yang benar-benar diuji. Hasil tidak membuktikan recall absolut, kelengkapan seluruh literatur, mutu metodologi artikel, atau validitas kesimpulan klinis.
