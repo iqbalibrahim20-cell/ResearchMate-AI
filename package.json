@@ -1,0 +1,12 @@
+{
+  "name": "researchmate-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:browser": "node --test tests/browser-e2e.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
