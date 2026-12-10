@@ -269,6 +269,8 @@ test("cross-provider deduplication merges the same article and preserves each so
 
   assert.equal(result.groups.length, 1);
   assert.equal(result.duplicate_count, 1);
+  assert.equal(result.cross_provider_duplicate_count, 1);
+  assert.equal(result.within_provider_duplicate_count, 0);
   assert.deepEqual(result.groups[0].sources, ["openalex", "pubmed"]);
   assert.deepEqual(result.groups[0].source_ranks, { openalex: 2, pubmed: 5 });
   assert.equal(result.groups[0].identity.doi, "10.1000/shared.article");
@@ -302,6 +304,8 @@ test("cross-provider identity conflicts prevent an unsafe merge", () => {
 
   assert.equal(result.groups.length, 2);
   assert.equal(result.duplicate_count, 0);
+  assert.equal(result.cross_provider_duplicate_count, 0);
+  assert.equal(result.within_provider_duplicate_count, 0);
 });
 
 test("cross-provider fallback identity requires matching title, year and author", () => {
@@ -333,7 +337,50 @@ test("cross-provider fallback identity requires matching title, year and author"
 
   assert.equal(result.groups.length, 1);
   assert.equal(result.duplicate_count, 1);
+  assert.equal(result.cross_provider_duplicate_count, 1);
+  assert.equal(result.within_provider_duplicate_count, 0);
   assert.deepEqual(result.groups[0].source_ranks, { europepmc: 4, doaj: 9 });
+});
+
+test("within-provider duplicates are distinguished from cross-provider duplicates", () => {
+  const result = deduplicateAcrossProviders([
+    {
+      source: "openalex",
+      record: {
+        id: "https://openalex.org/W55555",
+        doi: "10.1000/repeated.article",
+        title: "Repeated source article",
+        publication_year: 2022,
+        __researchmate_source_rank: 2
+      }
+    },
+    {
+      source: "openalex",
+      record: {
+        id: "https://openalex.org/W55555",
+        doi: "10.1000/repeated.article",
+        title: "Repeated source article",
+        publication_year: 2022,
+        __researchmate_source_rank: 6
+      }
+    },
+    {
+      source: "pubmed",
+      record: {
+        pmid: "12345678",
+        articleids: [{ idtype: "doi", value: "10.1000/repeated.article" }],
+        title: "Repeated source article",
+        pubdate: "2022",
+        __researchmate_source_rank: 3
+      }
+    }
+  ]);
+
+  assert.equal(result.groups.length, 1);
+  assert.equal(result.duplicate_count, 2);
+  assert.equal(result.within_provider_duplicate_count, 1);
+  assert.equal(result.cross_provider_duplicate_count, 1);
+  assert.deepEqual(result.groups[0].source_ranks, { openalex: 2, pubmed: 3 });
 });
 
 test("RRF uses preserved provider ranks and title sorting breaks exact-score ties", () => {
