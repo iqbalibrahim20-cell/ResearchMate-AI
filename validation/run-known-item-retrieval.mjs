@@ -152,7 +152,11 @@ export function matchReferenceToRecord(reference, record, source) {
   };
   const identifierSets = extractRecordIdentifierSets(record, source);
   const conflictingFields = Object.entries(identifierSets)
-    .filter(([, values]) => values.size > 1)
+    .filter(([field, values]) =>
+      values.size > 1 &&
+      Boolean(expected[field]) &&
+      values.has(expected[field])
+    )
     .map(([field]) => field);
   const actual = Object.fromEntries(
     Object.entries(identifierSets).map(([field, values]) => [
@@ -1114,6 +1118,32 @@ function candidateIdentifierCoverage(records, source) {
     ).length
   };
 }
+function accountForReferenceMatches(eligibleReferences, matchResult, incomplete = false) {
+  const eligibleIds = eligibleReferences.map(item => item.reference_id);
+  const matchedIds = new Set(matchResult.matched_reference_ids || []);
+  const conflictedIds = new Set(
+    (matchResult.identity_conflicts || []).map(item => item.reference_id)
+  );
+  // A clean exact hit from any record/provider resolves the reference even
+  // when a separate candidate record also carries conflicting metadata.
+  const unresolvedIds = [...conflictedIds].filter(id => !matchedIds.has(id));
+  const unresolvedSet = new Set(unresolvedIds);
+  const notRetrievedIds = eligibleIds.filter(id =>
+    !matchedIds.has(id) && !unresolvedSet.has(id)
+  );
+  const assessableCount = eligibleIds.length - unresolvedIds.length;
+
+  return {
+    matchedIds: [...matchedIds],
+    unresolvedIds,
+    notRetrievedIds,
+    assessableCount,
+    retrievalRate: incomplete || assessableCount === 0
+      ? null
+      : Number((matchedIds.size / assessableCount).toFixed(4))
+  };
+}
+
 function matchResults(references, records, source) {
   const matched = new Set();
   const conflicts = [];
