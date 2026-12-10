@@ -37,7 +37,7 @@ test("every proposed item has traceable identifiers and awaits reviewer adjudica
   for (const item of candidates.articles) {
     assert.ok(item.title);
     assert.ok(item.publication_year >= 2010);
-      assert.ok(item.doi.startsWith("10.") && item.doi.includes("/"));
+      assert.ok(hasValidDoi(item.doi));
     assert.ok(/^[0-9]+$/.test(item.pmid));
     assert.equal(item.reviewer1_decision, "pending");
     assert.equal(item.reviewer2_decision, "pending");
@@ -89,6 +89,19 @@ test("linked KDOQI erratum and ahead-of-print/year discrepancy remain explicitly
   assert.match(sarcopeniaGuideline.publisher_record_url, /onlinelibrary.wiley.com/);
   assert.match(sarcopeniaGuideline.scope_limitations, /issue year/);
 });
+
+function hasValidDoi(value) {
+  if (typeof value !== "string") return false;
+  const separator = value.indexOf("/");
+  if (separator < 7 || separator >= value.length - 1) return false;
+  const prefix = value.slice(0, separator);
+  const registrant = prefix.slice(3);
+  return prefix.startsWith("10.")
+    && registrant.length >= 4
+    && registrant.length <= 9
+    && [...registrant].every(char => char >= "0" && char <= "9")
+    && [...value].every(char => char > " ");
+}
 
 function parseCsvRows(source) {
   const rows = [];
@@ -200,7 +213,7 @@ test("NUTR-09 to NUTR-11 proposals have strong IDs and all reviewer/provider sta
   for (const item of candidates0911.articles) {
     assert.ok(item.title);
     assert.ok(item.publication_year >= 2010);
-      assert.ok(item.doi.startsWith("10.") && item.doi.includes("/"));
+      assert.ok(hasValidDoi(item.doi));
     assert.ok(/^[0-9]+$/.test(item.pmid));
     assert.equal(item.reviewer1_decision, "pending");
     assert.equal(item.reviewer2_decision, "pending");
@@ -287,7 +300,7 @@ test("NUTR-12 to NUTR-14 candidate batch is independent, provisional and not sco
   assert.equal(candidates1214.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-12-14");
   assert.equal(candidates1214.version, "0.1.0");
   assert.equal(candidates1214.status, "proposed_candidates_not_adjudicated_not_for_scoring");
-  assert.match(candidates1214.selection_method, /independently of ResearchMate result rankings/i);
+  assert.match(candidates1214.selection_method, /rankings were not used for nomination/i);
   assert.equal(candidates1214.articles.length, 15);
   for (const caseId of ["NUTR-12", "NUTR-13", "NUTR-14"]) {
     assert.equal(candidates1214.articles.filter(item => item.case_id === caseId).length, 5, caseId);
@@ -304,7 +317,7 @@ test("NUTR-12 to NUTR-14 proposals retain identifiers and await independent adju
     if (item.reference_id === "NUTR-12-C01") {
       assert.equal(item.doi, "");
     } else {
-      assert.ok(item.doi.startsWith("10.") && item.doi.includes("/"));
+      assert.ok(hasValidDoi(item.doi));
     }
     assert.equal(item.reviewer1_decision, "pending");
     assert.equal(item.reviewer2_decision, "pending");
