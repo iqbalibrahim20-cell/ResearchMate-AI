@@ -12,6 +12,10 @@ const candidates0911 = JSON.parse(
   readFileSync(new URL("../validation/reference-set-candidates-nutr-09-11-2026-12-10.json", import.meta.url), "utf8")
 );
 
+const candidates1214 = JSON.parse(
+  readFileSync(new URL("../validation/reference-set-candidates-nutr-12-14-2026-12-10.json", import.meta.url), "utf8")
+);
+
 test("candidate expansion batch is clearly provisional and independent of live results", () => {
   assert.equal(candidates.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-06-08");
   assert.equal(candidates.version, "0.1.0");
@@ -276,4 +280,119 @@ test("prefilled NUTR-09 to NUTR-11 adjudication CSV has 56 aligned columns and a
   assert.match(esmoRow[byId.get("retraction_or_correction_status")], /36567081/);
   const epaRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-11-C05");
   assert.match(epaRow[byId.get("notes")], /primary endpoint/);
+});
+
+
+test("NUTR-12 to NUTR-14 candidate batch is independent, provisional and not scored", () => {
+  assert.equal(candidates1214.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-12-14");
+  assert.equal(candidates1214.version, "0.1.0");
+  assert.equal(candidates1214.status, "proposed_candidates_not_adjudicated_not_for_scoring");
+  assert.match(candidates1214.selection_method, /independently of ResearchMate result rankings/i);
+  assert.equal(candidates1214.articles.length, 15);
+  for (const caseId of ["NUTR-12", "NUTR-13", "NUTR-14"]) {
+    assert.equal(candidates1214.articles.filter(item => item.case_id === caseId).length, 5, caseId);
+  }
+});
+
+test("NUTR-12 to NUTR-14 proposals retain identifiers and await independent adjudication", () => {
+  const ids = candidates1214.articles.map(item => item.reference_id);
+  assert.equal(new Set(ids).size, 15);
+  for (const item of candidates1214.articles) {
+    assert.ok(item.title);
+    assert.ok(item.publication_year >= 2010);
+    assert.match(item.pmid, /^\\d+$/);
+    if (item.reference_id === "NUTR-12-C01") {
+      assert.equal(item.doi, "");
+    } else {
+      assert.match(item.doi, /^10\\.\\d{4,9}\\/\\S+$/);
+    }
+    assert.equal(item.reviewer1_decision, "pending");
+    assert.equal(item.reviewer2_decision, "pending");
+    assert.equal(item.final_decision, "pending");
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(item.source_presence?.[provider], "not_assessed");
+      assert.equal(item.source_presence_checked_at?.[provider], null);
+    }
+  }
+});
+
+test("NUTR-12 to NUTR-14 batch does not alter the active reference set", () => {
+  assert.equal(activeReferenceSet.version, "1.0.2");
+  assert.equal(activeReferenceSet.articles.length, 20);
+  assert.ok(activeReferenceSet.articles.every(item =>
+    !["NUTR-12", "NUTR-13", "NUTR-14"].includes(item.case_id)
+  ));
+});
+
+test("NUTR-12 no-DOI guideline and trial-overlap warnings remain explicit", () => {
+  const who = candidates1214.articles.find(item => item.reference_id === "NUTR-12-C01");
+  const ethiopia = candidates1214.articles.find(item => item.reference_id === "NUTR-12-C04");
+  const ration = candidates1214.articles.find(item => item.reference_id === "NUTR-12-C05");
+  assert.equal(who.doi, "");
+  assert.match(who.primary_record_url, /37871145/);
+  assert.equal(who.source_presence.doaj, "not_assessed");
+  assert.match(ethiopia.scope_limitations, /NCT05871346/);
+  assert.match(ethiopia.scope_limitations, /companion report/i);
+  assert.match(ration.scope_limitations, /p=0\\.130/);
+});
+
+test("NUTR-13 and NUTR-14 caveats about evidence design remain explicit", () => {
+  const cochrane = candidates1214.articles.find(item => item.reference_id === "NUTR-13-C02");
+  const gdm = candidates1214.articles.find(item => item.reference_id === "NUTR-13-C04");
+  const masld = candidates1214.articles.find(item => item.reference_id === "NUTR-14-C05");
+  assert.match(cochrane.scope_limitations, /awaiting classification|trustworthiness|certainty/i);
+  assert.match(gdm.scope_limitations, /400 IU|macrosomia/i);
+  assert.match(masld.scope_limitations, /NCT07366463/);
+  assert.match(masld.scope_limitations, /allocation|randomization/i);
+});
+
+test("NUTR-12 to NUTR-14 provider audit uses the serialized presence-audit group", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/reference-candidate-presence-audit-nutr12-14.yml", import.meta.url),
+    "utf8"
+  );
+  const existingWorkflow = readFileSync(
+    new URL("../.github/workflows/reference-candidate-presence-audit.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(workflow, /group: known-item-presence-audit/);
+  assert.match(existingWorkflow, /group: known-item-presence-audit/);
+  assert.match(workflow, /reference-set-candidates-nutr-12-14-2026-12-10\\.json/);
+});
+
+test("prefilled NUTR-12 to NUTR-14 adjudication CSV has 56 aligned columns and all candidates", () => {
+  const csv = readFileSync(
+    new URL("../validation/reference-candidate-adjudication-nutr12-14-2026-12-10.csv", import.meta.url),
+    "utf8"
+  );
+  const rows = parseCsvRows(csv);
+  const headers = rows[0];
+  assert.equal(headers.length, 56);
+  assert.equal(new Set(headers).size, headers.length);
+  assert.equal(rows.length, 16);
+
+  for (const [index, row] of rows.slice(1).entries()) {
+    assert.equal(row.length, headers.length, "row " + (index + 2) + " has misaligned fields");
+  }
+
+  const byId = new Map(headers.map((header, index) => [header, index]));
+  const csvIds = rows.slice(1).map(row => row[byId.get("reference_id")]);
+  assert.deepEqual(new Set(csvIds), new Set(candidates1214.articles.map(item => item.reference_id)));
+  assert.equal(new Set(csvIds).size, 15);
+
+  for (const row of rows.slice(1)) {
+    for (const field of ["reviewer1_decision", "reviewer2_decision", "final_decision"]) {
+      assert.equal(row[byId.get(field)], "pending");
+    }
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(row[byId.get(provider + "_presence")], "not_assessed");
+      assert.equal(row[byId.get(provider + "_checked_at")], "");
+    }
+  }
+
+  const whoRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-12-C01");
+  assert.equal(whoRow[byId.get("doi")], "");
+  assert.equal(whoRow[byId.get("doaj_presence")], "not_assessed");
+  const ethiopiaRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-12-C04");
+  assert.match(ethiopiaRow[byId.get("notes")], /companion report/i);
 });
