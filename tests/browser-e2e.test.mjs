@@ -107,6 +107,8 @@ function openAlexPage(records, { cursor = "", hasMore = false, count = records.l
 async function createPage(t, viewport = { width: 1280, height: 900 }) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  page.setDefaultNavigationTimeout(7000);
   const pageErrors = [];
 
   page.on("pageerror", error => pageErrors.push(error.message));
@@ -127,7 +129,7 @@ async function submitSearch(page, { query = "hypertension", source = "openalex",
   await page.getByRole("button", { name: "Cari artikel" }).click();
 }
 
-async function waitForResults(page, expectedCount, timeout = 12000) {
+async function waitForResults(page, expectedCount, timeout = 8000) {
   await page.waitForFunction(
     count => {
       const button = document.querySelector("#searchButton");
