@@ -16,6 +16,10 @@ const candidates1214 = JSON.parse(
   readFileSync(new URL("../validation/reference-set-candidates-nutr-12-14-2026-12-10.json", import.meta.url), "utf8")
 );
 
+const candidatesclin1517 = JSON.parse(
+  readFileSync(new URL("../validation/reference-set-candidates-clin-15-17-2026-12-10.json", import.meta.url), "utf8")
+);
+
 test("candidate expansion batch is clearly provisional and independent of live results", () => {
   assert.equal(candidates.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-06-08");
   assert.equal(candidates.version, "0.1.0");
@@ -408,4 +412,91 @@ test("prefilled NUTR-12 to NUTR-14 adjudication CSV has 56 aligned columns and a
   assert.equal(whoRow[byId.get("doaj_presence")], "not_assessed");
   const ethiopiaRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-12-C04");
   assert.match(ethiopiaRow[byId.get("notes")], /companion report/i);
+});
+
+
+test("CLIN-15 to CLIN-17 candidate batch is independent, provisional and not scored", () => {
+  assert.equal(candidatesclin1517.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-CLIN-15-17");
+  assert.equal(candidatesclin1517.version, "0.1.0");
+  assert.equal(candidatesclin1517.status, "proposed_candidates_not_adjudicated_not_for_scoring");
+  assert.match(candidatesclin1517.selection_method, /rankings were not used for nomination/i);
+  assert.equal(candidatesclin1517.articles.length, 15);
+  for (const caseId of ["CLIN-15", "CLIN-16", "CLIN-17"]) {
+    assert.equal(candidatesclin1517.articles.filter(item => item.case_id === caseId).length, 5, caseId);
+  }
+});
+test("CLIN-15 to CLIN-17 candidates have traceable IDs and await adjudication", () => {
+  assert.equal(new Set(candidatesclin1517.articles.map(item => item.reference_id)).size, 15);
+  for (const item of candidatesclin1517.articles) {
+    assert.ok(item.title);
+    assert.ok(item.publication_year >= 2010);
+    assert.ok(hasValidDoi(item.doi));
+    assert.ok(/^[0-9]+$/.test(item.pmid));
+    assert.equal(item.reviewer1_decision, "pending");
+    assert.equal(item.reviewer2_decision, "pending");
+    assert.equal(item.final_decision, "pending");
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(item.source_presence?.[provider], "not_assessed");
+      assert.equal(item.source_presence_checked_at?.[provider], null);
+    }
+  }
+});
+test("CLIN-15 to CLIN-17 do not alter the active reference set", () => {
+  assert.equal(activeReferenceSet.version, "1.0.2");
+  assert.equal(activeReferenceSet.articles.length, 20);
+  assert.ok(activeReferenceSet.articles.every(item => !["CLIN-15", "CLIN-16", "CLIN-17"].includes(item.case_id)));
+});
+test("CLIN-15 sodium candidates distinguish salt, sodium and fluid restrictions", () => {
+  const sodium = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-15-C01");
+  const aha = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-15-C02");
+  const esc = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-15-C03");
+  assert.match(sodium.scope_limitations, /36216004/);
+  assert.match(aha.scope_limitations, /<2300 mg/);
+  assert.match(esc.scope_limitations, /1.5–2 L/);
+});
+test("CLIN-16 dysphagia candidates preserve route and evidence caveats", () => {
+  const guideline = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-16-C01");
+  const rct = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-16-C03");
+  const meta = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-16-C04");
+  const ngt = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-16-C05");
+  assert.match(guideline.scope_limitations, /early NG/i);
+  assert.match(rct.scope_limitations, /Case Reports/);
+  assert.match(meta.scope_limitations, /SMD albumin 2.08/);
+  assert.match(ngt.scope_limitations, /seven pre-post/);
+});
+test("CLIN-17 pancreatitis candidates distinguish oral, enteral and parenteral routes", () => {
+  const guideline = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-17-C01");
+  const nma = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-17-C02");
+  const oralMA = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-17-C04");
+  const trial = candidatesclin1517.articles.find(item => item.reference_id === "CLIN-17-C05");
+  assert.match(guideline.scope_limitations, /tube EN preferably within 72h/);
+  assert.match(nma.scope_limitations, /sparse network/);
+  assert.match(oralMA.scope_limitations, /not evidence for tube EN/);
+  assert.match(trial.scope_limitations, /Single-center open-label RCT/);
+});
+test("CLIN-15 to CLIN-17 audit workflow shares serialized provider-audit concurrency group", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/reference-candidate-presence-audit-clin15-17.yml", import.meta.url), "utf8");
+  const existingWorkflow = readFileSync(new URL("../.github/workflows/reference-candidate-presence-audit.yml", import.meta.url), "utf8");
+  assert.match(workflow, /group: known-item-presence-audit/);
+  assert.match(existingWorkflow, /group: known-item-presence-audit/);
+  assert.ok(workflow.includes("reference-set-candidates-clin-15-17-2026-12-10.json"));
+});
+test("prefilled CLIN-15 to CLIN-17 adjudication CSV has 56 aligned columns and 15 candidates", () => {
+  const csv = readFileSync(new URL("../validation/reference-candidate-adjudication-clin15-17-2026-12-10.csv", import.meta.url), "utf8");
+  const rows = parseCsvRows(csv);
+  const h = rows[0];
+  assert.equal(h.length, 56);
+  assert.equal(new Set(h).size, h.length);
+  assert.equal(rows.length, 16);
+  for (const [i,row] of rows.slice(1).entries()) assert.equal(row.length, h.length, "row "+(i+2)+" misaligned");
+  const ix = new Map(h.map((v,i)=>[v,i]));
+  const ids = rows.slice(1).map(row=>row[ix.get("reference_id")]);
+  assert.deepEqual(new Set(ids), new Set(candidatesclin1517.articles.map(a=>a.reference_id)));
+  for (const row of rows.slice(1)) {
+    for (const field of ["reviewer1_decision","reviewer2_decision","final_decision"]) assert.equal(row[ix.get(field)],"pending");
+    for (const p of ["openalex","pubmed","europepmc","doaj"]) {
+      assert.equal(row[ix.get(p+"_presence")],"not_assessed");
+      assert.equal(row[ix.get(p+"_checked_at")],"");
+    }
+  }
 });
