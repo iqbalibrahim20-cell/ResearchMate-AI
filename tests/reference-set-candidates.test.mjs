@@ -59,3 +59,76 @@ test("linked KDOQI erratum and ahead-of-print/year discrepancy remain explicitly
   assert.match(sarcopeniaGuideline.publisher_record_url, /onlinelibrary.wiley.com/);
   assert.match(sarcopeniaGuideline.scope_limitations, /issue year/);
 });
+
+function parseCsvRows(source) {
+  const rows = [];
+  let row = [];
+  let value = "";
+  let quoted = false;
+
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') {
+        value += '"';
+        i += 1;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        value += char;
+      }
+    } else if (char === '"' && value === "") {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(value);
+      value = "";
+    } else if (char === "\n") {
+      row.push(value.replace(/\r$/, ""));
+      if (row.some(cell => cell !== "")) rows.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += char;
+    }
+  }
+  if (quoted) throw new Error("CSV ended inside a quoted field.");
+  if (row.length || value.length) {
+    row.push(value.replace(/\r$/, ""));
+    rows.push(row);
+  }
+  return rows;
+}
+
+test("prefilled NUTR-06 to NUTR-08 adjudication CSV has 56 aligned columns and all candidates", () => {
+  const csv = readFileSync(
+    new URL("../validation/reference-candidate-adjudication-nutr06-08-2026-12-10.csv", import.meta.url),
+    "utf8"
+  );
+  const rows = parseCsvRows(csv);
+  const headers = rows[0];
+  assert.equal(headers.length, 56);
+  assert.equal(new Set(headers).size, headers.length);
+  assert.equal(rows.length, 16);
+
+  for (const [index, row] of rows.slice(1).entries()) {
+    assert.equal(row.length, headers.length, "row " + (index + 2) + " has misaligned fields");
+  }
+
+  const byId = new Map(headers.map((header, index) => [header, index]));
+  const csvIds = rows.slice(1).map(row => row[byId.get("reference_id")]);
+  assert.deepEqual(new Set(csvIds), new Set(candidates.articles.map(item => item.reference_id)));
+  assert.equal(new Set(csvIds).size, 15);
+
+  for (const row of rows.slice(1)) {
+    for (const field of ["reviewer1_decision", "reviewer2_decision", "final_decision"]) {
+      assert.equal(row[byId.get(field)], "pending");
+    }
+    for (const field of ["openalex_presence", "pubmed_presence", "europepmc_presence", "doaj_presence"]) {
+      assert.equal(row[byId.get(field)], "not_assessed");
+    }
+  }
+
+  const guidelineRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-07-C05");
+  assert.equal(guidelineRow[byId.get("title")], "Nutritional Management Guidelines for Sarcopenia and Frailty 2025");
+  assert.match(guidelineRow[byId.get("notes")], /Guest Editor: Masafumi Kuzuya/);
+});
