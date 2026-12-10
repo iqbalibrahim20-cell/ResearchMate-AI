@@ -124,6 +124,15 @@ Catatan reviewer:
 
 **Status:** 15 longlist candidates untuk adjudication, bukan positive references final.
 
+
+## Archived provider presence audits
+
+Provider-index checks for two candidate batches are now recorded as dated reports, separate from reviewer adjudication:
+- [NUTR-12 to NUTR-14 provider audit](reports/reference-candidate-presence-nutr-12-14-2026-12-10.md): OpenAlex 15/15; PubMed 14 present + 1 uncertain; Europe PMC 13 present + 2 uncertain; DOAJ 3 present + 11 absent + 1 uncertain. The uncertainties include PubMed incomplete WHO metadata and two Europe PMC timeouts; the WHO has no DOI, so DOAJ remains uncertain.
+- [CLIN-15 to CLIN-17 provider audit](reports/reference-candidate-presence-clin-15-17-2026-12-10.md): OpenAlex, PubMed and Europe PMC 15/15; DOAJ 1 present + 14 absent.
+
+`Absent` means not indexed in that provider, not absence from scholarly literature. These audits do not make clinical relevance, risk-of-bias or inclusion decisions. The candidate JSON/CSV preserve nomination-time `not_assessed` fields; the report is the later dated provider snapshot.
+
 ## Status reference set terbaru
 
 Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Snapshot re-audit awal (10 Desember 2026) mencatat seluruh 20 rekaman present di PubMed/OpenAlex/Europe PMC, serta 4 present dan 16 absent pada indeks artikel DOAJ; satu item adalah boundary probe dan bukan referensi positif.
