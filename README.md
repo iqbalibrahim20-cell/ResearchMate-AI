@@ -10,7 +10,7 @@ It is designed to support literature discovery and reference checking. It does *
 
 - **Live application:** https://iqbalibrahim20-cell.github.io/ResearchMate-AI/
 - **Repository:** https://github.com/iqbalibrahim20-cell/ResearchMate-AI
-- **Current application build:** `2026.12.09-r13` (GitHub Pages UI build; Cloudflare Worker remains on version `#51` because this release changes only the frontend and search-status presentation)
+- **Current application build:** `2026.12.10-r15` (GitHub Pages UI build; Cloudflare Worker is deployed separately and was not changed by the r15 frontend release)
 - **Project status:** Working prototype under active validation
 
 The version shown in the repository describes the current source code. A GitHub Pages deployment can lag behind a merge; confirm the deployed page and its footer before relying on a new build.
@@ -144,7 +144,8 @@ ResearchMate must not be used as the sole basis for clinical decisions, research
 The Worker is a separate deployment from the GitHub Pages frontend. Frontend-only changes do not automatically modify or redeploy the Worker.
 
 - **Shared query engine:** `research-query-engine.mjs` is imported by both the browser frontend and the Cloudflare Worker so that query parsing and source translation use the same implementation.
-- **Regression tests:** `tests/research-query-engine.test.mjs` exercises Boolean grouping, source query generation, clinical concept mapping, malformed syntax handling, and Europe PMC identity matching. GitHub Actions runs the test file on pushes and pull requests.
+- **Regression tests:** Node's built-in test runner covers query interpretation, source translation, coverage messaging, UI contracts, reference-set structure, retrieval ranking, and benchmark logic. The audit workflow also smoke-tests generated query acceptance against the upstream providers.
+- **Browser end-to-end tests:** Playwright/Chromium serves the real static application locally and uses deterministic network fixtures to exercise search rendering, cursor pagination, provider retry, All-source deduplication, and a narrow mobile viewport. The tests are intentionally separate from live-provider and clinical validation tests.
 
 ## Documentation
 
@@ -160,6 +161,11 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 - [First-page retrieval pilot workflow](.github/workflows/known-item-retrieval-pilot.yml)
 - [Validation results template](validation/results-template.json)
 - [Validation run instructions](validation/README.md)
+- [Reference-set expansion and two-reviewer adjudication protocol](validation/reference-set-expansion-protocol.md)
+- [Reference-set reviewer adjudication CSV template](validation/reference-set-adjudication-template.csv)
+- [Latest known-item retrieval pilot report — run #14, schema 1.5.0](validation/reports/known-item-retrieval-pilot-run14-2026-12-10.md)
+- [Browser end-to-end testing guide](docs/PENGUJIAN_BROWSER.md)
+- [Browser E2E workflow](.github/workflows/browser-e2e.yml)
 - [Archived early PubMed-only prototype page](docs/docs/index.html)
 
 ## Research integrity principles
@@ -175,7 +181,9 @@ The Worker is a separate deployment from the GitHub Pages frontend. Frontend-onl
 
 **Implemented in the current source:** multi-source article discovery, query interpretation, supported filters and sorting, cross-source deduplication, identity and metadata warnings, Crossref DOI metadata checks, link checks, and journal metadata discovery.
 
-**Validation package prepared (2026-12-09):** a 20-topic clinical benchmark, an Indonesian evaluation protocol, a provisional known-item reference set of 20 articles across its first five topics, structured run records, and CI checks for query parsing/source translation are available in the links above. The 20 reference articles are used only to test whether known records can be retrieved; they are **not** an allowlist, whitelist, or restriction on live ResearchMate searches. Search results can include any matching records returned by the selected external databases within their API, filter, pagination, and retrieval limits. Reviewer approval, source-specific indexing checks, relevance judgements, retrieval measurements, and validation conclusions have **not** yet been completed.
+**Validation package status (2026-12-10):** the 20-topic clinical query benchmark remains available, while the provisional known-item reference set v1.0.2 currently contains 20 references across five topics. Pilot #14 (schema 1.5.0) completed with 80/80 provider-specific rows and 20 All-source rows (16 complete, four year-desc rows conservatively unscored). The report separates retrieved, not-retrieved, and unresolved identity cases. A protocol and two-reviewer CSV template are available for independent expansion to the remaining benchmark topics. No new articles are added to the reference set automatically; reviewer approval and independent bibliographic/relevance adjudication are still required.
+
+**Automated test status:** the audit regression suite and live provider query smoke tests run on pull requests. A separate Playwright browser workflow now exercises real UI flows using deterministic API fixtures. These checks improve software-behavior assurance; they do not constitute validation of scientific relevance, systematic-review completeness, risk of bias, or clinical evidence quality.
 
 **Further work:** review and freeze the known-item reference articles, verify their presence in each source, run the benchmark against each source and combined mode, review relevance and identity matching, then prioritize fixes based on observed retrieval errors. Continue broader source/reliability testing, usability testing, and additional sources only when their metadata and API behavior can be handled transparently.
 
