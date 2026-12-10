@@ -47,6 +47,14 @@ export function normalizePMID(value) {
 }
 
 
+export function paginationCapReached(visibleUniqueCount, hasMore, pagesFetched, maxPages) {
+  return visibleUniqueCount < PAGE_SIZE &&
+    hasMore === true &&
+    Number.isInteger(pagesFetched) &&
+    Number.isInteger(maxPages) &&
+    pagesFetched >= maxPages;
+}
+
 export function normalizePMCID(value) {
   let text = String(value || "").trim();
   const urlMatch = text.match(
@@ -578,7 +586,7 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
-    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page >= maxPages,
+    pagination_cap_reached: paginationCapReached(records.length, hasMore, requestUrls.length, maxPages),
     request_url: requestUrls[0] || ""
   };
 }
@@ -630,7 +638,7 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
-    pagination_cap_reached: allRecords.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
+    pagination_cap_reached: paginationCapReached(allRecords.length, hasMore, requestUrls.length, maxPages),
     request_url: requestUrls[0] || ""
   };
 }
@@ -710,7 +718,7 @@ async function fetchDoaj(rawQuery, sortMode = "year-desc") {
     duplicate_records_filtered: duplicateCount,
     future_year_records_filtered: futureYearFiltered,
     pages_fetched: requestUrls.length,
-    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && page > maxPages,
+    pagination_cap_reached: records.length < PAGE_SIZE && hasMore && requestUrls.length >= maxPages,
     provider_total: providerTotal,
     has_more: hasMore,
     request_urls: requestUrls,
