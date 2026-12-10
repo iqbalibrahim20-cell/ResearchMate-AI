@@ -479,7 +479,7 @@ export async function runAudit(referenceSet) {
   const settings = {
     openalex: { concurrency: 2, delay_ms: 300 },
     pubmed: { concurrency: 1, delay_ms: 450 },
-    europepmc: { concurrency: 2, delay_ms: 300 },
+    europepmc: { concurrency: 1, delay_ms: 750 },
     doaj: { concurrency: 1, delay_ms: 550 }
   };
   for (const provider of PROVIDERS) {
