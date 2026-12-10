@@ -9,6 +9,9 @@ import {
   normalizeOpenAlexId,
   extractRecordIdentifiers,
   deduplicateSourceRecords,
+  deduplicateAcrossProviders,
+  reciprocalRankFusionScore,
+  sortCombinedGroups,
   paginationCapReached,
   matchReferenceToRecord,
   eligiblePositiveReferences,
@@ -234,6 +237,125 @@ test("provider deduplication never merges on title-year alone or through conflic
   assert.equal(deduplicateSourceRecords(conflictingPMCID, "europepmc").records.length, 2);
 });
 
+test("cross-provider deduplication merges the same article and preserves each source rank", () => {
+  const result = deduplicateAcrossProviders([
+    {
+      source: "openalex",
+      record: {
+        id: "https://openalex.org/W12345",
+        doi: "https://doi.org/10.1000/shared.article",
+        ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/12345678/" },
+        title: "Shared clinical nutrition article",
+        publication_year: 2022,
+        authorships: [{ author: { display_name: "Jane Smith" } }],
+        primary_location: { source: { display_name: "Clinical Nutrition" } },
+        __researchmate_source_rank: 2
+      }
+    },
+    {
+      source: "pubmed",
+      record: {
+        pmid: "12345678",
+        articleids: [{ idtype: "doi", value: "10.1000/shared.article" }],
+        title: "Shared clinical nutrition article",
+        pubdate: "2022",
+        authors: [{ name: "Jane Smith" }],
+        journal: "Clinical Nutrition",
+        __researchmate_source_rank: 5
+      }
+    }
+  ]);
+
+  assert.equal(result.groups.length, 1);
+  assert.equal(result.duplicate_count, 1);
+  assert.deepEqual(result.groups[0].sources, ["openalex", "pubmed"]);
+  assert.deepEqual(result.groups[0].source_ranks, { openalex: 2, pubmed: 5 });
+  assert.equal(result.groups[0].identity.doi, "10.1000/shared.article");
+  assert.equal(result.groups[0].identity.pmid, "12345678");
+});
+
+test("cross-provider identity conflicts prevent an unsafe merge", () => {
+  const result = deduplicateAcrossProviders([
+    {
+      source: "openalex",
+      record: {
+        id: "https://openalex.org/W12345",
+        doi: "10.1000/shared.article",
+        ids: { pmid: "12345678" },
+        title: "Conflicting identifier article",
+        publication_year: 2022,
+        __researchmate_source_rank: 1
+      }
+    },
+    {
+      source: "pubmed",
+      record: {
+        doi: "10.1000/shared.article",
+        pmid: "99999999",
+        title: "Conflicting identifier article",
+        pubdate: "2022",
+        __researchmate_source_rank: 1
+      }
+    }
+  ]);
+
+  assert.equal(result.groups.length, 2);
+  assert.equal(result.duplicate_count, 0);
+});
+
+test("cross-provider fallback identity requires matching title, year and author", () => {
+  const result = deduplicateAcrossProviders([
+    {
+      source: "europepmc",
+      record: {
+        title: "Clinical nutrition support in adult inpatients",
+        pubYear: "2021",
+        authorString: "Jane Smith, Alex Doe",
+        journalTitle: "Clinical Nutrition",
+        __researchmate_source_rank: 4
+      }
+    },
+    {
+      source: "doaj",
+      record: {
+        id: "doaj-article-1",
+        bibjson: {
+          title: "Clinical nutrition support in adult inpatients",
+          year: "2021",
+          authors: [{ name: "Jane Smith" }, { name: "Alex Doe" }],
+          journal: { title: "Clinical Nutrition" }
+        },
+        __researchmate_source_rank: 9
+      }
+    }
+  ]);
+
+  assert.equal(result.groups.length, 1);
+  assert.equal(result.duplicate_count, 1);
+  assert.deepEqual(result.groups[0].source_ranks, { europepmc: 4, doaj: 9 });
+});
+
+test("RRF uses preserved provider ranks and title sorting breaks exact-score ties", () => {
+  const score = reciprocalRankFusionScore({ openalex: 1, pubmed: 3 });
+  assert.equal(score, (1 / 61) + (1 / 63));
+
+  const groups = [
+    { title: "Zeta article", year: 2022, source_ranks: { openalex: 4 } },
+    { title: "Alpha article", year: 2020, source_ranks: { pubmed: 4 } },
+    { title: "Shared high-rank article", year: 2024, source_ranks: { openalex: 1, pubmed: 1 } }
+  ];
+  const sorted = sortCombinedGroups(groups, "relevance");
+  assert.equal(sorted[0].title, "Shared high-rank article");
+  assert.deepEqual(
+    sortCombinedGroups(groups.slice(0, 2), "relevance").map(item => item.title),
+    ["Alpha article", "Zeta article"]
+  );
+  assert.deepEqual(
+    sortCombinedGroups(groups, "year-desc").map(item => item.year),
+    [2024, 2022, 2020]
+  );
+});
+
 test("matching DOI with a conflicting PMID is not accepted as the same record", () => {
   const result = matchReferenceToRecord(reference, {
     pmid: "99999999",
@@ -285,7 +407,9 @@ test("a record without a parsed year remains visible, matching the frontend", ()
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
   assert.match(runnerSource, /source_selection_mode: "Each provider is tested independently/);
-  assert.match(runnerSource, /combined_all_mode_tested: false/);
+  assert.match(runnerSource, /combined_all_mode_tested: true/);
+  assert.match(runnerSource, /combined_results/);
+  assert.match(runnerSource, /Reciprocal Rank Fusion/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
 });
 
