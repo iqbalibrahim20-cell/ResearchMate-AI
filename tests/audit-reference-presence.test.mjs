@@ -110,6 +110,11 @@ test("Europe PMC requires exact MED PMID plus concordant title", () => {
     resultList: { result: [] }
   });
   assert.equal(absent.status, "absent");
+  assert.equal(classifyEuropePmc(reference, 200, {}).status, "uncertain");
+  assert.equal(classifyEuropePmc(reference, 200, {
+    hitCount: 2,
+    resultList: { result: [] }
+  }).status, "uncertain");
 });
 
 test("DOAJ only confirms presence from exact DOI and concordant title", () => {
@@ -128,6 +133,8 @@ test("DOAJ only confirms presence from exact DOI and concordant title", () => {
 
   const absent = classifyDoaj(reference, 200, { total: 0, results: [] });
   assert.equal(absent.status, "absent");
+  assert.equal(classifyDoaj(reference, 200, {}).status, "uncertain");
+  assert.equal(classifyDoaj(reference, 200, { total: 1, results: [] }).status, "uncertain");
   assert.equal(classifyDoaj(reference, 503, null).status, "uncertain");
 });
 
@@ -141,4 +148,72 @@ test("DOAJ article without DOI remains uncertain, never silently absent", () => 
     results: [{ bibjson: { title: reference.title, year: "2019" } }]
   });
   assert.equal(matchedByTitleOnly.status, "uncertain");
+});
+
+test("exact PMID plus DOI confirms a provider record when only its display title varies", () => {
+  const guidelineReference = {
+    title: "Nutritional Management Guidelines for Sarcopenia and Frailty 2025",
+    doi: "10.1111/ggi.70275",
+    pmid: "41524691"
+  };
+  const expandedProviderTitle =
+    "Guidelines for Nutritional Management of Sarcopenia and Frailty 2025. Guest Editor: Masafumi Kuzuya.";
+
+  const openAlex = classifyOpenAlex(guidelineReference, 200, {
+    id: "https://openalex.org/W123",
+    ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/41524691/" },
+    doi: "https://doi.org/10.1111/ggi.70275",
+    display_name: expandedProviderTitle
+  });
+  assert.equal(openAlex.status, "present");
+  assert.equal(openAlex.evidence.matched_by, "PMID + DOI");
+  assert.equal(openAlex.evidence.title_variant, true);
+
+  const pubmed = classifyPubMed(guidelineReference, 200, {
+    result: {
+      uids: ["41524691"],
+      "41524691": {
+        uid: "41524691",
+        title: expandedProviderTitle,
+        articleids: [{ idtype: "doi", value: "10.1111/ggi.70275" }]
+      }
+    }
+  });
+  assert.equal(pubmed.status, "present");
+  assert.equal(pubmed.evidence.matched_by, "PMID + DOI");
+  assert.equal(pubmed.evidence.title_variant, true);
+
+  const europePmc = classifyEuropePmc(guidelineReference, 200, {
+    hitCount: 1,
+    resultList: {
+      result: [{
+        source: "MED",
+        pmid: "41524691",
+        doi: "10.1111/ggi.70275",
+        title: expandedProviderTitle
+      }]
+    }
+  });
+  assert.equal(europePmc.status, "present");
+  assert.equal(europePmc.evidence.matched_by, "PMID + DOI + SRC:MED");
+  assert.equal(europePmc.evidence.title_variant, true);
+});
+
+test("a title-only mismatch without a second agreeing strong identifier remains uncertain", () => {
+  const guidelineReference = {
+    title: "Nutritional Management Guidelines for Sarcopenia and Frailty 2025",
+    doi: "10.1111/ggi.70275",
+    pmid: "41524691"
+  };
+  const result = classifyPubMed(guidelineReference, 200, {
+    result: {
+      uids: ["41524691"],
+      "41524691": {
+        uid: "41524691",
+        title: "An unrelated title",
+        articleids: []
+      }
+    }
+  });
+  assert.equal(result.status, "uncertain");
 });
