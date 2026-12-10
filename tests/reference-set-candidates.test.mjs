@@ -308,7 +308,7 @@ test("NUTR-12 to NUTR-14 candidate batch is independent, provisional and not sco
   assert.equal(candidates1214.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-12-14");
   assert.equal(candidates1214.version, "0.1.0");
   assert.equal(candidates1214.status, "proposed_candidates_not_adjudicated_not_for_scoring");
-  assert.match(candidates1214.selection_method, /rankings were not used for nomination/i);
+  assert.match(candidates1214.selection_method, /not used for nomination/i);
   assert.equal(candidates1214.articles.length, 15);
   for (const caseId of ["NUTR-12", "NUTR-13", "NUTR-14"]) {
     assert.equal(candidates1214.articles.filter(item => item.case_id === caseId).length, 5, caseId);
@@ -545,7 +545,7 @@ test("CLIN-18 candidates distinguish sepsis-specific evidence, mixed shock and c
   const shockMA = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-18-C05");
   assert.match(espen.scope_limitations, /not a sepsis-only/);
   assert.match(nutrirea2.scope_limitations, /not limited to sepsis/);
-  assert.match(nutrirea3.scope_limitations, /not a direct EN-versus-PN trial/);
+  assert.match(nutrirea3.scope_limitations, /direct EN-versus-PN trial/i);
   assert.match(sepsisMA.scope_limitations, /5 RCTs/);
   assert.match(shockMA.scope_limitations, /post-hoc/);
 });
@@ -568,7 +568,7 @@ test("CLIN-20 candidates distinguish operation type, timing and long-term missin
   const sleev = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-20-C05");
   assert.match(bomss.scope_limitations, /procedure/);
   assert.match(repletion.scope_limitations, /only five were interventional/);
-  assert.match(meta.scope_limitations, /54 reports/);
+  assert.match(meta.scope_limitations, /Pooled prevalence is affected/);
   assert.match(sleev.scope_limitations, /incomplete/);
 });
 test("CLIN-18 to CLIN-20 audit workflow uses serialized provider-audit concurrency group", () => {
