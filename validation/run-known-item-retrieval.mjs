@@ -102,7 +102,7 @@ function extractRecordIdentifierSets(record, source) {
     article?.DOI,
     article?.ids?.doi,
     ...asArray(article?.articleids)
-      .filter(entry => String(entry?.idtype || "").toLowerCase() === "doi")
+      .filter(entry => entry?.idtype === "doi")
       .map(entry => entry?.value),
     ...asArray(article?.identifier)
       .filter(entry => String(entry?.type || "").toLowerCase() === "doi")
