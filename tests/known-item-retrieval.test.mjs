@@ -171,6 +171,19 @@ test("provider deduplication mirrors title-year-author and title-year-journal fa
   assert.equal(deduplicateSourceRecords(journalRecords, "europepmc").records.length, 1);
 });
 
+test("metadata conflicts after a strong-ID merge make title fallback keys ambiguous", () => {
+  const records = [
+    { doi: "10.1000/same-work", title: "Original indexed title", year: "2021", authors: [{ name: "Jane Smith" }] },
+    { doi: "10.1000/same-work", title: "Corrected title variant", year: "2022", authors: [{ name: "Jane Smith" }] },
+    { title: "Original indexed title", year: "2021", authors: [{ name: "Jane Smith" }] }
+  ];
+  const result = deduplicateSourceRecords(records, "europepmc");
+  // The first two share one DOI and merge. Their title/year conflict makes
+  // the old fallback key ambiguous, so the third record must remain separate.
+  assert.equal(result.records.length, 2);
+  assert.equal(result.duplicate_count, 1);
+});
+
 test("provider deduplication never merges on title-year alone or through conflicting shared IDs", () => {
   const insufficientMetadata = [
     { title: "Hospital malnutrition screening methods", year: "2021" },
