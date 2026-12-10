@@ -8,6 +8,9 @@ const candidates = JSON.parse(
 const activeReferenceSet = JSON.parse(
   readFileSync(new URL("../validation/known-item-reference-set-v1.json", import.meta.url), "utf8")
 );
+const candidates0911 = JSON.parse(
+  readFileSync(new URL("../validation/reference-set-candidates-nutr-09-11-2026-12-10.json", import.meta.url), "utf8")
+);
 
 test("candidate expansion batch is clearly provisional and independent of live results", () => {
   assert.equal(candidates.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-06-08");
@@ -174,4 +177,66 @@ test("prefilled NUTR-06 to NUTR-08 adjudication CSV has 56 aligned columns and a
   const timeoutRow = rows.slice(1).find(row => row[byId.get("reference_id")] === "NUTR-06-C02");
   assert.equal(timeoutRow[byId.get("europepmc_presence")], "uncertain");
   assert.match(timeoutRow[byId.get("notes")], /do not interpret as absent/);
+});
+
+test("NUTR-09 to NUTR-11 candidate batch is independent, provisional and not scored", () => {
+  assert.equal(candidates0911.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-09-11");
+  assert.equal(candidates0911.version, "0.1.0");
+  assert.equal(candidates0911.status, "proposed_candidates_not_adjudicated_not_for_scoring");
+  assert.match(candidates0911.selection_method, /independently of ResearchMate result rankings/i);
+  assert.equal(candidates0911.articles.length, 15);
+  for (const caseId of ["NUTR-09", "NUTR-10", "NUTR-11"]) {
+    assert.equal(candidates0911.articles.filter(item => item.case_id === caseId).length, 5, caseId);
+  }
+});
+
+test("NUTR-09 to NUTR-11 proposals have strong IDs and all reviewer/provider states pending", () => {
+  const ids = candidates0911.articles.map(item => item.reference_id);
+  assert.equal(new Set(ids).size, 15);
+  for (const item of candidates0911.articles) {
+    assert.ok(item.title);
+    assert.ok(item.publication_year >= 2010);
+    assert.match(item.doi, /^10\.\d{4,9}\/\S+$/);
+    assert.match(item.pmid, /^\d+$/);
+    assert.equal(item.reviewer1_decision, "pending");
+    assert.equal(item.reviewer2_decision, "pending");
+    assert.equal(item.final_decision, "pending");
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(item.source_presence?.[provider], "not_assessed");
+      assert.equal(item.source_presence_checked_at?.[provider], null);
+    }
+  }
+});
+
+test("NUTR-09 to NUTR-11 proposals do not modify the active reference set", () => {
+  assert.equal(activeReferenceSet.version, "1.0.2");
+  assert.equal(activeReferenceSet.articles.length, 20);
+  assert.ok(activeReferenceSet.articles.every(item =>
+    !["NUTR-09", "NUTR-10", "NUTR-11"].includes(item.case_id)
+  ));
+});
+
+test("NUTR-10 and NUTR-11 correction and negative-result flags are preserved", () => {
+  const lookAhead = candidates0911.articles.find(item => item.reference_id === "NUTR-10-C01");
+  const esmo = candidates0911.articles.find(item => item.reference_id === "NUTR-11-C02");
+  const epaTrial = candidates0911.articles.find(item => item.reference_id === "NUTR-11-C05");
+
+  assert.ok(lookAhead.linked_corrections_or_retractions.length > 0);
+  assert.ok(esmo.linked_corrections_or_retractions.length > 0);
+  assert.match(epaTrial.study_design, /single-arm/i);
+  assert.match(epaTrial.scope_limitations, /primary endpoint/i);
+});
+
+test("NUTR-09 to NUTR-11 provider audit shares the serialized provider-audit group", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/reference-candidate-presence-audit-nutr09-11.yml", import.meta.url),
+    "utf8"
+  );
+  const existingWorkflow = readFileSync(
+    new URL("../.github/workflows/reference-candidate-presence-audit.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(workflow, /group: known-item-presence-audit/);
+  assert.match(existingWorkflow, /group: known-item-presence-audit/);
+  assert.match(workflow, /reference-set-candidates-nutr-09-11-2026-12-10\.json/);
 });
