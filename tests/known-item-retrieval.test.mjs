@@ -572,6 +572,22 @@ test("year-desc treats 20 raw records with a within-provider duplicate as only 1
   assert.match(runnerSource, /firstPageYearCandidateCount = deduplicateSourceRecords\(/);
 });
 
+test("frontend fallback identity merges count a provider's first unique year candidate exactly once", () => {
+  const frontendSource = readFileSync(
+    new URL("../index.html", import.meta.url),
+    "utf8"
+  );
+  const fallbackBlock = frontendSource.match(
+    /if \(fallbackMatches\.size === 1\) \{([\\s\\S]*?)\\n    \}/
+  )?.[1];
+
+  assert.ok(fallbackBlock, "frontend fallback-merge branch must exist");
+  assert.match(
+    fallbackBlock,
+    /if \(publicationYear && !existing\.sourceRanks\?\.\[source\]\) \{\s*state\.bySource\[source\]\.yearCandidateCount \+= 1;\s*\}/
+  );
+});
+
 test("combined year-desc page can complete with fewer than 20 results when no source reports more", () => {
   const providerRows = [
     { source: "openalex", fetchResult: { first_page_records: Array(8).fill({}), first_page_year_candidate_count: 8, first_page_has_more: false } },
