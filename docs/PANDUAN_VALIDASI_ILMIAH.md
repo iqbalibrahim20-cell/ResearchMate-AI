@@ -148,7 +148,7 @@ Mode gabungan harus diuji terpisah dari setiap provider tunggal. Gabungkan respo
 
 Untuk pengurutan relevance, hitung Reciprocal Rank Fusion dari posisi rekaman pada setiap provider: jumlahkan `1 / (60 + rank_provider)` untuk setiap sumber yang menyumbang rekaman tersebut. Pertahankan posisi mentah provider sebelum filter tahun/deduplikasi. Untuk year-desc, urutkan kandidat unik berdasarkan tahun publikasi menurun. Catat kebijakan tie-breaker dan ketidakpastian urutan tie akibat respons sumber paralel.
 
-Jika setelah deduplikasi gabungan masih kurang dari 20 artikel dan provider menyatakan masih memiliki halaman berikutnya, hasil mode gabungan harus ditandai incomplete dan tidak boleh dihitung sebagai retrieval miss. Mode gabungan yang lengkap harus diuji dengan query, filter, dan parameter yang sama untuk semua provider.
+Gunakan hanya halaman respons pertama tiap provider untuk menyusun halaman gabungan. Jangan menggunakan halaman kedua atau berikutnya yang diambil oleh runner khusus provider tunggal. Untuk relevance, tandai incomplete bila deduplikasi halaman awal menyisakan kurang dari 20 artikel sementara sumber masih memiliki hasil. Untuk year-desc, tandai incomplete secara konservatif bila ada provider yang menghasilkan kurang dari 20 kandidat bertahun valid pada halaman awal tetapi masih memiliki hasil; kandidat dari halaman berikutnya dapat mengubah urutan global 20 artikel terbaru.
 
 ## 7. Kriteria pilot dan keputusan rilis
 
