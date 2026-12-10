@@ -150,7 +150,29 @@ export function matchReferenceToRecord(reference, record, source) {
     doi: normalizeDOI(reference?.doi),
     pmid: normalizePMID(reference?.pmid)
   };
-  const actual = extractRecordIdentifiers(record, source);
+  const identifierSets = extractRecordIdentifierSets(record, source);
+  const conflictingFields = Object.entries(identifierSets)
+    .filter(([, values]) => values.size > 1)
+    .map(([field]) => field);
+  const actual = Object.fromEntries(
+    Object.entries(identifierSets).map(([field, values]) => [
+      field,
+      [...values][0] || ""
+    ])
+  );
+
+  // Do not accept a hit just because the first candidate identifier happens
+  // to match when the same provider record contains multiple conflicting
+  // values for a strong identifier field.
+  if (conflictingFields.length) {
+    return {
+      matched: false,
+      reason: "intra_record_identifier_conflict",
+      expected,
+      actual,
+      conflicting_fields: conflictingFields
+    };
+  }
 
   const doiMatch = Boolean(expected.doi && actual.doi && expected.doi === actual.doi);
   const pmidMatch = Boolean(expected.pmid && actual.pmid && expected.pmid === actual.pmid);
@@ -1100,9 +1122,14 @@ function matchResults(references, records, source) {
       const result = matchReferenceToRecord(reference, record, source);
       if (result.matched) {
         matched.add(reference.reference_id);
-      } else if (result.reason === "strong_identifier_conflict") {
+      } else if ([
+        "strong_identifier_conflict",
+        "intra_record_identifier_conflict"
+      ].includes(result.reason)) {
         conflicts.push({
           reference_id: reference.reference_id,
+          reason: result.reason,
+          conflicting_fields: result.conflicting_fields || [],
           expected: result.expected,
           actual: result.actual
         });
@@ -1214,10 +1241,15 @@ function matchCombinedGroupsToReferences(references, groups) {
           matched.add(reference.reference_id);
           break;
         }
-        if (result.reason === "strong_identifier_conflict") {
+        if ([
+          "strong_identifier_conflict",
+          "intra_record_identifier_conflict"
+        ].includes(result.reason)) {
           conflicts.push({
             reference_id: reference.reference_id,
             source: member.source,
+            reason: result.reason,
+            conflicting_fields: result.conflicting_fields || [],
             expected: result.expected,
             actual: result.actual
           });
@@ -1470,7 +1502,7 @@ function toMarkdown(report) {
     lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.below_min_year_records_filtered ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + (row.missing_or_unparseable_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
   }
   lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
-  lines.push("A reference is counted as retrieved only when PMID or DOI matches without a conflicting strong identifier. Boundary probes are reported separately and never increase the positive retrieval score.", "");
+  lines.push("A reference is counted as retrieved only when PMID or DOI matches without contradictory identifiers, including multiple conflicting values inside a single provider record. Identity conflicts are reported separately. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   lines.push("", "## Combined All-source results", "");
   lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
   lines.push("| Case | Sort | Query | Eligible | Retrieved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |");
@@ -1557,7 +1589,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.4.0",
+    schema_version: "1.5.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
