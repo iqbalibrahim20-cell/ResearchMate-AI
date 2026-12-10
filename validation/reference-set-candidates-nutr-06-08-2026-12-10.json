@@ -18,12 +18,6 @@
     "NUTR-07": "Protein supplementation and sarcopenia in older adults: older-adult populations, sarcopenia/frailty, protein intervention and relevant muscle/functional outcomes; exercise may be a co-intervention.",
     "NUTR-08": "Dietary protein intake in chronic kidney disease: adult CKD populations, dietary protein restriction or intake targets and renal/nutritional outcomes; dialysis and non-dialysis populations must be distinguished."
   },
-  "provider_presence_statuses": {
-    "openalex": "not_assessed",
-    "pubmed": "not_assessed",
-    "europepmc": "not_assessed",
-    "doaj": "not_assessed"
-  },
   "providers": [
     "openalex",
     "pubmed",
@@ -70,16 +64,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W3009427334",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/32115791/",
+        "europepmc": "https://europepmc.org/article/MED/32115791",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1002%2Fncp.10474?page=1&pageSize=10"
       }
     },
     {
@@ -114,16 +114,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "uncertain",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4408537193",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/40090863/",
+        "europepmc": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID%3A40090863+AND+SRC%3AMED&format=json&resultType=core&pageSize=2",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1111%2F1747-0080.70003?page=1&pageSize=10"
       }
     },
     {
@@ -158,16 +164,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4401928303",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39187889/",
+        "europepmc": "https://europepmc.org/article/MED/39187889",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1002%2Fncp.11203?page=1&pageSize=10"
       }
     },
     {
@@ -202,16 +214,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W2759057209",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/29429529/",
+        "europepmc": "https://europepmc.org/article/MED/29429529",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.nut.2017.09.007?page=1&pageSize=10"
       }
     },
     {
@@ -246,16 +264,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4220764128",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/35274317/",
+        "europepmc": "https://europepmc.org/article/MED/35274317",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1002%2Fjpen.2368?page=1&pageSize=10"
       }
     },
     {
@@ -290,16 +314,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4407357158",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/39955964/",
+        "europepmc": "https://europepmc.org/article/MED/39955964",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.archger.2025.105783?page=1&pageSize=10"
       }
     },
     {
@@ -334,16 +364,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W3205901040",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/34673936/",
+        "europepmc": "https://europepmc.org/article/MED/34673936",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1093%2Fajcn%2Fnqab355?page=1&pageSize=10"
       }
     },
     {
@@ -378,16 +414,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4391909845",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/38374703/",
+        "europepmc": "https://europepmc.org/article/MED/38374703",
+        "doaj": "https://doaj.org/article/7b0b797967de44909be5af9913fd19ba"
       }
     },
     {
@@ -422,16 +464,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "present"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4391765353",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/38350303/",
+        "europepmc": "https://europepmc.org/article/MED/38350303",
+        "doaj": "https://doaj.org/article/8aa629dafbd54326ac84ddb47d7350af"
       }
     },
     {
@@ -466,23 +514,29 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
       },
       "provider_title_variants": {
         "publisher": "Nutritional Management Guidelines for Sarcopenia and Frailty 2025",
         "pubmed_and_europepmc": "Guidelines for Nutritional Management of Sarcopenia and Frailty 2025. Guest Editor: Masafumi Kuzuya. This publication has been supported by The Japan Geriatrics Society and National Center for Geriatrics and Gerontology (NCGG) (Japan).",
         "openalex": "Nutritional Management Guidelines for Sarcopenia and Frailty 2025"
       },
-      "publisher_record_url": "https://onlinelibrary.wiley.com/doi/10.1111/ggi.70275"
+      "publisher_record_url": "https://onlinelibrary.wiley.com/doi/10.1111/ggi.70275",
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W7122473639",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/41524691/",
+        "europepmc": "https://europepmc.org/article/MED/41524691",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1111%2Fggi.70275?page=1&pageSize=10"
+      }
     },
     {
       "reference_id": "NUTR-08-C01",
@@ -516,16 +570,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W2895075595",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/33118160/",
+        "europepmc": "https://europepmc.org/article/MED/33118160",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1002%2F14651858.CD001892.pub5?page=1&pageSize=10"
       }
     },
     {
@@ -560,16 +620,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4392980187",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/38519239/",
+        "europepmc": "https://europepmc.org/article/MED/38519239",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1016%2Fj.kint.2023.10.016?page=1&pageSize=10"
       }
     },
     {
@@ -611,16 +677,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W3074864365",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/32829751/",
+        "europepmc": "https://europepmc.org/article/MED/32829751",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1053%2Fj.ajkd.2020.05.006?page=1&pageSize=10"
       }
     },
     {
@@ -655,16 +727,22 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W4306638459",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/36514407/",
+        "europepmc": "https://europepmc.org/article/MED/36514407",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.34067%2FKID.0002982022?page=1&pageSize=10"
       }
     },
     {
@@ -699,18 +777,59 @@
       "final_decision": "pending",
       "reviewer_notes": "",
       "source_presence": {
-        "openalex": "not_assessed",
-        "pubmed": "not_assessed",
-        "europepmc": "not_assessed",
-        "doaj": "not_assessed"
+        "openalex": "present",
+        "pubmed": "present",
+        "europepmc": "present",
+        "doaj": "absent"
       },
       "source_presence_checked_at": {
-        "openalex": null,
-        "pubmed": null,
-        "europepmc": null,
-        "doaj": null
+        "openalex": "2026-12-10",
+        "pubmed": "2026-12-10",
+        "europepmc": "2026-12-10",
+        "doaj": "2026-12-10"
+      },
+      "source_presence_evidence": {
+        "openalex": "https://openalex.org/W7225292762",
+        "pubmed": "https://pubmed.ncbi.nlm.nih.gov/42988186/",
+        "europepmc": "https://europepmc.org/article/MED/42988186",
+        "doaj": "https://doaj.org/api/search/articles/doi%3A10.1053%2Fj.jrn.2026.10.008?page=1&pageSize=10"
       }
     }
   ],
-  "reference_set_id": "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-06-08"
+  "reference_set_id": "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-06-08",
+  "provider_presence_summary": {
+    "openalex": {
+      "present": 15,
+      "absent": 0,
+      "uncertain": 0,
+      "not_assessed": 0
+    },
+    "pubmed": {
+      "present": 15,
+      "absent": 0,
+      "uncertain": 0,
+      "not_assessed": 0
+    },
+    "europepmc": {
+      "present": 14,
+      "absent": 0,
+      "uncertain": 1,
+      "not_assessed": 0
+    },
+    "doaj": {
+      "present": 2,
+      "absent": 13,
+      "uncertain": 0,
+      "not_assessed": 0
+    }
+  },
+  "provider_presence_audit": {
+    "workflow_run_id": 48456690909,
+    "workflow_url": "https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48456690909",
+    "artifact_id": 16359503135,
+    "artifact_name": "proposed-reference-candidate-presence-nutr-06-08",
+    "checked_at": "2026-12-10T02:30:55.693Z",
+    "method": "Exact PMID lookup in OpenAlex, PubMed ESummary and Europe PMC SRC:MED; exact DOI lookup in DOAJ. Exact PMID+DOI may confirm a documented provider title variant, with the variant retained in evidence. Technical errors and incomplete responses are uncertain, not absent.",
+    "note": "Presence states describe provider indexing only. They do not make a candidate clinically relevant or approved for scoring."
+  }
 }

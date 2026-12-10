@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: reference-candidate-presence-audit
+  group: known-item-presence-audit
   cancel-in-progress: false
 
 jobs:
