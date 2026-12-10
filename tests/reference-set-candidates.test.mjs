@@ -20,6 +20,10 @@ const candidatesclin1517 = JSON.parse(
   readFileSync(new URL("../validation/reference-set-candidates-clin-15-17-2026-12-10.json", import.meta.url), "utf8")
 );
 
+const candidatesclin1820 = JSON.parse(
+  readFileSync(new URL("../validation/reference-set-candidates-clin-18-20-2026-12-10.json", import.meta.url), "utf8")
+);
+
 test("candidate expansion batch is clearly provisional and independent of live results", () => {
   assert.equal(candidates.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-NUTR-06-08");
   assert.equal(candidates.version, "0.1.0");
@@ -497,6 +501,97 @@ test("prefilled CLIN-15 to CLIN-17 adjudication CSV has 56 aligned columns and 1
     for (const p of ["openalex","pubmed","europepmc","doaj"]) {
       assert.equal(row[ix.get(p+"_presence")],"not_assessed");
       assert.equal(row[ix.get(p+"_checked_at")],"");
+    }
+  }
+});
+
+
+test("CLIN-18 to CLIN-20 candidate batch is independent, provisional and not scored", () => {
+  assert.equal(candidatesclin1820.candidate_set_id, "RESEARCHMATE-REFERENCE-CANDIDATES-CLIN-18-20");
+  assert.equal(candidatesclin1820.version, "0.1.0");
+  assert.equal(candidatesclin1820.status, "proposed_candidates_not_adjudicated_not_for_scoring");
+  assert.match(candidatesclin1820.selection_method, /rankings were not used for nomination/i);
+  assert.equal(candidatesclin1820.articles.length, 15);
+  for (const caseId of ["CLIN-18", "CLIN-19", "CLIN-20"]) {
+    assert.equal(candidatesclin1820.articles.filter(item => item.case_id === caseId).length, 5, caseId);
+  }
+});
+test("CLIN-18 to CLIN-20 proposals have traceable identifiers and pending adjudication", () => {
+  assert.equal(new Set(candidatesclin1820.articles.map(item => item.reference_id)).size, 15);
+  for (const item of candidatesclin1820.articles) {
+    assert.ok(item.title);
+    assert.ok(item.publication_year >= 2010);
+    assert.ok(hasValidDoi(item.doi));
+    assert.ok(/^[0-9]+$/.test(item.pmid));
+    assert.equal(item.reviewer1_decision, "pending");
+    assert.equal(item.reviewer2_decision, "pending");
+    assert.equal(item.final_decision, "pending");
+    for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
+      assert.equal(item.source_presence?.[provider], "not_assessed");
+      assert.equal(item.source_presence_checked_at?.[provider], null);
+    }
+  }
+});
+test("CLIN-18 to CLIN-20 proposals leave active reference set unchanged", () => {
+  assert.equal(activeReferenceSet.version, "1.0.2");
+  assert.equal(activeReferenceSet.articles.length, 20);
+  assert.ok(activeReferenceSet.articles.every(item => !["CLIN-18", "CLIN-19", "CLIN-20"].includes(item.case_id)));
+});
+test("CLIN-18 candidates distinguish sepsis-specific evidence, mixed shock and calorie dose", () => {
+  const espen = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-18-C01");
+  const nutrirea2 = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-18-C02");
+  const nutrirea3 = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-18-C03");
+  const sepsisMA = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-18-C04");
+  const shockMA = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-18-C05");
+  assert.match(espen.scope_limitations, /not a sepsis-only/);
+  assert.match(nutrirea2.scope_limitations, /not limited to sepsis/);
+  assert.match(nutrirea3.scope_limitations, /not a direct EN-versus-PN trial/);
+  assert.match(sepsisMA.scope_limitations, /5 RCTs/);
+  assert.match(shockMA.scope_limitations, /post-hoc/);
+});
+test("CLIN-19 candidates distinguish COPD-only, mixed cohorts and supplementation adherence", () => {
+  const macroMA = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-19-C01");
+  const sarcMA = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-19-C02");
+  const pilot = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-19-C03");
+  const mixed = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-19-C04");
+  const recent = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-19-C05");
+  assert.match(macroMA.scope_limitations, /heterogeneity/i);
+  assert.match(sarcMA.scope_limitations, /overlap RCTs/i);
+  assert.match(pilot.scope_limitations, /no significant between-group difference/i);
+  assert.match(mixed.scope_limitations, /only 52% COPD/i);
+  assert.match(recent.scope_limitations, /Single-centre/);
+});
+test("CLIN-20 candidates distinguish operation type, timing and long-term missing-data limitations", () => {
+  const bomss = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-20-C01");
+  const repletion = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-20-C03");
+  const meta = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-20-C04");
+  const sleev = candidatesclin1820.articles.find(item => item.reference_id === "CLIN-20-C05");
+  assert.match(bomss.scope_limitations, /procedure/);
+  assert.match(repletion.scope_limitations, /only five were interventional/);
+  assert.match(meta.scope_limitations, /54 reports/);
+  assert.match(sleev.scope_limitations, /incomplete/);
+});
+test("CLIN-18 to CLIN-20 audit workflow uses serialized provider-audit concurrency group", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/reference-candidate-presence-audit-clin18-20.yml", import.meta.url), "utf8");
+  const existingWorkflow = readFileSync(new URL("../.github/workflows/reference-candidate-presence-audit.yml", import.meta.url), "utf8");
+  assert.match(workflow, /group: known-item-presence-audit/);
+  assert.match(existingWorkflow, /group: known-item-presence-audit/);
+  assert.ok(workflow.includes("reference-set-candidates-clin-18-20-2026-12-10.json"));
+});
+test("prefilled CLIN-18 to CLIN-20 adjudication CSV has 56 aligned columns and 15 candidates", () => {
+  const rows = parseCsvRows(readFileSync(new URL("../validation/reference-candidate-adjudication-clin18-20-2026-12-10.csv", import.meta.url), "utf8"));
+  const headers = rows[0];
+  assert.equal(headers.length, 56);
+  assert.equal(new Set(headers).size, headers.length);
+  assert.equal(rows.length, 16);
+  for (const [index,row] of rows.slice(1).entries()) assert.equal(row.length,headers.length,"row "+(index+2)+" misaligned");
+  const ix = new Map(headers.map((h,i)=>[h,i]));
+  assert.deepEqual(new Set(rows.slice(1).map(row=>row[ix.get("reference_id")])),new Set(candidatesclin1820.articles.map(a=>a.reference_id)));
+  for (const row of rows.slice(1)) {
+    for (const field of ["reviewer1_decision","reviewer2_decision","final_decision"]) assert.equal(row[ix.get(field)],"pending");
+    for (const provider of ["openalex","pubmed","europepmc","doaj"]) {
+      assert.equal(row[ix.get(provider+"_presence")],"not_assessed");
+      assert.equal(row[ix.get(provider+"_checked_at")],"");
     }
   }
 });
