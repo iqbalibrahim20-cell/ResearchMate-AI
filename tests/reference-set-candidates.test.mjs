@@ -37,10 +37,33 @@ test("every proposed item has traceable identifiers and awaits reviewer adjudica
     assert.equal(item.final_decision, "pending");
     assert.equal(item.integrity_review_status.startsWith("pending") || item.integrity_review_status.endsWith("pending"), true);
     for (const provider of ["openalex", "pubmed", "europepmc", "doaj"]) {
-      assert.equal(item.source_presence?.[provider], "not_assessed");
-      assert.equal(item.source_presence_checked_at?.[provider], null);
+      assert.ok(["present", "absent", "uncertain", "not_assessed"].includes(item.source_presence?.[provider]));
+      assert.equal(item.source_presence_checked_at?.[provider], "2026-12-10");
+      assert.match(item.source_presence_evidence?.[provider] || "", /^https:\/\//);
     }
   }
+});
+
+test("four-provider candidate presence audit is traceable and keeps transient errors uncertain", () => {
+  assert.equal(candidates.provider_presence_audit.workflow_run_id, 48456690909);
+  assert.equal(candidates.provider_presence_audit.artifact_id, 16359503135);
+  assert.deepEqual(candidates.provider_presence_summary, {
+    openalex: { present: 15, absent: 0, uncertain: 0, not_assessed: 0 },
+    pubmed: { present: 15, absent: 0, uncertain: 0, not_assessed: 0 },
+    europepmc: { present: 14, absent: 0, uncertain: 1, not_assessed: 0 },
+    doaj: { present: 2, absent: 13, uncertain: 0, not_assessed: 0 }
+  });
+
+  const singleTimeout = candidates.articles.find(item => item.reference_id === "NUTR-06-C02");
+  assert.equal(singleTimeout.source_presence.europepmc, "uncertain");
+  assert.match(singleTimeout.provider_presence_evidence.europepmc, /europepmc/);
+  assert.equal(singleTimeout.source_presence.doaj, "absent");
+
+  const titleVariant = candidates.articles.find(item => item.reference_id === "NUTR-07-C05");
+  assert.equal(titleVariant.source_presence.openalex, "present");
+  assert.equal(titleVariant.source_presence.pubmed, "present");
+  assert.equal(titleVariant.source_presence.europepmc, "present");
+  assert.equal(titleVariant.source_presence.doaj, "absent");
 });
 
 test("proposal expansion never alters the active provisional reference set", () => {
