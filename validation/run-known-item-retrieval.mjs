@@ -727,20 +727,19 @@ async function fetchSource(source, rawQuery, sortMode = "year-desc") {
 }
 
 function candidateTitle(record, source) {
-  if (source === "doaj") return String(record?.bibjson?.title || "");
-  if (source === "openalex") return String(record?.display_name || record?.title || "");
-  return String(record?.title || "");
+  const article = recordArticleObject(record, source);
+  return String(article?.title || article?.display_name || record?.display_name || "");
 }
 
 function candidateYear(record, source) {
-  const raw = source === "openalex"
-    ? record?.publication_year
-    : source === "doaj"
-      ? record?.bibjson?.year
-      : source === "europepmc"
-        ? record?.pubYear
-        : (record?.pubdate || record?.sortpubdate);
-  const match = String(raw || "").match(/\b(?:18|19|20)\d{2}\b/);
+  const article = recordArticleObject(record, source);
+  const raw = article?.year ||
+    article?.publication_year ||
+    article?.pubYear ||
+    article?.pubdate ||
+    article?.publication_date ||
+    "";
+  const match = String(raw).match(/\\b(?:18|19|20)\\d{2}\\b/);
   return match ? Number(match[0]) : null;
 }
 
