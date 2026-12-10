@@ -41,17 +41,29 @@ Template mencakup satu record contoh kosong sebagai petunjuk struktur. Hapus con
 
 ## Audit keterindeksan artikel acuan
 
-Gunakan `validation/audit-reference-presence.mjs` untuk memeriksa apakah setiap artikel acuan dapat ditemukan secara independen pada indeks provider:
+Gunakan `validation/audit-reference-presence.mjs` untuk memeriksa apakah setiap kandidat dapat ditemukan secara independen pada indeks provider menggunakan identifier yang kuat:
 
-- OpenAlex: pencarian exact PMID.
-- Europe PMC: pencarian `EXT_ID:PMID AND SRC:MED`.
-- DOAJ: pencarian exact DOI. Jika artikel tidak memiliki DOI, title/year lookup hanya menghasilkan status `uncertain` dan memerlukan pemeriksaan manual.
+- OpenAlex: exact PMID lookup.
+- PubMed: exact PMID ESummary lookup, dengan pemeriksaan judul dan DOI bila DOI tersedia.
+- Europe PMC: exact `EXT_ID:PMID AND SRC:MED`.
+- DOAJ: exact DOI lookup. Jika artikel tidak memiliki DOI, title/year lookup hanya menghasilkan status `uncertain` dan memerlukan pemeriksaan manual.
 
-Audit ini hanya memeriksa **keberadaan rekaman dalam indeks provider**, bukan apakah query umum ResearchMate berhasil menemukan artikel itu. Kedua hal tersebut perlu diuji terpisah.
+Audit ini memeriksa **keberadaan rekaman dalam indeks provider**, bukan apakah query umum ResearchMate berhasil menemukan artikel. Kedua hal tersebut adalah pengukuran yang berbeda.
 
-Workflow `Known-item reference provider presence audit` berjalan ketika file reference set atau skrip audit diperbarui ke `main`, dan dapat dijalankan ulang melalui tab Actions dengan `workflow_dispatch`. Laporan JSON diunggah sebagai artifact bernama `known-item-provider-presence-report` selama 30 hari.
+Workflow `Known-item reference provider presence audit` memeriksa active reference set. Workflow `Proposed reference candidate provider presence audit` memeriksa longlist kandidat terpisah melalui input `RESEARCHMATE_REFERENCE_PATH`; hasil kandidat disimpan sebagai artifact JSON tersendiri. Keduanya dapat dijalankan ulang melalui `workflow_dispatch`; artifact disimpan 30 hari.
 
-Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul yang belum pasti, atau pencarian tanpa identifier kuat sebagai `absent`. Status `uncertain` tidak masuk denominator. Perbarui status dalam reference set hanya setelah memeriksa laporan dan bukti provider.
+Jangan memperlakukan timeout, HTTP 429/5xx, kesalahan jaringan, kecocokan judul yang belum pasti, atau pencarian tanpa identifier kuat sebagai `absent`. Status `uncertain` tidak masuk denominator. Hasil audit tidak mengubah file reference set secara otomatis; reviewer harus memeriksa bukti dan mengesahkan setiap perubahan.
+
+## Batch kandidat independen NUTR-06 sampai NUTR-08
+
+File `reference-set-candidates-nutr-06-08-2026-12-10.json` berisi 15 calon artikel (masing-masing lima untuk NUTR-06, NUTR-07, dan NUTR-08). Status file adalah `proposed_candidates_not_adjudicated_not_for_scoring`; seluruh item menunggu dua reviewer, pemeriksaan integritas bibliografi, dan audit keberadaan masing-masing provider. Kandidat ini **belum** ditambahkan ke active reference set v1.0.2 dan tidak boleh masuk denominator retrieval sebelum disetujui.
+
+Audit kandidat otomatis berjalan melalui workflow `Proposed reference candidate provider presence audit`. Audit menggunakan exact PMID/DOI lookup untuk OpenAlex, PubMed, Europe PMC, dan DOAJ, tetapi hasil `present` pun hanya membuktikan rekaman provider cocok secara bibliografi; hasil tersebut tidak menggantikan keputusan relevansi klinis reviewer. Kegagalan teknis atau kecocokan ambigu tetap `uncertain`.
+
+Catatan khusus batch:
+- NUTR-07-C05 memiliki perbedaan antara issue year yang tercatat PubMed (2025) dan first-online publisher date (12 Januari 2026).
+- NUTR-08-C03 memiliki published erratum PMID 33229127; reviewer harus memeriksa lingkup koreksi tersebut.
+- NUTR-08-C05 adalah RCT single-centre enam bulan berstatus ahead-of-print; endpoint utama renal function reserve dan perubahan eGFR tidak berbeda bermakna antar-kelompok. Jangan membacanya sebagai bukti definitif untuk progresi CKD jangka panjang.
 
 ## Status reference set terbaru
 
