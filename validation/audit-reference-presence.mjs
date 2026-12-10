@@ -186,11 +186,24 @@ export function classifyEuropePmc(reference, httpStatus, payload) {
       http_status: httpStatus
     });
   }
-  const results = payload?.resultList?.result || [];
+  const results = payload?.resultList?.result;
+  if (!Array.isArray(results)) {
+    return response("uncertain", "Europe PMC returned an unexpected result-list structure; the lookup cannot establish presence or absence.", {
+      payload_shape_valid: false,
+      has_result_list: Boolean(payload?.resultList)
+    });
+  }
   if (!results.length) {
+    const hitCount = Number(payload?.hitCount);
+    if (!Number.isFinite(hitCount) || hitCount !== 0) {
+      return response("uncertain", "Europe PMC returned no result rows without a valid zero hit count.", {
+        hit_count: payload?.hitCount ?? null,
+        payload_shape_valid: true
+      });
+    }
     return response("absent", "The exact PMID plus SRC:MED query returned zero Europe PMC records.", {
       matched_by: "PMID + SRC:MED",
-      hit_count: Number(payload?.hitCount ?? 0)
+      hit_count: hitCount
     });
   }
   const record = results.find(item =>
@@ -239,7 +252,15 @@ export function classifyDoaj(reference, httpStatus, payload) {
       http_status: httpStatus
     });
   }
-  const records = payload?.results || [];
+  const records = payload?.results;
+  const total = Number(payload?.total);
+  if (!Array.isArray(records) || !Number.isFinite(total) || total < 0) {
+    return response("uncertain", "DOAJ returned an unexpected article-search response structure; the lookup cannot establish presence or absence.", {
+      payload_shape_valid: false,
+      results_is_array: Array.isArray(records),
+      total: payload?.total ?? null
+    });
+  }
   if (!reference.doi) {
     const matched = records.find(record =>
       titleAgreement(reference.title, record?.bibjson?.title) &&
@@ -258,9 +279,15 @@ export function classifyDoaj(reference, httpStatus, payload) {
     );
   }
   if (!records.length) {
+    if (total !== 0) {
+      return response("uncertain", "DOAJ returned no article rows but reported a non-zero total; the lookup is internally inconsistent.", {
+        matched_by: "DOI",
+        total
+      });
+    }
     return response("absent", "The exact DOI lookup returned zero DOAJ article records.", {
       matched_by: "DOI",
-      total: Number(payload?.total ?? 0)
+      total
     });
   }
   const expectedDoi = normalizeDoi(reference.doi);
