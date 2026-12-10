@@ -61,13 +61,15 @@ File `reference-set-candidates-nutr-06-08-2026-12-10.json` berisi 15 calon artik
 Audit kandidat otomatis berjalan melalui workflow `Proposed reference candidate provider presence audit`. Audit menggunakan exact PMID/DOI lookup untuk OpenAlex, PubMed, Europe PMC, dan DOAJ. Bila PMID dan DOI sama-sama cocok, metadata judul yang memiliki varian provider tercatat sebagai `title_variant`, bukan dianggap rekaman berbeda; bila hanya satu identifier kuat cocok tetapi judul tidak concordant, status tetap `uncertain`. Hasil `present` hanya membuktikan rekaman provider cocok secara bibliografi; hasil tersebut tidak menggantikan keputusan relevansi klinis reviewer. Kegagalan teknis atau kecocokan ambigu tetap `uncertain`.
 
 Catatan khusus batch:
-- NUTR-07-C05 menggunakan judul kanonik publisher Wiley; field judul PubMed/Europe PMC menyertakan tambahan Guest Editor/sponsor, sementara PMID dan DOI sama. Variasi ini disimpan eksplisit. PubMed mencatat issue year Desember 2025, Wiley first published 12 Januari 2026, dan versi bahasa Jepang diterbitkan April 2025.
+- NUTR-07-C05 menggunakan judul kanonik publisher Wiley; field judul PubMed/Europe PMC menyertakan tambahan Guest Editor/sponsor, sementara PMID dan DOI sama. Variasi ini disimpan eksplisit dan audit menggunakan dual exact identifier sebagai bukti presence, sambil tetap mencatat title variant. PubMed mencatat issue year Desember 2025, Wiley first published 12 Januari 2026, dan versi bahasa Jepang diterbitkan April 2025.
 - NUTR-08-C03 memiliki published erratum PMID 33229127; reviewer harus memeriksa lingkup koreksi tersebut.
 - NUTR-08-C05 adalah RCT single-centre enam bulan berstatus ahead-of-print; endpoint utama renal function reserve dan perubahan eGFR tidak berbeda bermakna antar-kelompok. Jangan membacanya sebagai bukti definitif untuk progresi CKD jangka panjang.
 
 ## Status reference set terbaru
 
-Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Seluruh 20 artikel memiliki record PubMed, OpenAlex, dan Europe PMC yang terkonfirmasi. Audit ulang 10 Desember 2026 mencatat 4 present dan 16 absent pada indeks artikel DOAJ, tanpa status uncertain pada tiga provider yang diaudit ulang. Satu item adalah boundary probe dan bukan referensi positif. Semua artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
+Reference set versi 1.0.2 berisi 20 artikel acuan sementara untuk NUTR-01 sampai NUTR-05. Artikel diperoleh dari rekaman PubMed independen, bukan dari ranking ResearchMate. Snapshot re-audit awal (10 Desember 2026) mencatat seluruh 20 rekaman present di PubMed/OpenAlex/Europe PMC, serta 4 present dan 16 absent pada indeks artikel DOAJ; satu item adalah boundary probe dan bukan referensi positif.
+
+Re-audit berikutnya setelah audit diperluas ke empat provider [workflow #48455604767](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48455604767) menghasilkan OpenAlex 20 present, PubMed 20 present, Europe PMC 16 present + 4 uncertain (empat timeout pada request exact PMID), dan DOAJ 4 present + 16 absent. Tidak ada status EPMC yang menjadi absent. Empat timeout adalah kegagalan lookup saat audit ini, bukan bukti rekaman tidak terindeks; status kehadiran yang sudah didukung bukti audit sebelumnya tidak diubah otomatis. Semua artikel tetap menunggu adjudikasi reviewer sebelum reference set dibekukan.
 
 
 
