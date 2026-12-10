@@ -96,3 +96,6 @@ Pemeriksaan ulang independen terhadap JSON schema 1.4.0 menghasilkan:
 Artefak mesin run #12 dapat diunduh dari tab Artifacts pada [GitHub Actions run #12](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48443400711). File JSON utama di dalam artefak adalah \`known-item-retrieval-results-latest.json\`.
 
 PR yang menyertakan laporan ini hanya mengubah dokumentasi dan regression tests. Frontend produksi (\`index.html\`) serta Cloudflare Worker tidak diubah.
+
+
+*Catatan denominator All-source: 19 berarti gabungan positive references yang tercatat `present` pada **setidaknya satu** dari empat provider. Ini bukan berarti seluruh 19 artikel tercatat pada keempat provider. Perhitungan per-provider tetap memakai denominator masing-masing pada tabel di atas.*
