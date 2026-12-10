@@ -1185,7 +1185,10 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       error,
       eligible_positive_reference_ids: eligible.map(item => item.reference_id),
       eligible_positive_reference_count: eligible.length,
+      assessable_positive_reference_count: null,
       retrieved_positive_reference_ids: [],
+      unresolved_positive_reference_ids: null,
+      unresolved_positive_reference_count: null,
       not_retrieved_positive_reference_ids: null,
       retrieved_positive_reference_count: null,
       retrieval_rate_first_page: null,
@@ -1209,10 +1212,12 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
   const paginationIncomplete = fetchResult.pagination_cap_reached === true || Boolean(fetchResult.pagination_error);
   const positiveMatches = matchResults(eligible, records, source);
   const boundaryMatches = matchResults(boundary, records, source);
-  const matched = new Set(positiveMatches.matched_reference_ids);
-  const missing = eligible
-    .filter(item => !matched.has(item.reference_id))
-    .map(item => item.reference_id);
+  const accounting = accountForReferenceMatches(
+    eligible,
+    positiveMatches,
+    paginationIncomplete
+  );
+  const matched = new Set(accounting.matchedIds);
 
   return {
     case_id: benchmarkCase.id,
@@ -1224,10 +1229,13 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     status: paginationIncomplete ? "incomplete" : "completed",
     eligible_positive_reference_ids: eligible.map(item => item.reference_id),
     eligible_positive_reference_count: eligible.length,
+    assessable_positive_reference_count: paginationIncomplete ? null : accounting.assessableCount,
     retrieved_positive_reference_ids: [...matched],
-    not_retrieved_positive_reference_ids: paginationIncomplete ? null : missing,
+    unresolved_positive_reference_ids: accounting.unresolvedIds,
+    unresolved_positive_reference_count: accounting.unresolvedIds.length,
+    not_retrieved_positive_reference_ids: paginationIncomplete ? null : accounting.notRetrievedIds,
     retrieved_positive_reference_count: paginationIncomplete ? null : matched.size,
-    retrieval_rate_first_page: paginationIncomplete || !eligible.length ? null : Number((matched.size / eligible.length).toFixed(4)),
+    retrieval_rate_first_page: accounting.retrievalRate,
     boundary_probe_ids: boundary.map(item => item.reference_id),
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
@@ -1373,10 +1381,12 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
 
   const positiveMatches = matchCombinedGroupsToReferences(eligible, firstPageGroups);
   const boundaryMatches = matchCombinedGroupsToReferences(boundary, firstPageGroups);
-  const matched = new Set(positiveMatches.matched_reference_ids);
-  const missing = eligible
-    .filter(item => !matched.has(item.reference_id))
-    .map(item => item.reference_id);
+  const accounting = accountForReferenceMatches(
+    eligible,
+    positiveMatches,
+    status !== "completed"
+  );
+  const matched = new Set(accounting.matchedIds);
 
   return {
     case_id: benchmarkCase.id,
@@ -1389,12 +1399,13 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     not_scored_reason: notScoredReason || null,
     eligible_positive_reference_ids: eligible.map(item => item.reference_id),
     eligible_positive_reference_count: eligible.length,
+    assessable_positive_reference_count: status === "completed" ? accounting.assessableCount : null,
     retrieved_positive_reference_ids: [...matched],
-    not_retrieved_positive_reference_ids: status === "completed" ? missing : null,
+    unresolved_positive_reference_ids: accounting.unresolvedIds,
+    unresolved_positive_reference_count: accounting.unresolvedIds.length,
+    not_retrieved_positive_reference_ids: status === "completed" ? accounting.notRetrievedIds : null,
     retrieved_positive_reference_count: status === "completed" ? matched.size : null,
-    retrieval_rate_first_page: status !== "completed" || !eligible.length
-      ? null
-      : Number((matched.size / eligible.length).toFixed(4)),
+    retrieval_rate_first_page: accounting.retrievalRate,
     boundary_probe_ids: boundary.map(item => item.reference_id),
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
