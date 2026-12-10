@@ -763,7 +763,7 @@ function candidateYear(record, source) {
     article?.pubdate ||
     article?.publication_date ||
     "";
-  const match = String(raw).match(/\b(?:18|19|20)\d{2}\b);
+  const match = String(raw).match(/\b(?:18|19|20)\d{2}\b/);
   return match ? Number(match[0]) : null;
 }
 
