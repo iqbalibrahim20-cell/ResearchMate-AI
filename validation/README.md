@@ -297,3 +297,8 @@ Gunakan [ringkasan lima batch audit provider](reports/reference-candidate-provid
 File [CSV adjudikasi gabungan 75 kandidat](reference-candidate-adjudication-all-2026-12-10.csv) menggabungkan lima CSV batch dalam satu lembar kerja dengan 56 kolom. Setiap kandidat muncul satu kali dan tiga kolom keputusan (`reviewer1_decision`, `reviewer2_decision`, `final_decision`) tetap `pending`. Reviewer harus mengisi penilaian secara independen; jangan mengubah status keputusan reviewer lain. CSV per batch tetap dipertahankan untuk jejak audit dan pemeriksaan per topik.
 
 Catatan: kolom provider pada CSV gabungan mempertahankan data yang ada di lembar batch saat nominasi. Snapshot audit provider yang lebih baru dibaca dari laporan audit bertanggal, bukan dengan mengubah keputusan adjudikasi atau file active reference set.
+
+
+## Paket reviewer independen
+
+Untuk mencegah Reviewer 2 melihat keputusan Reviewer 1 sebelum penilaian selesai, gunakan dua file terpisah dalam [paket adjudikasi independen](reviewer-packets/README.md). Paket Reviewer 1 tidak memuat kolom Reviewer 2 atau keputusan final; paket Reviewer 2 tidak memuat kolom Reviewer 1 atau keputusan final. Berikan masing-masing file hanya kepada reviewer yang ditugaskan. Setelah kedua penilaian selesai, baru rekonsiliasikan hasil ke CSV adjudikasi gabungan.
