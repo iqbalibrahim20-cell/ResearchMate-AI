@@ -404,6 +404,29 @@ test("RRF uses preserved provider ranks and title sorting breaks exact-score tie
   );
 });
 
+test("year-desc prioritizes publication year and preserves input order for equal-year candidates", () => {
+  const groups = [
+    { title: "First source candidate", year: 2026, source_ranks: { openalex: 8 } },
+    { title: "Higher RRF candidate from later source", year: 2026, source_ranks: { pubmed: 1, europepmc: 1, doaj: 1 } },
+    { title: "Newer candidate", year: 2027, source_ranks: { doaj: 20 } },
+    { title: "Older candidate", year: 2025, source_ranks: { openalex: 1 } }
+  ];
+
+  assert.ok(
+    reciprocalRankFusionScore(groups[1].source_ranks) >
+    reciprocalRankFusionScore(groups[0].source_ranks)
+  );
+  assert.deepEqual(
+    sortCombinedGroups(groups, "year-desc").map(item => item.title),
+    [
+      "Newer candidate",
+      "First source candidate",
+      "Higher RRF candidate from later source",
+      "Older candidate"
+    ]
+  );
+});
+
 test("matching DOI with a conflicting PMID is not accepted as the same record", () => {
   const result = matchReferenceToRecord(reference, {
     pmid: "99999999",
