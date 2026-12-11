@@ -5,6 +5,7 @@ import path from "node:path";
 import { buildSearchQuery } from "../research-query-engine.mjs";
 import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
 import { createArticleRelevanceScorer } from "../article-relevance.mjs";
+import { extractArticleSearchMetadata } from "../article-metadata.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
@@ -619,34 +620,10 @@ export function reciprocalRankFusionScore(sourceRanks) {
 
 function candidateSearchableFields(record, source) {
   const article = recordArticleObject(record, source);
-  const values = [];
-  const add = value => {
-    if (typeof value === "string" || typeof value === "number") {
-      const text = String(value).trim();
-      if (text) values.push(text);
-    } else if (Array.isArray(value)) {
-      value.forEach(add);
-    } else if (value && typeof value === "object") {
-      for (const key of ["keyword", "name", "value", "term", "descriptor", "text"]) {
-        if (value[key] !== undefined) add(value[key]);
-      }
-    }
-  };
-  add(article?.keywords);
-  add(article?.keywordList);
-  add(article?.meshHeadingList);
-  add(article?.meshHeadings);
-
-  const abstract = typeof article?.abstractText === "string"
-    ? article.abstractText
-    : typeof article?.abstract === "string"
-      ? article.abstract
-      : article?.abstract?.text || "";
-
   return {
     title: candidateTitle(record, source),
-    abstract,
-    keywords: [...new Set(values)]
+    title_variants: [candidateTitle(record, source)],
+    ...extractArticleSearchMetadata(article)
   };
 }
 
@@ -787,33 +764,16 @@ export function deduplicateAcrossProviders(entries) {
         candidateTitle(member.record, member.source)
       ).filter(Boolean))],
       year: candidateYear(primary.record, primary.source),
-      abstract: [...new Set(group.members.map(member => {
-        const article = recordArticleObject(member.record, member.source);
-        return typeof article?.abstractText === "string"
-          ? article.abstractText
-          : typeof article?.abstract === "string" ? article.abstract : "";
-      }).filter(Boolean))].sort((a, b) => b.length - a.length)[0] || "",
-      keywords: [...new Set(group.members.flatMap(member => {
-        const article = recordArticleObject(member.record, member.source);
-        const output = [];
-        const addText = value => {
-          if (typeof value === "string" || typeof value === "number") {
-            const text = String(value).trim();
-            if (text) output.push(text);
-          } else if (Array.isArray(value)) {
-            value.forEach(addText);
-          } else if (value && typeof value === "object") {
-            for (const key of ["keyword", "name", "value", "term", "descriptor", "text"]) {
-              if (value[key] !== undefined) addText(value[key]);
-            }
-          }
-        };
-        addText(article?.keywords);
-        addText(article?.keywordList);
-        addText(article?.meshHeadingList);
-        addText(article?.meshHeadings);
-        return output;
-      }))]
+      abstract: [...new Set(group.members.map(member =>
+        extractArticleSearchMetadata(
+          recordArticleObject(member.record, member.source)
+        ).abstract
+      ).filter(Boolean))].sort((a, b) => b.length - a.length)[0] || "",
+      keywords: [...new Set(group.members.flatMap(member =>
+        extractArticleSearchMetadata(
+          recordArticleObject(member.record, member.source)
+        ).keywords
+      ))]
     };
   });
 
@@ -965,7 +925,7 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
     url.searchParams.set("query", query);
     url.searchParams.set("format", "json");
-    url.searchParams.set("resultType", "lite");
+    url.searchParams.set("resultType", "core");
     url.searchParams.set("pageSize", String(PAGE_SIZE));
     url.searchParams.set("cursorMark", cursorMark);
     if (sortMode === "year-desc") url.searchParams.set("sort", "FIRST_PDATE_D desc");
@@ -1801,7 +1761,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.6.0",
+    schema_version: "1.7.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1820,7 +1780,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       year_to: CURRENT_YEAR,
       sort_modes: {
         "year-desc": "Use the first response page from each source, deduplicate globally, then select the newest 20. DOAJ contributes up to 100 candidates sorted locally by year.",
-        relevance: "Use each source's first response page, deduplicate, apply the same query-aware 70% lexical + 30% normalized RRF ranking as the browser, and select the first 20. The lexical score uses title, keywords, and abstract when available, with shared controlled-concept synonyms; it ranks candidates but does not filter them or classify clinical relevance."
+        relevance: "Use each source's first response page, deduplicate, apply the same query-aware 70% lexical + 30% normalized RRF ranking as the browser, and select the first 20. The lexical score uses title, keywords, and abstract when available, with shared controlled-concept synonyms. OpenAlex abstract_inverted_index is reconstructed and Europe PMC core metadata is requested for abstract/MeSH fields; it ranks candidates but does not filter them or classify clinical relevance."
       },
       exact_phrase: false,
       doaj_year_filter_applied_upstream: true,
@@ -1832,7 +1792,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       combined_all_mode_tested: true,
       combined_all_mode_policy: "Combined rows use only the first response page from each provider: 20 raw candidates for OpenAlex, PubMed, and Europe PMC; 20 for DOAJ relevance; and up to 100 for DOAJ year-desc. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored.",
       deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
-      relevance_ranking_policy: "Hybrid score = 0.70 × lexical_query_match + 0.30 × normalized_RRF. Lexical matching uses the shared expanded query concepts and the available title (weight 1.00), keywords (0.90), and abstract (0.72); phrase matches receive a small field-specific bonus. RRF = sum(1 / (60 + provider_rank)) over contributing sources, normalized by the maximum RRF in the candidate pool. The identical scorer and weights are used by browser and benchmark. This is ranking only: no candidate is removed and the score is not a clinical relevance, study-quality, or risk-of-bias classification.",
+      relevance_ranking_policy: "Hybrid score = 0.70 × lexical_query_match + 0.30 × normalized_RRF. Lexical matching uses the shared expanded query concepts and the available title (weight 1.00), keywords (0.90), and abstract (0.72); phrase matches receive a small field-specific bonus. RRF = sum(1 / (60 + provider_rank)) over contributing sources, normalized by the maximum RRF in the candidate pool. The identical scorer, metadata extractor, and weights are used by browser and benchmark. OpenAlex abstract_inverted_index and Europe PMC core abstract/MeSH metadata are included when indexed. This is ranking only: no candidate is removed and the score is not a clinical relevance, study-quality, or risk-of-bias classification.",
       relevance_ranking: {
         algorithm: "query-aware-hybrid-v1",
         lexical_weight: 0.7,
