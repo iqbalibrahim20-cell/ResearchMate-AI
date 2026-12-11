@@ -5,10 +5,33 @@ on:
     branches:
       - main
     paths:
+      - "index.html"
+      - "worker.js"
+      - "research-query-engine.mjs"
+      - "retrieval-query.mjs"
+      - "retrieval-sort.mjs"
+      - "search-coverage.mjs"
+      - "tests/known-item-retrieval.test.mjs"
+      - "tests/retrieval-sort-comparison.test.mjs"
       - "validation/known-item-reference-set-v1.json"
       - "validation/clinical-query-benchmark-v1.json"
       - "validation/run-known-item-retrieval.mjs"
+      - ".github/workflows/known-item-retrieval-pilot.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "worker.js"
       - "research-query-engine.mjs"
+      - "retrieval-query.mjs"
+      - "retrieval-sort.mjs"
+      - "search-coverage.mjs"
+      - "tests/known-item-retrieval.test.mjs"
+      - "tests/retrieval-sort-comparison.test.mjs"
+      - "validation/known-item-reference-set-v1.json"
+      - "validation/clinical-query-benchmark-v1.json"
+      - "validation/run-known-item-retrieval.mjs"
       - ".github/workflows/known-item-retrieval-pilot.yml"
   workflow_dispatch:
 
