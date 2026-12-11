@@ -1798,7 +1798,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.5.0",
+    schema_version: "1.6.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1817,7 +1817,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       year_to: CURRENT_YEAR,
       sort_modes: {
         "year-desc": "Use the first response page from each source, deduplicate globally, then select the newest 20. DOAJ contributes up to 100 candidates sorted locally by year.",
-        relevance: "Use only each source's first response page, deduplicate globally, then rank with the frontend Reciprocal Rank Fusion formula and select the first 20."
+        relevance: "Use each source's first response page, deduplicate, apply the same query-aware 70% lexical + 30% normalized RRF ranking as the browser, and select the first 20. The lexical score uses title, keywords, and abstract when available, with shared controlled-concept synonyms; it ranks candidates but does not filter them or classify clinical relevance."
       },
       exact_phrase: false,
       doaj_year_filter_applied_upstream: true,
@@ -1829,7 +1829,16 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       combined_all_mode_tested: true,
       combined_all_mode_policy: "Combined rows use only the first response page from each provider: 20 raw candidates for OpenAlex, PubMed, and Europe PMC; 20 for DOAJ relevance; and up to 100 for DOAJ year-desc. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored.",
       deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
-      relevance_ranking_policy: "RRF score = sum(1 / (60 + provider_rank)) over all contributing sources. Provider rank is retained from the raw provider result position before future-year filtering and within-provider deduplication. RRF ties are broken by normalized title using the Indonesian locale, matching the frontend comparator.",
+      relevance_ranking_policy: "Hybrid score = 0.70 × lexical_query_match + 0.30 × normalized_RRF. Lexical matching uses the shared expanded query concepts and the available title (weight 1.00), keywords (0.90), and abstract (0.72); phrase matches receive a small field-specific bonus. RRF = sum(1 / (60 + provider_rank)) over contributing sources, normalized by the maximum RRF in the candidate pool. The identical scorer and weights are used by browser and benchmark. This is ranking only: no candidate is removed and the score is not a clinical relevance, study-quality, or risk-of-bias classification.",
+      relevance_ranking: {
+        algorithm: "query-aware-hybrid-v1",
+        lexical_weight: 0.7,
+        normalized_rrf_weight: 0.3,
+        text_field_weights: { title: 1, keywords: 0.9, abstract: 0.72 },
+        concept_synonyms: "Shared controlled concepts from research-query-engine.mjs",
+        candidate_filtering_by_score: false,
+        clinical_relevance_classifier: false
+      },
       year_tie_policy: "Year-descending ties preserve deterministic source enumeration order (OpenAlex, PubMed, Europe PMC, DOAJ) in this runner. Browser source responses are concurrent, so equal-year tie order can differ in a live session.",
       combined_first_page_only: true,
       source_page_sizes: {
