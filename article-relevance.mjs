@@ -48,7 +48,12 @@ function flattenText(value, output = []) {
 }
 
 function collectFieldText(article) {
-  const title = normalizeText(article?.title || article?.display_name || "");
+  const title = normalizeText([
+    article?.title,
+    article?.display_name,
+    ...(Array.isArray(article?.titleVariants) ? article.titleVariants : []),
+    ...(Array.isArray(article?.title_variants) ? article.title_variants : [])
+  ].filter(Boolean).join(" | "));
   const abstract = normalizeText(
     typeof article?.abstract === "string"
       ? article.abstract
