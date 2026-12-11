@@ -104,6 +104,26 @@ test("keyword objects and abstract text are accepted without throwing", () => {
   assert.ok(score > 0);
 });
 
+test("OpenAlex inverted abstracts and keyword display names contribute to relevance", () => {
+  const scorer = createArticleRelevanceScorer("GDM nutrition therapy");
+  const score = scorer({
+    title: "A study with a non-descriptive title",
+    abstract_inverted_index: {
+      "Gestational": [0],
+      "diabetes": [1],
+      "medical": [2],
+      "nutrition": [3],
+      "therapy": [4]
+    },
+    keywords: [
+      { display_name: "Gestational diabetes" },
+      { display_name: "Nutrition therapy" }
+    ]
+  });
+
+  assert.ok(score > 0.7);
+});
+
 test("missing searchable metadata and invalid queries safely return zero", () => {
   assert.equal(scoreArticleRelevance({}, "hypertension pregnancy"), 0);
   assert.equal(scoreArticleRelevance({ title: "Hypertension in pregnancy" }, ""), 0);
