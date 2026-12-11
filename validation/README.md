@@ -8,6 +8,10 @@ Paket ini adalah alat kerja untuk menguji kualitas pencarian. Paket ini bukan fi
 
 ResearchMate tetap menelusuri sumber artikel yang dipilih pengguna (OpenAlex, PubMed, Europe PMC, dan DOAJ) dan menampilkan rekaman yang cocok dengan query sesuai field, filter, pagination, batas API, dan keterbatasan sumber masing-masing. Artikel yang tidak tercantum dalam reference set tetap boleh muncul dan tidak boleh disembunyikan hanya karena tidak ada di file validasi.
 
+## Interpretasi status workflow retrieval
+
+Status GitHub Actions `success` menyatakan runner selesai, menghasilkan laporan, dan mengunggah artifact. Status itu tidak otomatis berarti seluruh permintaan provider sukses atau seluruh query memperoleh kandidat lengkap. Laporan sekarang menampilkan `Overall report status: COMPLETE` atau `PARTIAL`, disertai hitungan baris provider dan All-source yang `error` atau `incomplete`. Baris tersebut tidak boleh dihitung sebagai retrieval miss. Gangguan upstream seperti HTTP 429/5xx harus dicatat sebagai error/partial, lalu dinilai atau diuji ulang; bukan diubah menjadi skor nol.
+
 ## Parity query dan frontend
 
 Benchmark known-item menggunakan query builder DOAJ yang sama dengan aplikasi, yaitu `retrieval-query.mjs`. Modul ini menerapkan rentang tahun pada query DOAJ sebelum jendela kandidat dibatasi; runner tetap melakukan validasi metadata tahun secara lokal sebagai lapisan defensif. Exact-phrase mode aplikasi juga diteruskan melalui modul yang sama. Jangan menambahkan filter tahun DOAJ secara terpisah di runner atau frontend.
