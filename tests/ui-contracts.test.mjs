@@ -15,7 +15,7 @@ test("the application build metadata and visible footer version stay in sync", (
 });
 
 test("relevance sorting uses query-aware lexical matching without claiming clinical classification", () => {
-  assert.match(html, /article-relevance\\.mjs/);
+  assert.ok(html.includes("article-relevance.mjs"));
   assert.match(html, /kecocokan istilah pada judul, kata kunci, dan abstrak/i);
   assert.match(html, /bukan memutuskan relevansi klinis/i);
 });
