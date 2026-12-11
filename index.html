@@ -528,6 +528,7 @@
 
 <script type="module">
 import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEuropePmcIdentity, buildEuropePmcIdentityLookup, buildEuropePmcRecordUrl, findConflictingStrongIdentifierFields, extractPubMedIdentifier } from "./research-query-engine.mjs";
+import { buildDOAJArticleQuery } from "./retrieval-query.mjs";
 import { buildSearchCoverageStatus } from "./search-coverage.mjs";
 import { resortProviderMergeBuffers } from "./retrieval-sort.mjs";
 
@@ -1116,25 +1117,15 @@ function renderQueryInterpretation() {
 }
 
 function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
-  const currentYear = CURRENT_UTC_YEAR;
-  const from = Number(yearFrom || MIN_PUBLICATION_YEAR);
-  const to = Number(yearTo || currentYear);
-
-  if (
-    !Number.isInteger(from) ||
-    !Number.isInteger(to) ||
-    from < MIN_PUBLICATION_YEAR ||
-    to > currentYear ||
-    from > to
-  ) {
-    throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
-  }
-
-  // Apply the year interval at the DOAJ query level before its 1,000-record
-  // relevance window and bounded year-sort candidate window are evaluated.
-  // Keep matchesDOAJMetadataFilters() as a second local validation layer.
-  const articleQuery = buildSearchQuery(rawQuery, "doaj", state.exact);
-  return "(" + articleQuery + ") AND bibjson.year:[" + from + " TO " + to + "]";
+  // Shared with the known-item benchmark so both paths test the same
+  // upstream DOAJ year constraint and exact-phrase translation.
+  return buildDOAJArticleQuery(rawQuery, {
+    yearFrom,
+    yearTo,
+    minYear: MIN_PUBLICATION_YEAR,
+    currentYear: CURRENT_UTC_YEAR,
+    exact: state.exact
+  });
 }
 
 function buildEuropePMCQuery(rawQuery, exact) {

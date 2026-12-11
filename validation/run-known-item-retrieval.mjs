@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
+import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
@@ -915,7 +916,15 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
   };
 }
 async function fetchDoaj(rawQuery, sortMode = "year-desc") {
-  const query = buildSearchQuery(rawQuery, "doaj");
+  // Keep this query identical to the frontend DOAJ request for the benchmark
+  // year range; the local metadata filter below remains a second safety guard.
+  const query = buildDOAJArticleQuery(rawQuery, {
+    yearFrom: MIN_YEAR,
+    yearTo: CURRENT_YEAR,
+    minYear: MIN_YEAR,
+    currentYear: CURRENT_YEAR,
+    exact: false
+  });
   const requestUrls = [];
 
   if (sortMode === "year-desc") {
@@ -1530,11 +1539,45 @@ function aggregateSummary(results) {
   }
   return summary;
 }
+export function summarizeBenchmarkRunStatus(report) {
+  const count = (rows, status) => (Array.isArray(rows) ? rows : [])
+    .filter(row => row?.status === status).length;
+  const providerRows = Array.isArray(report?.results) ? report.results : [];
+  const combinedRows = Array.isArray(report?.combined_results) ? report.combined_results : [];
+  const providerErrors = count(providerRows, "error");
+  const providerIncomplete = count(providerRows, "incomplete");
+  const combinedErrors = count(combinedRows, "error");
+  const combinedIncomplete = count(combinedRows, "incomplete");
+  const totalNonCompleted = providerErrors + providerIncomplete + combinedErrors + combinedIncomplete;
+
+  return {
+    status: totalNonCompleted === 0 ? "complete" : "partial",
+    provider_completed: count(providerRows, "completed"),
+    provider_errors: providerErrors,
+    provider_incomplete: providerIncomplete,
+    provider_total: providerRows.length,
+    combined_completed: count(combinedRows, "completed"),
+    combined_errors: combinedErrors,
+    combined_incomplete: combinedIncomplete,
+    combined_total: combinedRows.length,
+    total_non_completed_rows: totalNonCompleted
+  };
+}
+
 function toMarkdown(report) {
+  const execution = summarizeBenchmarkRunStatus(report);
   const lines = [
     "# ResearchMate known-item retrieval pilot",
     "",
     "Run date: " + report.generated_at,
+    "",
+    "## Execution outcome",
+    "",
+    "- Overall report status: **" + execution.status.toUpperCase() + "**",
+    "- Provider queries: " + execution.provider_completed + "/" + execution.provider_total + " completed; " + execution.provider_errors + " errors; " + execution.provider_incomplete + " incomplete.",
+    "- Combined All-source rows: " + execution.combined_completed + "/" + execution.combined_total + " completed; " + execution.combined_errors + " errors; " + execution.combined_incomplete + " incomplete.",
+    "- A successful GitHub Actions job means the benchmark runner completed and saved its artifact. It does not mean every provider query completed or every reference was retrieved.",
+    "",
     "Reference set: " + report.reference_set_id,
     "Benchmark: " + report.benchmark_id,
     "Worker endpoint: " + report.worker_endpoint,
@@ -1558,7 +1601,7 @@ function toMarkdown(report) {
   for (const row of report.results) {
     lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "—") + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + (row.unresolved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.below_min_year_records_filtered ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + (row.missing_or_unparseable_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
   }
-  lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
+  lines.push("", "For DOAJ, the selected year interval is applied upstream by the same shared query builder used in the frontend, then checked locally as a second guard. The year-filter counters describe residual returned candidates excluded by local validation; they are not a count of every record excluded by the upstream range. Non-DOAJ sources apply their year constraints upstream.", "");
   lines.push("A reference is counted as retrieved only when PMID or DOI matches without contradictory identifiers, including multiple conflicting values inside a single provider record. Identity conflicts are reported separately. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   lines.push("", "## Combined All-source results", "");
   lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
@@ -1653,6 +1696,9 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     benchmark_id: benchmark.benchmark_id,
     benchmark_version: benchmark.version,
     worker_endpoint: WORKER_URL,
+    worker_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
+      ? "This run calls the configured production Cloudflare Worker endpoint. It records live retrieval behavior but does not execute a worker.js change from the current pull-request branch; validate proposed Worker code with Worker-specific tests or a preview deployment."
+      : "This run calls a non-production or preview Worker endpoint supplied through RESEARCHMATE_WORKER_URL. Confirm that endpoint maps to the exact Worker revision under test.",
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
     sources: SOURCES,
@@ -1665,6 +1711,8 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         relevance: "Use only each source's first response page, deduplicate globally, then rank with the frontend Reciprocal Rank Fusion formula and select the first 20."
       },
       exact_phrase: false,
+      doaj_year_filter_applied_upstream: true,
+      doaj_query_builder: "Shared retrieval-query.mjs buildDOAJArticleQuery() used by index.html and this benchmark runner.",
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
@@ -1716,8 +1764,25 @@ async function main() {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, toMarkdown(report), "utf8");
   }
   console.log(toMarkdown(report));
-  const failed = report.results.filter(item => item.status !== "completed").length;
-  console.log(`\nRetrieval pilot saved. Query errors: ${failed}/${report.results.length}. Results are first-page-only and should be interpreted descriptively.`);
+  const execution = summarizeBenchmarkRunStatus(report);
+  if (execution.total_non_completed_rows > 0) {
+    console.warn(
+      "::warning::Known-item retrieval report is PARTIAL: " +
+      execution.provider_errors + " provider errors, " +
+      execution.provider_incomplete + " provider-incomplete rows, " +
+      execution.combined_errors + " combined errors, and " +
+      execution.combined_incomplete + " combined-incomplete rows. " +
+      "Inspect the uploaded artifact; do not interpret these rows as retrieval misses."
+    );
+  }
+  console.log(
+    "\nRetrieval pilot saved. Report status: " + execution.status +
+    ". Provider rows: " + execution.provider_completed + "/" + execution.provider_total +
+    " completed (" + execution.provider_errors + " errors, " + execution.provider_incomplete + " incomplete)." +
+    " Combined rows: " + execution.combined_completed + "/" + execution.combined_total +
+    " completed (" + execution.combined_errors + " errors, " + execution.combined_incomplete + " incomplete)." +
+    " Results are first-page-only and should be interpreted descriptively."
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
