@@ -783,6 +783,9 @@ export function deduplicateAcrossProviders(entries) {
       },
       identity_conflicts: [...profile.conflictedFields],
       title: candidateTitle(primary.record, primary.source),
+      title_variants: [...new Set(group.members.map(member =>
+        candidateTitle(member.record, member.source)
+      ).filter(Boolean))],
       year: candidateYear(primary.record, primary.source),
       abstract: [...new Set(group.members.map(member => {
         const article = recordArticleObject(member.record, member.source);
