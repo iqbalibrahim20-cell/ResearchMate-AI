@@ -190,6 +190,8 @@ The lexical component compares query concepts with article titles, indexed keywo
 
 This calculation changes candidate order only. It does not remove articles and is not a clinical relevance classifier, a study-design filter, a journal-quality score, or an appraisal of bias or certainty. The weights are experimental, not a validated optimum. Metadata availability differs by source. The currently deployed Worker retrieves PubMed records through ESummary and does not enrich them with full abstracts or MeSH through EFetch. The ranking therefore does not have equivalent text-field coverage across providers.
 
+Validation report schema 1.9.0 stores the exact lexical inputs used for each candidate (title, title variants, abstract, and keywords) alongside the score components. This supports offline score reconstruction from the report artifact; it does not independently validate source metadata or the clinical suitability of the query.
+
 The r18 source branch is not the live public build until it is reviewed, merged, and deployed. Check the build label shown in the application before relying on a documented feature.
 
 ## 10. Privacy and responsible use
