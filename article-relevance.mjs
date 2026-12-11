@@ -1,4 +1,5 @@
 import { parseExpandedResearchQuery } from "./research-query-engine.mjs";
+import { extractArticleSearchMetadata } from "./article-metadata.mjs";
 
 const STOP_WORDS = new Set([
   "a", "an", "the", "and", "or", "not", "dan", "atau", "bukan",
@@ -29,24 +30,6 @@ function tokensFor(value) {
   )];
 }
 
-function flattenText(value, output = []) {
-  if (typeof value === "string" || typeof value === "number") {
-    const text = String(value).trim();
-    if (text) output.push(text);
-    return output;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) flattenText(item, output);
-    return output;
-  }
-  if (value && typeof value === "object") {
-    for (const key of ["keyword", "name", "value", "term", "descriptor", "text"]) {
-      if (value[key] !== undefined) flattenText(value[key], output);
-    }
-  }
-  return output;
-}
-
 function collectFieldText(article) {
   const title = normalizeText([
     article?.title,
@@ -54,21 +37,9 @@ function collectFieldText(article) {
     ...(Array.isArray(article?.titleVariants) ? article.titleVariants : []),
     ...(Array.isArray(article?.title_variants) ? article.title_variants : [])
   ].filter(Boolean).join(" | "));
-  const abstract = normalizeText(
-    typeof article?.abstract === "string"
-      ? article.abstract
-      : typeof article?.abstractText === "string"
-        ? article.abstractText
-        : article?.abstract?.text || ""
-  );
-  const keywords = normalizeText(
-    flattenText([
-      article?.keywords,
-      article?.keywordList,
-      article?.meshHeadingList,
-      article?.meshHeadings
-    ]).join(" ")
-  );
+  const metadata = extractArticleSearchMetadata(article);
+  const abstract = normalizeText(metadata.abstract);
+  const keywords = normalizeText(metadata.keywords.join(" "));
   return { title, abstract, keywords };
 }
 
