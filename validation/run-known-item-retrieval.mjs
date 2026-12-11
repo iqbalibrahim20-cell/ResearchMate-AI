@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
+import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
@@ -915,7 +916,15 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
   };
 }
 async function fetchDoaj(rawQuery, sortMode = "year-desc") {
-  const query = buildSearchQuery(rawQuery, "doaj");
+  // Keep this query identical to the frontend DOAJ request for the benchmark
+  // year range; the local metadata filter below remains a second safety guard.
+  const query = buildDOAJArticleQuery(rawQuery, {
+    yearFrom: MIN_YEAR,
+    yearTo: CURRENT_YEAR,
+    minYear: MIN_YEAR,
+    currentYear: CURRENT_YEAR,
+    exact: false
+  });
   const requestUrls = [];
 
   if (sortMode === "year-desc") {
@@ -1558,7 +1567,7 @@ function toMarkdown(report) {
   for (const row of report.results) {
     lines.push("| " + row.case_id + " | " + row.source + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "—") + " | " + (row.retrieved_positive_reference_count ?? "—") + " | " + (row.unresolved_positive_reference_count ?? "—") + " | " + ((row.not_retrieved_positive_reference_ids || []).join(", ") || "—") + " | " + (row.pages_fetched ?? "—") + " | " + (row.below_min_year_records_filtered ?? "—") + " | " + (row.future_year_records_filtered ?? "—") + " | " + (row.missing_or_unparseable_year_records_filtered ?? "—") + " | " + ((row.boundary_probe_retrieved_ids || []).join(", ") || "—") + " | " + row.status + " |");
   }
-  lines.push("", "For DOAJ, year-filter counts partition all received candidates into in-range, below-minimum-year, future-year, and missing/unparseable-year records. These counts describe client-side year filtering before deduplication. Non-DOAJ sources do not populate the below-minimum or missing-year counters because their year constraints are applied upstream.", "");
+  lines.push("", "For DOAJ, the selected year interval is applied upstream by the same shared query builder used in the frontend, then checked locally as a second guard. The year-filter counters describe residual returned candidates excluded by local validation; they are not a count of every record excluded by the upstream range. Non-DOAJ sources apply their year constraints upstream.", "");
   lines.push("A reference is counted as retrieved only when PMID or DOI matches without contradictory identifiers, including multiple conflicting values inside a single provider record. Identity conflicts are reported separately. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   lines.push("", "## Combined All-source results", "");
   lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
@@ -1665,6 +1674,8 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         relevance: "Use only each source's first response page, deduplicate globally, then rank with the frontend Reciprocal Rank Fusion formula and select the first 20."
       },
       exact_phrase: false,
+      doaj_year_filter_applied_upstream: true,
+      doaj_query_builder: "Shared retrieval-query.mjs buildDOAJArticleQuery() used by index.html and this benchmark runner.",
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
