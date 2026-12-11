@@ -1,7 +1,7 @@
 # ResearchMate AI — Reference Verification Guide
 
 **Framework updated:** 11 December 2026  
-**Application build:** `2026.12.11-r16` (GitHub Pages UI; Cloudflare Worker production version `#52`, checked 11 December 2026)
+**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed at this audit). **Live production checked:** GitHub Pages `2026.12.11-r16`; Cloudflare Worker version `#52` (11 December 2026).
 
 This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
@@ -140,6 +140,14 @@ The application uses one shared, rule-based query engine in the browser and Clou
 The rule map is limited to selected hypertension, diabetes, gestational diabetes, pregnancy-induced hypertension, and pre-eclampsia concepts. It is not a comprehensive medical ontology and does not automatically infer PICO/PECO or generate a validated systematic-review strategy. The query preview shows each database's generated core query; additional filters such as year, publication type, and open-access status may be sent separately.
 
 Search query semantics and fields differ across sources. A generated query is a reproducibility aid, not evidence that every database searched an identical information space.
+
+### 3.7 Relevance ranking is not reference verification
+
+The r18 candidate uses an experimental hybrid score to order search candidates: `0.70 × lexical score + 0.30 × normalized RRF score`. The lexical component compares the query with title, keyword, and abstract fields, when available. Pilot schema 1.9.0 records each component so the ranking can be audited.
+
+A high score does not confirm that an article is methodologically sound, applicable to the target population, free of bias, or supportive of a manuscript claim. A low score does not prove irrelevance; missing abstracts or keywords can lower the score even when a publication is suitable. The score must not replace independent screening, bibliographic verification, or critical appraisal.
+
+Metadata coverage is provider-dependent. The currently deployed Worker uses PubMed ESummary and does not enrich records with full abstracts or MeSH through EFetch. This limitation must be resolved or explicitly disclosed before comparing lexical-ranking performance as though providers supplied equivalent text fields.
 
 ## 4. Recommended source services
 
