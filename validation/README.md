@@ -25,6 +25,7 @@ Workflow known-item retrieval berjalan pada pull request dan push ke `main` keti
 ## Metadata untuk pemeringkatan
 
 - OpenAlex: Worker memilih `abstract_inverted_index` dan `keywords`. Aplikasi merekonstruksi inverted index menjadi teks abstrak; keyword object `display_name` juga dipertahankan.
+- Batas validasi saat Worker produksi dipakai: runner belum melihat field OpenAlex baru dari branch PR sampai `worker.js` dideploy ke preview/produksi. Laporan schema 1.7.0 mencatat batas ini pada `openalex_metadata_validation_scope`; hasil pilot sebelum deploy tidak boleh dianggap menguji abstrak OpenAlex yang baru.
 - Europe PMC: permintaan pencarian artikel memakai `resultType=core` agar abstrak, tautan full text, dan MeSH dapat dipakai bila tersedia. Respons core lebih besar daripada lite, sehingga tetap dipantau dari sisi timeout dan performa.
 - Provider lain: hanya metadata yang benar-benar dikembalikan oleh sumber yang dapat digunakan. PubMed ESummary tidak diasumsikan memuat abstrak.
 - Ekstraksi metadata dilakukan oleh modul bersama `article-metadata.mjs` untuk browser dan benchmark. Abstrak yang tidak tersedia tetap kosong; sistem tidak mengarang metadata.
