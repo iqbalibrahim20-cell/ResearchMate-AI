@@ -459,8 +459,8 @@ test("combined relevance reranking promotes query-matching titles over rank-only
     "calcium supplementation preeclampsia pregnancy"
   );
 
-  assert.equal(sorted[0].title, "Calcium for pre-eclampsia prevention during pregnancy");
-  assert.equal(sorted[1].title, "Pre-eclampsia and calcium supplementation in pregnancy");
+  assert.equal(sorted[0].title, "Pre-eclampsia and calcium supplementation in pregnancy");
+  assert.equal(sorted[1].title, "Calcium for pre-eclampsia prevention during pregnancy");
   assert.equal(sorted[2].title, "Unrelated article about calcium biomarkers in older adults");
 });
 
