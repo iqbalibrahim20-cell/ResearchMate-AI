@@ -55,6 +55,19 @@ test("multi-term coverage rewards records matching more of the query", () => {
   assert.ok(weak > 0);
 });
 
+test("AND scoring gives equal weight to every term regardless of query association", () => {
+  const alphaBeta = scoreArticleRelevance(
+    { title: "alpha beta" },
+    "alpha AND beta AND gamma"
+  );
+  const betaGamma = scoreArticleRelevance(
+    { title: "beta gamma" },
+    "alpha AND beta AND gamma"
+  );
+
+  assert.equal(alphaBeta, betaGamma);
+});
+
 test("Boolean OR scores the better alternative and AND considers both branches", () => {
   const orScorer = createArticleRelevanceScorer(
     "pregnancy AND (calcium OR supplementation)"
