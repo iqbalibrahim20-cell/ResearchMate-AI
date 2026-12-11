@@ -532,6 +532,7 @@ import { buildDOAJArticleQuery } from "./retrieval-query.mjs";
 import { buildSearchCoverageStatus } from "./search-coverage.mjs";
 import { resortProviderMergeBuffers } from "./retrieval-sort.mjs";
 import { createArticleRelevanceScorer } from "./article-relevance.mjs";
+import { extractArticleSearchMetadata } from "./article-metadata.mjs";
 
 "use strict";
 
@@ -1237,7 +1238,7 @@ async function fetchPage(source,item,id){
     }
     const cursorMark=item.cursor||"*";
     // Search bibliographic title/abstract fields, not arbitrary full-text sections.
-    const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
+    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
       p.set("sort","FIRST_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
@@ -1264,34 +1265,10 @@ async function fetchPage(source,item,id){
    NORMALISASI ARTIKEL
 ========================================= */
 
-function extractArticleKeywordValues(article) {
-  const values = [];
-  const add = value => {
-    if (typeof value === "string" || typeof value === "number") {
-      const text = String(value).trim();
-      if (text) values.push(text);
-      return;
-    }
-    if (Array.isArray(value)) {
-      value.forEach(add);
-      return;
-    }
-    if (value && typeof value === "object") {
-      for (const key of ["keyword", "name", "value", "term", "descriptor", "text"]) {
-        if (value[key] !== undefined) add(value[key]);
-      }
-    }
-  };
-
-  add(article?.keywords);
-  add(article?.keywordList);
-  add(article?.meshHeadingList);
-  add(article?.meshHeadings);
-  return [...new Set(values)];
-}
 
 function mapArticle(item,source){
   const a=source==="doaj"?(item?.bibjson||{}):(item.article&&typeof item.article==="object"?item.article:item);
+  const searchableMetadata = extractArticleSearchMetadata(a);
   let authors="Informasi penulis tidak tersedia";
   if(source==="europepmc"&&a.authorString)authors=a.authorString;
   else if(Array.isArray(a.authors))authors=a.authors.map(x=>typeof x==="string"?x:(x?.name||[x?.given,x?.family].filter(Boolean).join(" "))).filter(Boolean).join(", ")||authors;
@@ -1379,8 +1356,8 @@ function mapArticle(item,source){
     link:safeUrl(link),
     sourceLinks:safeUrl(sourceRecordLink)?[{source,url:safeUrl(sourceRecordLink)}]:[],
     accessLinks:uniqueAccessLinks(accessLinks),
-    abstract:typeof a.abstractText==="string"?a.abstractText:(typeof a.abstract==="string"?a.abstract:""),
-    keywords:extractArticleKeywordValues(a),
+    abstract:searchableMetadata.abstract,
+    keywords:searchableMetadata.keywords,
     publicationType:source==="openalex"?(a.type||""):source==="pubmed"?asArray(a.pubtype).join(", "):source==="europepmc"?asArray(a.pubTypeList).map(x=>x?.name||x).filter(Boolean).join(", "):"",
     openAccess:source==="doaj"||hasArticleLevelOAFlag||accessLinks.length>0,
     openAccessEvidence,
