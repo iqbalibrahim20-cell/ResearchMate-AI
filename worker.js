@@ -767,7 +767,7 @@ async function searchOpenAlex(params, env) {
   apiUrl.searchParams.set("cursor", cursor);
   apiUrl.searchParams.set("filter", filters.join(","));
   if (sort) apiUrl.searchParams.set("sort", sort);
-  apiUrl.searchParams.set("select", "id,doi,title,display_name,publication_year,authorships,primary_location,best_oa_location,open_access,locations,type,ids,relevance_score");
+  apiUrl.searchParams.set("select", "id,doi,title,display_name,publication_year,authorships,primary_location,best_oa_location,open_access,locations,type,ids,relevance_score,abstract_inverted_index,keywords");
   apiUrl.searchParams.set("api_key", env.OPENALEX_API_KEY);
 
   const response = await fetchWithTimeout(apiUrl.toString(), {
