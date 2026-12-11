@@ -627,9 +627,10 @@ function candidateSearchableFields(record, source) {
   };
 }
 
-export function sortProviderRecordsByRelevance(records, source, rawQuery) {
+export function rankProviderRecordsByRelevance(records, source, rawQuery) {
   const scorer = createArticleRelevanceScorer(rawQuery);
-  const rrfByRecord = new Map(records.map(record => {
+  const safeRecords = Array.isArray(records) ? records : [];
+  const rrfByRecord = new Map(safeRecords.map(record => {
     const rank = Number(record?.__researchmate_source_rank);
     return [
       record,
@@ -638,19 +639,31 @@ export function sortProviderRecordsByRelevance(records, source, rawQuery) {
   }));
   const maximumRrf = Math.max(0, ...rrfByRecord.values());
 
-  const score = record => {
-    const lexical = scorer(candidateSearchableFields(record, source));
-    const rrf = maximumRrf > 0
-      ? (rrfByRecord.get(record) || 0) / maximumRrf
+  return safeRecords.map(record => {
+    const lexicalScore = scorer(candidateSearchableFields(record, source));
+    const rawRrfScore = rrfByRecord.get(record) || 0;
+    const normalizedRrfScore = maximumRrf > 0
+      ? rawRrfScore / maximumRrf
       : 0;
-    return lexical * 0.7 + rrf * 0.3;
-  };
-
-  return [...records].sort((left, right) => {
-    const difference = score(right) - score(left);
+    return {
+      record,
+      lexical_score: lexicalScore,
+      raw_rrf_score: rawRrfScore,
+      normalized_rrf_score: normalizedRrfScore,
+      lexical_weight: 0.7,
+      normalized_rrf_weight: 0.3,
+      hybrid_score: lexicalScore * 0.7 + normalizedRrfScore * 0.3
+    };
+  }).sort((left, right) => {
+    const difference = right.hybrid_score - left.hybrid_score;
     if (Math.abs(difference) > 1e-9) return difference;
-    return (rrfByRecord.get(right) || 0) - (rrfByRecord.get(left) || 0);
+    return right.raw_rrf_score - left.raw_rrf_score;
   });
+}
+
+export function sortProviderRecordsByRelevance(records, source, rawQuery) {
+  return rankProviderRecordsByRelevance(records, source, rawQuery)
+    .map(item => item.record);
 }
 
 export function deduplicateAcrossProviders(entries) {
@@ -785,6 +798,44 @@ export function deduplicateAcrossProviders(entries) {
   };
 }
 
+export function rankCombinedGroupsByRelevance(groups, rawQuery = "") {
+  const scorer = createArticleRelevanceScorer(rawQuery);
+  const safeGroups = Array.isArray(groups) ? groups : [];
+  const rrfScores = new Map(safeGroups.map(group => [
+    group,
+    reciprocalRankFusionScore(group.source_ranks)
+  ]));
+  const maximumRrf = Math.max(0, ...rrfScores.values());
+  const lexicalWeight = 0.7;
+  const normalizedRrfWeight = 0.3;
+
+  return safeGroups.map(group => {
+    const lexicalScore = scorer(group);
+    const rawRrfScore = rrfScores.get(group) || 0;
+    const normalizedRrfScore = maximumRrf > 0
+      ? rawRrfScore / maximumRrf
+      : 0;
+    return {
+      group,
+      lexical_score: lexicalScore,
+      raw_rrf_score: rawRrfScore,
+      normalized_rrf_score: normalizedRrfScore,
+      lexical_weight: lexicalWeight,
+      normalized_rrf_weight: normalizedRrfWeight,
+      hybrid_score: lexicalScore * lexicalWeight + normalizedRrfScore * normalizedRrfWeight
+    };
+  }).sort((left, right) => {
+    const scoreDifference = right.hybrid_score - left.hybrid_score;
+    if (Math.abs(scoreDifference) > 1e-9) return scoreDifference;
+    const rrfDifference = right.raw_rrf_score - left.raw_rrf_score;
+    if (Math.abs(rrfDifference) > 1e-12) return rrfDifference;
+    return normalizeIdentityTitle(left.group.title).localeCompare(
+      normalizeIdentityTitle(right.group.title),
+      "id"
+    );
+  });
+}
+
 export function sortCombinedGroups(groups, sortMode = "relevance", rawQuery = "") {
   if (sortMode === "year-desc") {
     return [...groups].sort((left, right) => {
@@ -796,33 +847,8 @@ export function sortCombinedGroups(groups, sortMode = "relevance", rawQuery = ""
     });
   }
 
-  const scorer = createArticleRelevanceScorer(rawQuery);
-  const rrfScores = new Map(groups.map(group => [
-    group,
-    reciprocalRankFusionScore(group.source_ranks)
-  ]));
-  const maximumRrf = Math.max(0, ...rrfScores.values());
-  const lexicalWeight = 0.7;
-  const fusionWeight = 0.3;
-  const score = group => {
-    const lexical = scorer(group);
-    const rrf = maximumRrf > 0
-      ? (rrfScores.get(group) || 0) / maximumRrf
-      : 0;
-    return lexical * lexicalWeight + rrf * fusionWeight;
-  };
-
-  return [...groups].sort((left, right) => {
-    const scoreDifference = score(right) - score(left);
-    if (Math.abs(scoreDifference) > 1e-9) return scoreDifference;
-    const rrfDifference =
-      (rrfScores.get(right) || 0) - (rrfScores.get(left) || 0);
-    if (Math.abs(rrfDifference) > 1e-12) return rrfDifference;
-    return normalizeIdentityTitle(left.title).localeCompare(
-      normalizeIdentityTitle(right.title),
-      "id"
-    );
-  });
+  return rankCombinedGroupsByRelevance(groups, rawQuery)
+    .map(item => item.group);
 }
 
 async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
@@ -1165,7 +1191,20 @@ function candidateRecordUrl(record, source, identifiers) {
   return "";
 }
 
-function summarizeCandidate(record, source) {
+function summarizeRankingBreakdown(ranking) {
+  if (!ranking) return null;
+  return {
+    algorithm: "query-aware-hybrid-v1",
+    lexical_score: Number(ranking.lexical_score.toFixed(6)),
+    raw_rrf_score: Number(ranking.raw_rrf_score.toFixed(8)),
+    normalized_rrf_score: Number(ranking.normalized_rrf_score.toFixed(6)),
+    lexical_weight: ranking.lexical_weight,
+    normalized_rrf_weight: ranking.normalized_rrf_weight,
+    hybrid_score: Number(ranking.hybrid_score.toFixed(6))
+  };
+}
+
+function summarizeCandidate(record, source, ranking = null) {
   const identifiers = extractRecordIdentifiers(record, source);
   return {
     title: candidateTitle(record, source),
@@ -1180,7 +1219,8 @@ function summarizeCandidate(record, source) {
       Number(record.__researchmate_source_rank) > 0
       ? Number(record.__researchmate_source_rank)
       : null,
-    record_url: candidateRecordUrl(record, source, identifiers)
+    record_url: candidateRecordUrl(record, source, identifiers),
+    ranking: summarizeRankingBreakdown(ranking)
   };
 }
 
@@ -1287,9 +1327,15 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
   }
 
   const rawRecords = fetchResult.records;
-  const records = sortMode === "relevance"
-    ? sortProviderRecordsByRelevance(rawRecords, source, query)
+  const rankedCandidates = sortMode === "relevance"
+    ? rankProviderRecordsByRelevance(rawRecords, source, query)
+    : null;
+  const records = rankedCandidates
+    ? rankedCandidates.map(item => item.record)
     : rawRecords;
+  const rankingByRecord = new Map(
+    (rankedCandidates || []).map(item => [item.record, item])
+  );
   const paginationIncomplete = fetchResult.pagination_cap_reached === true || Boolean(fetchResult.pagination_error);
   const positiveMatches = matchResults(eligible, records, source);
   const boundaryMatches = matchResults(boundary, records, source);
@@ -1330,7 +1376,9 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     pagination_cap_reached: fetchResult.pagination_cap_reached === true,
     pagination_error: fetchResult.pagination_error || null,
     request_urls: fetchResult.request_urls || [fetchResult.request_url],
-    first_page_candidates: records.map(record => summarizeCandidate(record, source)),
+    first_page_candidates: records.map(record =>
+      summarizeCandidate(record, source, rankingByRecord.get(record) || null)
+    ),
     candidate_count_received: fetchResult.candidate_count_received,
     candidate_count_after_year_filter: fetchResult.candidate_count_after_year_filter ?? null,
     result_count_first_page: records.length,
@@ -1448,7 +1496,15 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     return candidates.map(record => ({ source: row.source, record }));
   });
   const merged = deduplicateAcrossProviders(entries);
-  const orderedGroups = sortCombinedGroups(merged.groups, sortMode, query);
+  const rankedGroups = sortMode === "relevance"
+    ? rankCombinedGroupsByRelevance(merged.groups, query)
+    : null;
+  const orderedGroups = rankedGroups
+    ? rankedGroups.map(item => item.group)
+    : sortCombinedGroups(merged.groups, sortMode, query);
+  const rankingByGroup = new Map(
+    (rankedGroups || []).map(item => [item.group, item])
+  );
   const firstPageGroups = orderedGroups.slice(0, PAGE_SIZE);
   const completeness = assessCombinedFirstPageCompleteness(providerRows, sortMode, merged.groups.length);
   const providerErrors = completeness.provider_errors;
@@ -1527,7 +1583,8 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
           source: member.source,
           ...summarizeCandidate(member.record, member.source)
         })),
-        primary_record_source: primary.source
+        primary_record_source: primary.source,
+        ranking: summarizeRankingBreakdown(rankingByGroup.get(group) || null)
       };
     }),
     combined_has_more: combinedHasMore,
@@ -1774,7 +1831,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.8.0",
+    schema_version: "1.9.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1819,6 +1876,15 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         algorithm: "query-aware-hybrid-v1",
         lexical_weight: 0.7,
         normalized_rrf_weight: 0.3,
+        score_breakdown_persisted: true,
+        score_breakdown_fields: [
+          "lexical_score",
+          "raw_rrf_score",
+          "normalized_rrf_score",
+          "lexical_weight",
+          "normalized_rrf_weight",
+          "hybrid_score"
+        ],
         text_field_weights: { title: 1, keywords: 0.9, abstract: 0.72 },
         concept_synonyms: "Shared controlled concepts from research-query-engine.mjs",
         candidate_filtering_by_score: false,
