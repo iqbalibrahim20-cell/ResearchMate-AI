@@ -1773,7 +1773,7 @@ async function main() {
     );
   }
   console.log(
-    "\\nRetrieval pilot saved. Report status: " + execution.status +
+    "\nRetrieval pilot saved. Report status: " + execution.status +
     ". Provider rows: " + execution.provider_completed + "/" + execution.provider_total +
     " completed (" + execution.provider_errors + " errors, " + execution.provider_incomplete + " incomplete)." +
     " Combined rows: " + execution.combined_completed + "/" + execution.combined_total +
