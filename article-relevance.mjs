@@ -1,4 +1,4 @@
-import { parseResearchQuery } from "./research-query-engine.mjs";
+import { parseExpandedResearchQuery } from "./research-query-engine.mjs";
 
 const STOP_WORDS = new Set([
   "a", "an", "the", "and", "or", "not", "dan", "atau", "bukan",
@@ -101,6 +101,15 @@ function scoreTerm(node, fields) {
 function scoreNode(node, fields) {
   if (!node) return 0;
   if (node.type === "term") return scoreTerm(node, fields);
+  if (node.type === "concept") {
+    const variants = [...new Set([
+      ...(Array.isArray(node.aliases) ? node.aliases : []),
+      ...(Array.isArray(node.terms) ? node.terms : [])
+    ])];
+    return Math.max(0, ...variants.map(value =>
+      scoreTerm({ value }, fields)
+    ));
+  }
 
   if (node.type === "not") {
     const included = scoreNode(node.left, fields);
@@ -136,7 +145,7 @@ function scoreNode(node, fields) {
 export function createArticleRelevanceScorer(rawQuery, { exact = false } = {}) {
   let ast;
   try {
-    ast = parseResearchQuery(rawQuery, { exact });
+    ast = parseExpandedResearchQuery(rawQuery, { exact });
   } catch {
     ast = null;
   }
