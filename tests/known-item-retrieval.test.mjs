@@ -409,6 +409,50 @@ test("RRF uses preserved provider ranks and title sorting breaks exact-score tie
   );
 });
 
+test("combined relevance reranking promotes query-matching titles over rank-only candidates", () => {
+  const groups = [
+    {
+      title: "Unrelated article about calcium biomarkers in older adults",
+      year: 2024,
+      source_ranks: { pubmed: 1 }
+    },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      year: 2022,
+      source_ranks: { openalex: 8 },
+      abstract: "This systematic review evaluates calcium supplementation."
+    },
+    {
+      title: "Pre-eclampsia and calcium supplementation in pregnancy",
+      year: 2023,
+      source_ranks: { europepmc: 5 },
+      keywords: ["calcium", "pre-eclampsia", "pregnancy"]
+    }
+  ];
+
+  const sorted = sortCombinedGroups(
+    groups,
+    "relevance",
+    "calcium supplementation preeclampsia pregnancy"
+  );
+
+  assert.equal(sorted[0].title, "Calcium for pre-eclampsia prevention during pregnancy");
+  assert.equal(sorted[1].title, "Pre-eclampsia and calcium supplementation in pregnancy");
+  assert.equal(sorted[2].title, "Unrelated article about calcium biomarkers in older adults");
+});
+
+test("combined relevance reranking retains RRF as fallback when metadata has no lexical match", () => {
+  const groups = [
+    { title: "Alpha record", source_ranks: { openalex: 4 } },
+    { title: "Beta record", source_ranks: { openalex: 1, pubmed: 1 } }
+  ];
+
+  assert.equal(
+    sortCombinedGroups(groups, "relevance", "unmatched clinical concept")[0].title,
+    "Beta record"
+  );
+});
+
 test("year-desc prioritizes publication year and preserves input order for equal-year candidates", () => {
   const groups = [
     { title: "First source candidate", year: 2026, source_ranks: { openalex: 8 } },
