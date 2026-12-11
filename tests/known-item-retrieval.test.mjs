@@ -15,6 +15,7 @@ import {
   deduplicateSourceRecords,
   deduplicateAcrossProviders,
   reciprocalRankFusionScore,
+  sortProviderRecordsByRelevance,
   sortCombinedGroups,
   assessCombinedFirstPageCompleteness,
   paginationCapReached,
@@ -386,6 +387,28 @@ test("within-provider duplicates are distinguished from cross-provider duplicate
   assert.equal(result.within_provider_duplicate_count, 1);
   assert.equal(result.cross_provider_duplicate_count, 1);
   assert.deepEqual(result.groups[0].source_ranks, { openalex: 2, pubmed: 3 });
+});
+
+test("provider relevance sorting combines query text with upstream rank", () => {
+  const records = [
+    {
+      title: "Calcium biomarkers in older adults",
+      __researchmate_source_rank: 1
+    },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      abstract: "This systematic review evaluates calcium supplementation.",
+      __researchmate_source_rank: 10
+    }
+  ];
+
+  const sorted = sortProviderRecordsByRelevance(
+    records,
+    "pubmed",
+    "calcium supplementation preeclampsia pregnancy"
+  );
+
+  assert.equal(sorted[0].title, "Calcium for pre-eclampsia prevention during pregnancy");
 });
 
 test("RRF uses preserved provider ranks and title sorting breaks exact-score ties", () => {
