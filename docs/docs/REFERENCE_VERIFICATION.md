@@ -143,7 +143,7 @@ Search query semantics and fields differ across sources. A generated query is a 
 
 ### 3.7 Relevance ranking is not reference verification
 
-The r18 candidate uses an experimental hybrid score to order search candidates: `0.70 × lexical score + 0.30 × normalized RRF score`. The lexical component compares the query with title, keyword, and abstract fields, when available. Pilot schema 1.9.0 records each component so the ranking can be audited.
+The r18 candidate uses an experimental hybrid score to order search candidates: `0.70 × lexical score + 0.30 × normalized RRF score`. The lexical component compares the query with title, keyword, and abstract fields, when available. Pilot schema 1.9.0 stores the exact scoring inputs (title, title variants, abstract, and keywords) as well as each numerical score component, so a reviewer can recompute the score from the artifact. This is computational reproducibility of the ranking calculation, not independent confirmation that the source metadata or the clinical relevance judgement is correct.
 
 A high score does not confirm that an article is methodologically sound, applicable to the target population, free of bias, or supportive of a manuscript claim. A low score does not prove irrelevance; missing abstracts or keywords can lower the score even when a publication is suitable. The score must not replace independent screening, bibliographic verification, or critical appraisal.
 
