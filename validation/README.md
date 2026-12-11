@@ -316,6 +316,14 @@ Pada run #14, All-source relevance broad dan focused masing-masing menemukan 3/1
 Run #13 merupakan snapshot sebelum perbaikan penghitung kandidat tahun fallback PR #37. Run #14 menguji kode setelah PR #39 dan PR #40; laporan setiap run menjelaskan commit yang diuji. Penanda frontend terbaru kemudian diperbarui ke `2026.12.10-r15` melalui PR #42.
 
 
+## Pilot hybrid ranking — 11 Desember 2026
+
+[Laporan pilot #26 — hybrid relevance, schema 1.6.0](reports/known-item-retrieval-pilot-run26-2026-12-11.md) menguji query-aware hybrid ranking awal pada commit `7d30d463130e32c7785245a5f3946e4ecf6a9960`. Workflow berhasil mengunggah artefak, tetapi report berstatus PARTIAL karena Europe PMC HTTP 503 pada tiga dari lima topik broad dan empat dari lima topik focused. Oleh karena itu tidak ada skor agregat All-source untuk kedua query type.
+
+Dua kasus broad yang lengkap menemukan 1/5 referensi pada NUTR-01 dan 0/3 pada NUTR-02. Provider-specific: OpenAlex 1/19 broad dan 1/19 focused; PubMed 4/19 broad dan 2/19 focused; DOAJ 0/3 untuk keduanya (sampel terlalu kecil); Europe PMC tidak diberi skor karena error. Angka per kasus adalah observasi parsial dan bukan pengganti skor lima topik.
+
+Run #26 terjadi sebelum penambahan extractor abstrak/kata kunci bersama dan sebelum perubahan runner paralel provider lane pada PR #61. Worker produksi yang dipakai juga belum memuat field OpenAlex baru dari branch. Karena itu laporan ini adalah arsip historis untuk hybrid ranking awal, bukan validasi metadata pipeline yang sekarang sedang diuji. Jangan menganggap hasil workflow success sebagai provider coverage success.
+
 ## Audit provider kandidat CLIN-18 sampai CLIN-20
 
 Hasil audit exact-identifier untuk batch CLIN-18–CLIN-20 diarsipkan pada [laporan provider presence CLIN-18 sampai CLIN-20](reports/reference-candidate-presence-clin-18-20-2026-12-10.md). Seluruh 15 kandidat ditemukan di OpenAlex, PubMed, dan Europe PMC; 3 ditemukan di indeks artikel DOAJ dan 12 tidak ditemukan di DOAJ. Tidak ada status `uncertain` pada snapshot tersebut. `Absent` hanya berarti tidak ditemukan di indeks DOAJ melalui exact-DOI lookup, bukan tidak ada di literatur ilmiah.
