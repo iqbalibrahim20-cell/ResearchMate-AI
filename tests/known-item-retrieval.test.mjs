@@ -24,7 +24,8 @@ import {
   countDoajYearFilterOutcomes,
   frontendVisibleYear,
   filterFutureYearRecords,
-  summarizeQueryResult
+  summarizeQueryResult,
+  summarizeBenchmarkRunStatus
 } from "../validation/run-known-item-retrieval.mjs";
 
 const reference = {
@@ -977,4 +978,55 @@ test("frontend and known-item runner import the same DOAJ query builder", () => 
     /const query = buildDOAJArticleQuery\(rawQuery, \{[\s\S]*?exact: false/
   );
   assert.match(runnerSource, /doaj_year_filter_applied_upstream: true/);
+});
+
+
+test("benchmark run status distinguishes a completed runner from partial provider data", () => {
+  const result = summarizeBenchmarkRunStatus({
+    results: [
+      { status: "completed" },
+      { status: "error" },
+      { status: "incomplete" },
+      { status: "completed" }
+    ],
+    combined_results: [
+      { status: "error" },
+      { status: "incomplete" },
+      { status: "completed" }
+    ]
+  });
+
+  assert.deepEqual(result, {
+    status: "partial",
+    provider_completed: 2,
+    provider_errors: 1,
+    provider_incomplete: 1,
+    provider_total: 4,
+    combined_completed: 1,
+    combined_errors: 1,
+    combined_incomplete: 1,
+    combined_total: 3,
+    total_non_completed_rows: 4
+  });
+});
+
+test("benchmark run status is complete only when all provider and combined rows completed", () => {
+  assert.deepEqual(
+    summarizeBenchmarkRunStatus({
+      results: [{ status: "completed" }, { status: "completed" }],
+      combined_results: [{ status: "completed" }]
+    }),
+    {
+      status: "complete",
+      provider_completed: 2,
+      provider_errors: 0,
+      provider_incomplete: 0,
+      provider_total: 2,
+      combined_completed: 1,
+      combined_errors: 0,
+      combined_incomplete: 0,
+      combined_total: 1,
+      total_non_completed_rows: 0
+    }
+  );
 });
