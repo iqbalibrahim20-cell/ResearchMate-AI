@@ -426,6 +426,9 @@ test("ranking diagnostics retain reproducible provider and combined hybrid score
 
   assert.equal(providerRows.length, 2);
   for (const item of providerRows) {
+    assert.ok(item.ranking_inputs);
+    assert.ok(typeof item.ranking_inputs.title === "string");
+    assert.ok(Array.isArray(item.ranking_inputs.keywords));
     assert.ok(item.lexical_score >= 0 && item.lexical_score <= 1);
     assert.ok(item.normalized_rrf_score >= 0 && item.normalized_rrf_score <= 1);
     assert.ok(Math.abs(
@@ -450,6 +453,9 @@ test("ranking diagnostics retain reproducible provider and combined hybrid score
   );
   assert.equal(combinedRows.length, 2);
   for (const item of combinedRows) {
+    assert.ok(item.ranking_inputs);
+    assert.ok(typeof item.ranking_inputs.title === "string");
+    assert.ok(Array.isArray(item.ranking_inputs.keywords));
     assert.ok(item.lexical_score >= 0 && item.lexical_score <= 1);
     assert.ok(item.normalized_rrf_score >= 0 && item.normalized_rrf_score <= 1);
     assert.ok(Math.abs(
@@ -458,6 +464,10 @@ test("ranking diagnostics retain reproducible provider and combined hybrid score
     ) < 1e-12);
   }
   assert.equal(combinedRows[0].group.title, "Query-matching record");
+  assert.equal(
+    combinedRows[0].ranking_inputs.abstract,
+    "Calcium supplementation for pre-eclampsia during pregnancy"
+  );
 });
 
 test("combined report persists the hybrid score breakdown after cross-provider deduplication", () => {
@@ -527,8 +537,14 @@ test("combined report persists the hybrid score breakdown after cross-provider d
   assert.equal(result.status, "completed");
   assert.equal(result.retrieved_positive_reference_count, 1);
   assert.equal(result.unique_candidate_count_after_cross_provider_deduplication, 1);
-  const ranking = result.first_page_candidates[0].ranking;
+  const candidate = result.first_page_candidates[0];
+  const ranking = candidate.ranking;
   assert.equal(ranking.algorithm, "query-aware-hybrid-v1");
+  assert.equal(
+    candidate.ranking_inputs.abstract,
+    "Gestational diabetes nutrition therapy and pregnancy outcomes."
+  );
+  assert.ok(candidate.ranking_inputs.title_variants.includes(candidate.title));
   assert.ok(Math.abs(
     ranking.hybrid_score -
     (ranking.lexical_score * 0.7 + ranking.normalized_rrf_score * 0.3)
@@ -1038,6 +1054,8 @@ test("candidate title and publication-year precedence mirror frontend mapArticle
   assert.equal(result.first_page_candidates[0].title, "Frontend-selected title");
   assert.equal(result.first_page_candidates[0].year, 2023);
   assert.equal(result.first_page_candidates[0].ranking.algorithm, "query-aware-hybrid-v1");
+  assert.equal(result.first_page_candidates[0].ranking_inputs.title, "Frontend-selected title");
+  assert.equal(result.first_page_candidates[0].ranking_inputs.abstract, "");
   assert.ok(Math.abs(
     result.first_page_candidates[0].ranking.hybrid_score -
     (
