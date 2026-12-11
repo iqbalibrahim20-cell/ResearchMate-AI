@@ -22,6 +22,19 @@ Benchmark known-item menggunakan query builder DOAJ yang sama dengan aplikasi, y
 
 Workflow known-item retrieval berjalan pada pull request dan push ke `main` ketika file yang memengaruhi query, retrieval, deduplikasi, sorting, Worker, reference set, atau benchmark berubah. Workflow ini juga dapat dijalankan manual. Hasilnya tetap merupakan benchmark known-item dengan cakupan yang dijelaskan di laporan, bukan skor recall absolut.
 
+## Pemeringkatan relevansi di aplikasi dan benchmark
+
+Mode **Perkiraan relevansi** menggabungkan dua sinyal secara deterministik:
+
+- 70% kecocokan leksikal terhadap query pada judul, kata kunci, dan abstrak bila metadata tersebut tersedia.
+- 30% Reciprocal Rank Fusion (RRF) dari posisi sumber. RRF memberi kontribusi lebih ketika artikel berada di posisi lebih tinggi atau ditemukan oleh beberapa provider.
+
+Pemetaan konsep/sinonim menggunakan definisi yang sama dengan query engine agar variasi istilah klinis yang telah dipetakan dapat memperoleh skor konsep yang sama. Untuk komponen leksikal, judul diberi bobot tertinggi, disusul kata kunci dan abstrak. Jika metadata teks tidak tersedia, kontribusi leksikal menjadi nol dan RRF tetap menjadi fallback.
+
+Penting: skor tersebut hanya **alat pengurutan kandidat**, bukan klasifikasi relevansi klinis, bukan penilaian kualitas jurnal, dan bukan appraisal metodologi. Skor tidak menilai sendiri kesesuaian populasi, intervensi, pembanding, outcome, desain penelitian, risiko bias, duplikasi cohort, correction/erratum, atau kepastian bukti. Artikel tidak dihapus berdasarkan skor; pengguna tetap dapat menelaah hasil dan membuka rekaman sumber.
+
+Benchmark memakai modul yang sama dengan browser dan mengumpulkan abstrak/kata kunci dari rekaman provider bila tersedia. Perbandingan sebelum/sesudah harus menggunakan reference set yang sama, query dan filter yang sama, status provider complete, dan hasil yang sama-sama telah dinilai manusia. Laporkan recall@5, recall@10, recall@20, serta precision@k atau penilaian relevansi manusia jika denominator dan labelnya tersedia. Jangan mengubah bobot berdasarkan satu pilot kecil untuk mengejar angka 100%; gunakan holdout cases dan reviewer independen agar optimasi tidak overfit.
+
 ## Mulai
 
 Untuk memperluas reference set, gunakan [Protokol perluasan dan adjudikasi dua reviewer](reference-set-expansion-protocol.md) dan salin [template adjudikasi CSV](reference-set-adjudication-template.csv). Jangan memilih artikel acuan dari ranking ResearchMate; pilih dan verifikasi secara independen sebelum menjalankan benchmark.
