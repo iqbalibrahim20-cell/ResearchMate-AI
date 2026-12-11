@@ -18,3 +18,6 @@ Paket ini dibuat agar Reviewer 1 dan Reviewer 2 dapat melakukan penilaian secara
 - [Lembar rekap gabungan — 75 kandidat](../reference-candidate-adjudication-all-2026-12-10.csv)
 
 Kedua paket reviewer tidak memuat kolom reviewer lain, adjudicator, atau keputusan final. Semua keputusan awal tetap `pending`. Keberadaan kandidat di OpenAlex, PubMed, Europe PMC, atau DOAJ bukan keputusan inklusi dan bukan bukti mutu metodologis.
+## Menggabungkan hasil setelah review selesai
+
+Setelah kedua reviewer mengembalikan paket terisi, jalankan [petunjuk merge di Validation README](../README.md#menggabungkan-hasil-reviewer-secara-aman). Tool membuat file output baru, memverifikasi seluruh 75 ID dan metadata bersama, lalu hanya mengisi kolom reviewer yang bersangkutan. Keputusan final tetap menjadi tugas adjudicator. Jangan jalankan pada paket blank karena semua keputusan masih `pending`; jangan menimpa paket asli reviewer.
