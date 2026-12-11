@@ -143,7 +143,7 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t =>
   const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
   url.searchParams.set("query", query);
   url.searchParams.set("format", "json");
-  url.searchParams.set("resultType", "lite");
+  url.searchParams.set("resultType", "core");
   url.searchParams.set("pageSize", "1");
   url.searchParams.set("sort", "FIRST_PDATE_D desc");
 
@@ -159,6 +159,10 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t =>
   }
   assert.ok(data?.resultList && typeof data.resultList === "object");
   assert.match(String(data.hitCount ?? ""), /^\d+$/);
+  const first = Array.isArray(data.resultList.result) ? data.resultList.result[0] : null;
+  assert.ok(first && typeof first === "object", "Europe PMC core response must contain an article record");
+  assert.ok("abstractText" in first || "meshHeadingList" in first || data.hitCount === 0,
+    "Europe PMC core metadata should expose abstract or MeSH fields when a result is returned");
 });
 
 test("DOAJ accepts the generated title/keyword Boolean query with publication-year range", async t => {
