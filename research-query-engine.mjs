@@ -394,7 +394,9 @@ function expandTermNode(node) {
   const children = concepts.map(concept => ({
     type: "concept",
     conceptId: concept.id,
-    label: concept.label
+    label: concept.label,
+    aliases: concept.aliases,
+    terms: concept.terms
   }));
   for (const token of [...new Set(residual)]) {
     children.push({ type: "term", value: token, exact: false, generated: true });
@@ -502,6 +504,24 @@ function serializeExpanded(node, source) {
     return "(" + left + " " + operator + " " + right + ")";
   }
   throw new QuerySyntaxError("Node query tidak dikenal: " + node.type);
+}
+
+function expandResearchQueryAst(node) {
+  if (!node) return node;
+  if (node.type === "term") return expandTermNode(node);
+  if (node.type === "and" || node.type === "or" || node.type === "not") {
+    return {
+      ...node,
+      left: expandResearchQueryAst(node.left),
+      right: expandResearchQueryAst(node.right)
+    };
+  }
+  return node;
+}
+
+export function parseExpandedResearchQuery(rawQuery, options = {}) {
+  const ast = parseResearchQuery(rawQuery, options);
+  return options.exact === true ? ast : expandResearchQueryAst(ast);
 }
 
 export function buildSearchQuery(rawQuery, source, exact = false) {
