@@ -48,7 +48,7 @@ permissions:
 
 concurrency:
   group: known-item-retrieval-pilot
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   retrieval-pilot:
