@@ -244,9 +244,9 @@ export function mergeReviewerPackets({ masterCsv, reviewer1Csv, reviewer2Csv }) 
       }
     }
 
-    for (const [label, packetIndex, reviewer] of [
-      ["Reviewer 1 packet", reviewer1Index, "reviewer1"],
-      ["Reviewer 2 packet", reviewer2Index, "reviewer2"]
+    for (const [label, packet, packetIndex, reviewer] of [
+      ["Reviewer 1 packet", reviewer1, reviewer1Index, "reviewer1"],
+      ["Reviewer 2 packet", reviewer2, reviewer2Index, "reviewer2"]
     ]) {
       const packetRow = packetIndex.get(id);
 
