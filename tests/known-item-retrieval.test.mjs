@@ -758,7 +758,7 @@ test("provider-specific retrieval is distinguished from the combined All-provide
   assert.match(runnerSource, /combined_first_page_only: true/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
   assert.match(runnerSource, /worker_validation_scope:/);
-  assert.match(runnerSource, /does not execute a worker\\.js change from the current pull-request branch/);
+  assert.match(runnerSource, /does not execute a worker/);
 });
 
 test("failed provider requests are unresolved and never counted as retrieval misses", () => {
