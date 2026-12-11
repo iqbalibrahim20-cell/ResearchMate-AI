@@ -313,6 +313,24 @@ File [CSV adjudikasi gabungan 75 kandidat](reference-candidate-adjudication-all-
 Catatan: kolom provider pada CSV gabungan mempertahankan data yang ada di lembar batch saat nominasi. Snapshot audit provider yang lebih baru dibaca dari laporan audit bertanggal, bukan dengan mengubah keputusan adjudikasi atau file active reference set.
 
 
+## Menggabungkan hasil reviewer secara aman
+
+Setelah **kedua reviewer selesai secara independen**, gunakan `validation/merge-reviewer-packets.mjs` untuk membuat salinan gabungan baru. Contoh dari root repository:
+
+```bash
+node validation/merge-reviewer-packets.mjs \
+  --master validation/reference-candidate-adjudication-all-2026-12-10.csv \
+  --reviewer1 /path/hasil-reviewer-1.csv \
+  --reviewer2 /path/hasil-reviewer-2.csv \
+  --out /path/hasil-gabungan-adjudikasi.csv
+```
+
+Tool ini memvalidasi ID unik dan kesamaan set kandidat, menjaga packet tetap blinded, memeriksa agar metadata bersama tidak berubah diam-diam, dan menolak keputusan yang masih `pending` atau di luar vocabulary yang disepakati. Catatan wajib diisi untuk keputusan `exclude` atau `uncertain`. File output harus merupakan path baru; tool tidak menimpa file yang sudah ada dan tidak mengubah file input.
+
+Hasil gabungan hanya mengisi kolom penilaian Reviewer 1 dan Reviewer 2. Kolom `adjudicator`, `final_decision`, `final_reason`, dan `review_complete_at` sengaja tetap kosong/`pending`. Bila keputusan berbeda, tool melaporkan ID yang perlu adjudikasi; ia tidak memilih keputusan final. Simpan file asli yang dikembalikan reviewer secara terpisah sebagai arsip immutable. Jangan mengunggah salinan yang memuat catatan reviewer ke repository publik bila catatan tersebut bersifat rahasia.
+
+Paket kosong saat ini masih berstatus `pending`; menjalankan tool dengan paket kosong memang akan ditolak. Tool ini adalah tahap setelah penilaian independen, bukan cara menghasilkan keputusan reviewer secara otomatis.
+
 ## Paket reviewer independen
 
 Untuk mencegah Reviewer 2 melihat keputusan Reviewer 1 sebelum penilaian selesai, gunakan dua file terpisah dalam [paket adjudikasi independen](reviewer-packets/README.md). Paket Reviewer 1 tidak memuat kolom Reviewer 2 atau keputusan final; paket Reviewer 2 tidak memuat kolom Reviewer 1 atau keputusan final. Berikan masing-masing file hanya kepada reviewer yang ditugaskan. Setelah kedua penilaian selesai, baru rekonsiliasikan hasil ke CSV adjudikasi gabungan.
