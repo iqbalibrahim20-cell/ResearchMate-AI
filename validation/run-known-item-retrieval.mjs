@@ -1696,6 +1696,9 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     benchmark_id: benchmark.benchmark_id,
     benchmark_version: benchmark.version,
     worker_endpoint: WORKER_URL,
+    worker_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
+      ? "This run calls the configured production Cloudflare Worker endpoint. It records live retrieval behavior but does not execute a worker.js change from the current pull-request branch; validate proposed Worker code with Worker-specific tests or a preview deployment."
+      : "This run calls a non-production or preview Worker endpoint supplied through RESEARCHMATE_WORKER_URL. Confirm that endpoint maps to the exact Worker revision under test.",
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
     sources: SOURCES,
