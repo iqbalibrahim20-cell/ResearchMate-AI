@@ -1130,7 +1130,11 @@ function buildDOAJQuery(rawQuery, yearFrom, yearTo) {
     throw new Error("Rentang tahun untuk pencarian DOAJ tidak valid.");
   }
 
-  return buildSearchQuery(rawQuery, "doaj", state.exact);
+  // Apply the year interval at the DOAJ query level before its 1,000-record
+  // relevance window and bounded year-sort candidate window are evaluated.
+  // Keep matchesDOAJMetadataFilters() as a second local validation layer.
+  const articleQuery = buildSearchQuery(rawQuery, "doaj", state.exact);
+  return "(" + articleQuery + ") AND bibjson.year:[" + from + " TO " + to + "]";
 }
 
 function buildEuropePMCQuery(rawQuery, exact) {
