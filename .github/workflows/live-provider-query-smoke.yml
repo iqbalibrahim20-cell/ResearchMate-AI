@@ -1,0 +1,33 @@
+name: Live provider query compatibility smoke
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research-query-engine.mjs"
+      - "retrieval-query.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-provider-query-smoke
+  cancel-in-progress: true
+
+jobs:
+  live-provider-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Smoke-test generated queries against upstream databases
+        run: node --test tests/live-query-smoke.test.mjs
