@@ -2,6 +2,10 @@
 
 Paket ini adalah alat kerja untuk menguji kualitas pencarian. Paket ini bukan fitur filter aplikasi, bukan daftar artikel yang boleh muncul, dan bukan klaim bahwa kualitas pencarian sudah tervalidasi.
 
+## Audit terbaru
+
+Lihat [audit rinci pilot #27 — 11 Desember 2026](reports/pilot-27-hybrid-ranking-audit-2026-12-11.md) untuk hasil per provider, evaluasi paired hybrid vs urutan asli, gangguan Europe PMC, cakupan metadata Worker, dan kriteria sebelum rilis. Pilot #27 berstatus PARTIAL; skor All-source belum tersedia.
+
 ## Prinsip yang wajib dipahami
 
 **Artikel acuan hanya dipakai untuk menguji apakah ResearchMate dapat menemukan kembali publikasi yang identitasnya telah diketahui.** Artikel acuan tidak membatasi query, tidak menjadi allowlist/whitelist hasil, dan tidak menentukan artikel apa yang boleh ditampilkan oleh aplikasi.
