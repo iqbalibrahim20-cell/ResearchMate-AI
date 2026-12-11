@@ -7,6 +7,8 @@ on:
     paths:
       - "index.html"
       - "article-relevance.mjs"
+      - "article-metadata.mjs"
+      - "tests/article-metadata.test.mjs"
       - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
@@ -25,6 +27,8 @@ on:
     paths:
       - "index.html"
       - "article-relevance.mjs"
+      - "article-metadata.mjs"
+      - "tests/article-metadata.test.mjs"
       - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
