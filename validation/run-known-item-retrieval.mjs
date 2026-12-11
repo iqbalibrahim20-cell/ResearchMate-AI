@@ -1484,7 +1484,7 @@ export function assessCombinedFirstPageCompleteness(providerRows, sortMode, uniq
   };
 }
 
-function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, sortMode, query, providerRows) {
+export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, sortMode, query, providerRows) {
   const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
   const eligible = eligiblePositiveReferencesAcrossSources(referenceSet, benchmarkCase.id);
   const boundary = caseReferences.filter(item =>
