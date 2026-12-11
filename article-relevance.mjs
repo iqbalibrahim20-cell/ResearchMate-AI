@@ -103,6 +103,16 @@ function scoreTerm(node, fields) {
   return Math.min(1, coverage + phraseBonus);
 }
 
+function flattenBooleanNodes(node, operator, output = []) {
+  if (node?.type === operator) {
+    flattenBooleanNodes(node.left, operator, output);
+    flattenBooleanNodes(node.right, operator, output);
+  } else if (node) {
+    output.push(node);
+  }
+  return output;
+}
+
 function scoreNode(node, fields) {
   if (!node) return 0;
   if (node.type === "term") return scoreTerm(node, fields);
@@ -122,19 +132,25 @@ function scoreNode(node, fields) {
     return excluded >= 0.5 ? included * 0.15 : included;
   }
 
-  const left = scoreNode(node.left, fields);
-  const right = scoreNode(node.right, fields);
-
   if (node.type === "and") {
-    // Keep both sides of an explicit AND important without turning a ranking
-    // score into a hard relevance filter that could hide useful records.
-    return (left + right) / 2;
+    // Flatten nested ANDs so a left- or right-associated query does not give
+    // later terms extra weight. This is a ranking aid, not a hard filter.
+    const scores = flattenBooleanNodes(node, "and")
+      .map(child => scoreNode(child, fields));
+    return scores.length
+      ? scores.reduce((total, value) => total + value, 0) / scores.length
+      : 0;
   }
 
   if (node.type === "or") {
-    const high = Math.max(left, right);
-    const low = Math.min(left, right);
-    return Math.min(1, high + low * 0.12);
+    const scores = flattenBooleanNodes(node, "or")
+      .map(child => scoreNode(child, fields));
+    if (!scores.length) return 0;
+    const high = Math.max(...scores);
+    const otherAverage = scores.length > 1
+      ? (scores.reduce((total, value) => total + value, 0) - high) / (scores.length - 1)
+      : 0;
+    return Math.min(1, high + otherAverage * 0.12);
   }
 
   return 0;
