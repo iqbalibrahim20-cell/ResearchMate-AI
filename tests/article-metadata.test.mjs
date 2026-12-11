@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   extractArticleSearchMetadata,
@@ -91,4 +92,12 @@ test("unreasonable OpenAlex abstract positions are ignored and do not allocate g
   assert.equal(result, "valid");
   assert.equal(reconstructOpenAlexAbstract(null), "");
   assert.equal(reconstructOpenAlexAbstract([]), "");
+});
+
+test("OpenAlex Worker selects abstract and keyword fields required by relevance scoring", () => {
+  const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
+  assert.match(
+    workerSource,
+    /select",\s*"[^"]*abstract_inverted_index[^"]*keywords/
+  );
 });
