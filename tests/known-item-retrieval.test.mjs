@@ -821,7 +821,7 @@ test("provider-specific retrieval is distinguished from the combined All-provide
   assert.match(runnerSource, /source_selection_mode: "Provider-specific results are tested separately/);
   assert.match(runnerSource, /combined_all_mode_tested: true/);
   assert.match(runnerSource, /combined_results/);
-  assert.match(runnerSource, /Reciprocal Rank Fusion/);
+  assert.match(runnerSource, /reciprocalRankFusionScore/);
   assert.match(runnerSource, /combined_first_page_only: true/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
   assert.match(runnerSource, /worker_validation_scope:/);
