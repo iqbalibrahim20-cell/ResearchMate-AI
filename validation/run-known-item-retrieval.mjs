@@ -1771,6 +1771,9 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     worker_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
       ? "This run calls the configured production Cloudflare Worker endpoint. It records live retrieval behavior but does not execute a worker.js change from the current pull-request branch; validate proposed Worker code with Worker-specific tests or a preview deployment."
       : "This run calls a non-production or preview Worker endpoint supplied through RESEARCHMATE_WORKER_URL. Confirm that endpoint maps to the exact Worker revision under test.",
+    openalex_metadata_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
+      ? "The production Worker endpoint is used for OpenAlex retrieval. The new abstract_inverted_index and keywords fields added to this pull-request branch's Worker select list are not included until that Worker change is deployed to a preview or production environment; this pilot therefore does not validate the new OpenAlex metadata payload."
+      : "The configured non-production or preview Worker endpoint is used. Confirm that its deployed revision includes abstract_inverted_index and keywords in the OpenAlex select list before interpreting abstract-based OpenAlex ranking.",
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
     sources: SOURCES,
