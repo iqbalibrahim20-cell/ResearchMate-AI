@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ResearchMate AI menelusuri dan memverifikasi metadata publikasi serta menemukan akses full text dari sumber ilmiah.">
   <meta name="theme-color" content="#103f35">
-  <meta name="researchmate-build" content="2026.12.11-r16">
+  <meta name="researchmate-build" content="2026.12.11-r18">
   <title>ResearchMate AI | Pencarian Literatur Ilmiah</title>
 
   <style>
@@ -511,7 +511,7 @@
   Sumber artikel: OpenAlex, NCBI PubMed, Europe PMC, dan DOAJ. Crossref digunakan untuk metadata DOI dan jurnal, bukan pencarian artikel.
   <br>
   Untuk penelusuran dan edukasi; bukan pengganti tinjauan ahli.
-  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.11-r16</small>
+  <small style="display:block;font-size:11px;opacity:.68;margin-top:6px">Versi 2026.12.11-r18</small>
   <details style="margin-top:12px;text-align:left;max-width:900px;margin-left:auto;margin-right:auto">
     <summary style="cursor:pointer;font-weight:650">Metodologi dan cakupan hasil</summary>
     <p style="margin-top:8px">
@@ -531,6 +531,8 @@ import { buildSearchQuery, describeResearchQuery, parseResearchQuery, validateEu
 import { buildDOAJArticleQuery } from "./retrieval-query.mjs";
 import { buildSearchCoverageStatus } from "./search-coverage.mjs";
 import { resortProviderMergeBuffers } from "./retrieval-sort.mjs";
+import { createArticleRelevanceScorer } from "./article-relevance.mjs";
+import { extractArticleSearchMetadata } from "./article-metadata.mjs";
 
 "use strict";
 
@@ -867,8 +869,8 @@ function showFilterLimitations() {
     }
   }
 
-  if (state.sources.length > 1 && state.sort === "relevance") {
-    messages.push("Urutan relevansi gabungan memakai Reciprocal Rank Fusion (RRF): peringkat dari setiap database dipertahankan, dan artikel yang muncul di beberapa sumber mendapat penguatan. Urutan tetap perkiraan karena hanya rekaman yang sudah dimuat yang dibandingkan.");
+  if (state.sort === "relevance") {
+    messages.push("Urutan relevansi adalah perkiraan berbasis kecocokan istilah pada judul, kata kunci, dan abstrak bila tersedia, lalu digabung dengan peringkat database (RRF). Ini membantu mengurutkan kandidat, bukan memutuskan relevansi klinis; populasi, intervensi, outcome, desain studi, dan kualitas metodologi tetap perlu ditelaah.");
   }
   if (state.openAccess) {
     messages.push("Filter ini mengikuti definisi masing-masing database. PubMed memakai subset Free full text, yang tidak otomatis berarti artikel memiliki lisensi open-access untuk penggunaan ulang; status tautan juga tetap perlu diperiksa.");
@@ -1236,7 +1238,7 @@ async function fetchPage(source,item,id){
     }
     const cursorMark=item.cursor||"*";
     // Search bibliographic title/abstract fields, not arbitrary full-text sections.
-    const p=new URLSearchParams({query:q,format:"json",resultType:"lite",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
+    const p=new URLSearchParams({query:q,format:"json",resultType:"core",pageSize:String(WORKER_PAGE_SIZE),cursorMark});
     if(state.sort==="year-desc"||state.sort==="year-asc"){
       p.set("sort","FIRST_PDATE_D "+(state.sort==="year-desc"?"desc":"asc"));
     }
@@ -1263,8 +1265,10 @@ async function fetchPage(source,item,id){
    NORMALISASI ARTIKEL
 ========================================= */
 
+
 function mapArticle(item,source){
   const a=source==="doaj"?(item?.bibjson||{}):(item.article&&typeof item.article==="object"?item.article:item);
+  const searchableMetadata = extractArticleSearchMetadata(a);
   let authors="Informasi penulis tidak tersedia";
   if(source==="europepmc"&&a.authorString)authors=a.authorString;
   else if(Array.isArray(a.authors))authors=a.authors.map(x=>typeof x==="string"?x:(x?.name||[x?.given,x?.family].filter(Boolean).join(" "))).filter(Boolean).join(", ")||authors;
@@ -1340,7 +1344,8 @@ function mapArticle(item,source){
   if (accessLinks.length) openAccessEvidence.push({ source, scope: "link" });
 
   return {
-    sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",authors,journal:journal||"Jurnal/sumber tidak tersedia",
+    sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",
+    titleVariants:[a.title||a.display_name].filter(Boolean),authors,journal:journal||"Jurnal/sumber tidak tersedia",
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
     doi,pmid,pmcid,openAlexId,
     rawIdentityCandidates: {
@@ -1351,7 +1356,8 @@ function mapArticle(item,source){
     link:safeUrl(link),
     sourceLinks:safeUrl(sourceRecordLink)?[{source,url:safeUrl(sourceRecordLink)}]:[],
     accessLinks:uniqueAccessLinks(accessLinks),
-    abstract:a.abstractText||a.abstract||"",
+    abstract:searchableMetadata.abstract,
+    keywords:searchableMetadata.keywords,
     publicationType:source==="openalex"?(a.type||""):source==="pubmed"?asArray(a.pubtype).join(", "):source==="europepmc"?asArray(a.pubTypeList).map(x=>x?.name||x).filter(Boolean).join(", "):"",
     openAccess:source==="doaj"||hasArticleLevelOAFlag||accessLinks.length>0,
     openAccessEvidence,
@@ -1820,12 +1826,48 @@ function mergeArticle(existing, incoming) {
         : rank;
   }
 
-  const fields = ["doi", "pmid", "pmcid", "openAlexId", "link", "abstract"];
+  const fields = ["doi", "pmid", "pmcid", "openAlexId", "link"];
   for (const field of fields) {
     if (!existing[field] && incoming[field]) {
       existing[field] = incoming[field];
     }
   }
+
+  if (
+    typeof incoming.abstract === "string" &&
+    incoming.abstract.length > String(existing.abstract || "").length
+  ) {
+    existing.abstract = incoming.abstract;
+  }
+
+  const titleVariants = [
+    ...(Array.isArray(existing.titleVariants) ? existing.titleVariants : [existing.title]),
+    ...(Array.isArray(incoming.titleVariants) ? incoming.titleVariants : [incoming.title])
+  ].filter(value => typeof value === "string" && value.trim());
+  const uniqueTitles = [];
+  const seenTitles = new Set();
+  for (const value of titleVariants) {
+    const key = normalizeTitle(value);
+    if (!key || seenTitles.has(key)) continue;
+    seenTitles.add(key);
+    uniqueTitles.push(value.trim());
+  }
+  existing.titleVariants = uniqueTitles;
+
+  const keywordValues = [
+    ...(Array.isArray(existing.keywords) ? existing.keywords : []),
+    ...(Array.isArray(incoming.keywords) ? incoming.keywords : [])
+  ];
+  const uniqueKeywords = [];
+  const seenKeywords = new Set();
+  for (const value of keywordValues) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    const key = normalizeArticleMetadataValue(value);
+    if (!key || seenKeywords.has(key)) continue;
+    seenKeywords.add(key);
+    uniqueKeywords.push(value.trim());
+  }
+  existing.keywords = uniqueKeywords;
 
   const textFields = ["authors", "journal"];
   for (const field of textFields) {
@@ -2183,22 +2225,40 @@ function reciprocalRankFusionScore(article) {
 }
 
 function sortArticleList(articles) {
-  return [...articles].sort((a, b) => {
-    let primary = 0;
-    if (state.sort === "year-desc") {
-      primary = yearOf(b.year) - yearOf(a.year);
-    } else if (state.sort === "year-asc") {
+  if (state.sort === "year-desc" || state.sort === "year-asc") {
+    return [...articles].sort((a, b) => {
+      if (state.sort === "year-desc") return yearOf(b.year) - yearOf(a.year);
       const yearA = yearOf(a.year) || Infinity;
       const yearB = yearOf(b.year) || Infinity;
-      primary = yearA === yearB ? 0 : yearA - yearB;
-    } else {
-      // Compare provider rank positions, not incomparable raw relevance scores.
-      primary = reciprocalRankFusionScore(b) - reciprocalRankFusionScore(a);
-    }
-    if (primary !== 0) return primary;
-    // For year modes, do not impose a title tie-breaker: upstream sources
-    // return year-sorted pages but do not all sort same-year items by title.
-    if (state.sort === "year-desc" || state.sort === "year-asc") return 0;
+      return yearA === yearB ? 0 : yearA - yearB;
+    });
+  }
+
+  const relevanceScorer = createArticleRelevanceScorer(state.query, {
+    exact: state.exact
+  });
+  const rrfScores = new Map(articles.map(article => [
+    article,
+    reciprocalRankFusionScore(article)
+  ]));
+  const maximumRrf = Math.max(0, ...rrfScores.values());
+
+  // Lexical matching improves the ordering of records already retrieved.
+  // RRF still contributes cross-provider consensus and remains the fallback
+  // when a provider supplies too little searchable metadata.
+  const lexicalWeight = 0.7;
+  const fusionWeight = 0.3;
+  const combinedScores = new Map(articles.map(article => {
+    const lexical = relevanceScorer(article);
+    const rrf = maximumRrf > 0 ? (rrfScores.get(article) || 0) / maximumRrf : 0;
+    return [article, lexical * lexicalWeight + rrf * fusionWeight];
+  }));
+
+  return [...articles].sort((a, b) => {
+    const difference = (combinedScores.get(b) || 0) - (combinedScores.get(a) || 0);
+    if (Math.abs(difference) > 1e-9) return difference;
+    const rrfDifference = (rrfScores.get(b) || 0) - (rrfScores.get(a) || 0);
+    if (Math.abs(rrfDifference) > 1e-12) return rrfDifference;
     return normalizeTitle(a.title).localeCompare(normalizeTitle(b.title), "id");
   });
 }

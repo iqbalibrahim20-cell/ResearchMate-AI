@@ -15,7 +15,10 @@ import {
   deduplicateSourceRecords,
   deduplicateAcrossProviders,
   reciprocalRankFusionScore,
+  sortProviderRecordsByRelevance,
+  rankProviderRecordsByRelevance,
   sortCombinedGroups,
+  rankCombinedGroupsByRelevance,
   assessCombinedFirstPageCompleteness,
   paginationCapReached,
   matchReferenceToRecord,
@@ -25,6 +28,7 @@ import {
   frontendVisibleYear,
   filterFutureYearRecords,
   summarizeQueryResult,
+  summarizeCombinedQueryResult,
   summarizeBenchmarkRunStatus
 } from "../validation/run-known-item-retrieval.mjs";
 
@@ -388,6 +392,166 @@ test("within-provider duplicates are distinguished from cross-provider duplicate
   assert.deepEqual(result.groups[0].source_ranks, { openalex: 2, pubmed: 3 });
 });
 
+test("provider relevance sorting combines query text with upstream rank", () => {
+  const records = [
+    {
+      title: "Calcium biomarkers in older adults",
+      __researchmate_source_rank: 1
+    },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      abstract: "This systematic review evaluates calcium supplementation.",
+      __researchmate_source_rank: 10
+    }
+  ];
+
+  const sorted = sortProviderRecordsByRelevance(
+    records,
+    "pubmed",
+    "calcium supplementation preeclampsia pregnancy"
+  );
+
+  assert.equal(sorted[0].title, "Calcium for pre-eclampsia prevention during pregnancy");
+});
+
+test("ranking diagnostics retain reproducible provider and combined hybrid score components", () => {
+  const providerRows = rankProviderRecordsByRelevance([
+    { title: "Calcium biomarkers in older adults", __researchmate_source_rank: 1 },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      abstract: "This systematic review evaluates calcium supplementation.",
+      __researchmate_source_rank: 10
+    }
+  ], "pubmed", "calcium supplementation preeclampsia pregnancy");
+
+  assert.equal(providerRows.length, 2);
+  for (const item of providerRows) {
+    assert.ok(item.ranking_inputs);
+    assert.ok(typeof item.ranking_inputs.title === "string");
+    assert.ok(Array.isArray(item.ranking_inputs.keywords));
+    assert.ok(item.lexical_score >= 0 && item.lexical_score <= 1);
+    assert.ok(item.normalized_rrf_score >= 0 && item.normalized_rrf_score <= 1);
+    assert.ok(Math.abs(
+      item.hybrid_score -
+      (item.lexical_score * 0.7 + item.normalized_rrf_score * 0.3)
+    ) < 1e-12);
+  }
+  assert.equal(providerRows[0].record.title,
+    "Calcium for pre-eclampsia prevention during pregnancy");
+
+  const groups = [
+    { title: "Rank-only record", source_ranks: { pubmed: 1 } },
+    {
+      title: "Query-matching record",
+      abstract: "Calcium supplementation for pre-eclampsia during pregnancy",
+      source_ranks: { openalex: 8 }
+    }
+  ];
+  const combinedRows = rankCombinedGroupsByRelevance(
+    groups,
+    "calcium supplementation preeclampsia pregnancy"
+  );
+  assert.equal(combinedRows.length, 2);
+  for (const item of combinedRows) {
+    assert.ok(item.ranking_inputs);
+    assert.ok(typeof item.ranking_inputs.title === "string");
+    assert.ok(Array.isArray(item.ranking_inputs.keywords));
+    assert.ok(item.lexical_score >= 0 && item.lexical_score <= 1);
+    assert.ok(item.normalized_rrf_score >= 0 && item.normalized_rrf_score <= 1);
+    assert.ok(Math.abs(
+      item.hybrid_score -
+      (item.lexical_score * 0.7 + item.normalized_rrf_score * 0.3)
+    ) < 1e-12);
+  }
+  assert.equal(combinedRows[0].group.title, "Query-matching record");
+  assert.equal(
+    combinedRows[0].ranking_inputs.abstract,
+    "Calcium supplementation for pre-eclampsia during pregnancy"
+  );
+});
+
+test("combined report persists the hybrid score breakdown after cross-provider deduplication", () => {
+  const referenceSet = {
+    articles: [{
+      ...reference,
+      source_presence: {
+        openalex: "present",
+        pubmed: "present",
+        europepmc: "present",
+        doaj: "absent"
+      }
+    }]
+  };
+  const matchingRecord = {
+    title: "Guidelines for medical nutrition therapy in gestational diabetes",
+    year: 2020,
+    doi: reference.doi,
+    pmid: reference.pmid,
+    abstract: "Gestational diabetes nutrition therapy and pregnancy outcomes.",
+    __researchmate_source_rank: 1
+  };
+  const providerRows = [
+    {
+      source: "openalex",
+      fetchResult: {
+        first_page_records: [{ ...matchingRecord, id: "https://openalex.org/W12345" }],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 1
+      }
+    },
+    {
+      source: "pubmed",
+      fetchResult: {
+        first_page_records: [{ ...matchingRecord, pmid: reference.pmid }],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 1
+      }
+    },
+    {
+      source: "europepmc",
+      fetchResult: {
+        first_page_records: [],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 0
+      }
+    },
+    {
+      source: "doaj",
+      fetchResult: {
+        first_page_records: [],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 0
+      }
+    }
+  ];
+
+  const result = summarizeCombinedQueryResult(
+    referenceSet,
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    providerRows
+  );
+
+  assert.equal(result.status, "completed");
+  assert.equal(result.retrieved_positive_reference_count, 1);
+  assert.equal(result.unique_candidate_count_after_cross_provider_deduplication, 1);
+  const candidate = result.first_page_candidates[0];
+  const ranking = candidate.ranking;
+  assert.equal(ranking.algorithm, "query-aware-hybrid-v1");
+  assert.equal(
+    candidate.ranking_inputs.abstract,
+    "Gestational diabetes nutrition therapy and pregnancy outcomes."
+  );
+  assert.ok(candidate.ranking_inputs.title_variants.includes(candidate.title));
+  assert.ok(Math.abs(
+    ranking.hybrid_score -
+    (ranking.lexical_score * 0.7 + ranking.normalized_rrf_score * 0.3)
+  ) < 0.000001);
+  assert.ok(ranking.raw_rrf_score > 0);
+});
+
 test("RRF uses preserved provider ranks and title sorting breaks exact-score ties", () => {
   const score = reciprocalRankFusionScore({ openalex: 1, pubmed: 3 });
   assert.equal(score, (1 / 61) + (1 / 63));
@@ -406,6 +570,50 @@ test("RRF uses preserved provider ranks and title sorting breaks exact-score tie
   assert.deepEqual(
     sortCombinedGroups(groups, "year-desc").map(item => item.year),
     [2024, 2022, 2020]
+  );
+});
+
+test("combined relevance reranking promotes query-matching titles over rank-only candidates", () => {
+  const groups = [
+    {
+      title: "Unrelated article about calcium biomarkers in older adults",
+      year: 2024,
+      source_ranks: { pubmed: 1 }
+    },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      year: 2022,
+      source_ranks: { openalex: 8 },
+      abstract: "This systematic review evaluates calcium supplementation."
+    },
+    {
+      title: "Pre-eclampsia and calcium supplementation in pregnancy",
+      year: 2023,
+      source_ranks: { europepmc: 5 },
+      keywords: ["calcium", "pre-eclampsia", "pregnancy"]
+    }
+  ];
+
+  const sorted = sortCombinedGroups(
+    groups,
+    "relevance",
+    "calcium supplementation preeclampsia pregnancy"
+  );
+
+  assert.equal(sorted[0].title, "Pre-eclampsia and calcium supplementation in pregnancy");
+  assert.equal(sorted[1].title, "Calcium for pre-eclampsia prevention during pregnancy");
+  assert.equal(sorted[2].title, "Unrelated article about calcium biomarkers in older adults");
+});
+
+test("combined relevance reranking retains RRF as fallback when metadata has no lexical match", () => {
+  const groups = [
+    { title: "Alpha record", source_ranks: { openalex: 4 } },
+    { title: "Beta record", source_ranks: { openalex: 1, pubmed: 1 } }
+  ];
+
+  assert.equal(
+    sortCombinedGroups(groups, "relevance", "unmatched clinical concept")[0].title,
+    "Beta record"
   );
 });
 
@@ -746,7 +954,13 @@ test("combined results use only first_page_records and never provider-paginated 
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
   assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
   assert.match(runnerSource, /combined_first_page_only: true/);
-  assert.match(runnerSource, /schema_version: "1\.5\.0"/);
+  assert.match(runnerSource, /schema_version: "1\.9\.0"/);
+  assert.match(runnerSource, /score_breakdown_persisted: true/);
+  assert.match(runnerSource, /score_inputs_persisted: true/);
+  assert.match(runnerSource, /score_input_fields/);
+  assert.match(runnerSource, /normalized_rrf_score/);
+  assert.match(runnerSource, /hybrid_score/);
+  assert.match(runnerSource, /max_concurrent_requests_per_provider: 1/);
 });
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
@@ -754,7 +968,7 @@ test("provider-specific retrieval is distinguished from the combined All-provide
   assert.match(runnerSource, /source_selection_mode: "Provider-specific results are tested separately/);
   assert.match(runnerSource, /combined_all_mode_tested: true/);
   assert.match(runnerSource, /combined_results/);
-  assert.match(runnerSource, /Reciprocal Rank Fusion/);
+  assert.match(runnerSource, /reciprocalRankFusionScore/);
   assert.match(runnerSource, /combined_first_page_only: true/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
   assert.match(runnerSource, /worker_validation_scope:/);
@@ -841,6 +1055,16 @@ test("candidate title and publication-year precedence mirror frontend mapArticle
   );
   assert.equal(result.first_page_candidates[0].title, "Frontend-selected title");
   assert.equal(result.first_page_candidates[0].year, 2023);
+  assert.equal(result.first_page_candidates[0].ranking.algorithm, "query-aware-hybrid-v1");
+  assert.equal(result.first_page_candidates[0].ranking_inputs.title, "Frontend-selected title");
+  assert.equal(result.first_page_candidates[0].ranking_inputs.abstract, "");
+  assert.ok(Math.abs(
+    result.first_page_candidates[0].ranking.hybrid_score -
+    (
+      result.first_page_candidates[0].ranking.lexical_score * 0.7 +
+      result.first_page_candidates[0].ranking.normalized_rrf_score * 0.3
+    )
+  ) < 0.000001);
   assert.equal(result.below_min_year_records_filtered, null);
   assert.equal(result.missing_or_unparseable_year_records_filtered, null);
 });

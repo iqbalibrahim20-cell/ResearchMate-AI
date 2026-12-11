@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
 import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
+import { createArticleRelevanceScorer } from "../article-relevance.mjs";
+import { extractArticleSearchMetadata } from "../article-metadata.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
@@ -616,6 +618,56 @@ export function reciprocalRankFusionScore(sourceRanks) {
   }, 0);
 }
 
+function candidateSearchableFields(record, source) {
+  const article = recordArticleObject(record, source);
+  return {
+    title: candidateTitle(record, source),
+    title_variants: [candidateTitle(record, source)],
+    ...extractArticleSearchMetadata(article)
+  };
+}
+
+export function rankProviderRecordsByRelevance(records, source, rawQuery) {
+  const scorer = createArticleRelevanceScorer(rawQuery);
+  const safeRecords = Array.isArray(records) ? records : [];
+  const rrfByRecord = new Map(safeRecords.map(record => {
+    const rank = Number(record?.__researchmate_source_rank);
+    return [
+      record,
+      Number.isSafeInteger(rank) && rank > 0 ? 1 / (60 + rank) : 0
+    ];
+  }));
+  const maximumRrf = Math.max(0, ...rrfByRecord.values());
+
+  return safeRecords.map(record => {
+    const rankingInputs = candidateSearchableFields(record, source);
+    const lexicalScore = scorer(rankingInputs);
+    const rawRrfScore = rrfByRecord.get(record) || 0;
+    const normalizedRrfScore = maximumRrf > 0
+      ? rawRrfScore / maximumRrf
+      : 0;
+    return {
+      record,
+      ranking_inputs: rankingInputs,
+      lexical_score: lexicalScore,
+      raw_rrf_score: rawRrfScore,
+      normalized_rrf_score: normalizedRrfScore,
+      lexical_weight: 0.7,
+      normalized_rrf_weight: 0.3,
+      hybrid_score: lexicalScore * 0.7 + normalizedRrfScore * 0.3
+    };
+  }).sort((left, right) => {
+    const difference = right.hybrid_score - left.hybrid_score;
+    if (Math.abs(difference) > 1e-9) return difference;
+    return right.raw_rrf_score - left.raw_rrf_score;
+  });
+}
+
+export function sortProviderRecordsByRelevance(records, source, rawQuery) {
+  return rankProviderRecordsByRelevance(records, source, rawQuery)
+    .map(item => item.record);
+}
+
 export function deduplicateAcrossProviders(entries) {
   const groups = [];
   const profiles = [];
@@ -723,7 +775,20 @@ export function deduplicateAcrossProviders(entries) {
       },
       identity_conflicts: [...profile.conflictedFields],
       title: candidateTitle(primary.record, primary.source),
-      year: candidateYear(primary.record, primary.source)
+      title_variants: [...new Set(group.members.map(member =>
+        candidateTitle(member.record, member.source)
+      ).filter(Boolean))],
+      year: candidateYear(primary.record, primary.source),
+      abstract: [...new Set(group.members.map(member =>
+        extractArticleSearchMetadata(
+          recordArticleObject(member.record, member.source)
+        ).abstract
+      ).filter(Boolean))].sort((a, b) => b.length - a.length)[0] || "",
+      keywords: [...new Set(group.members.flatMap(member =>
+        extractArticleSearchMetadata(
+          recordArticleObject(member.record, member.source)
+        ).keywords
+      ))]
     };
   });
 
@@ -735,25 +800,64 @@ export function deduplicateAcrossProviders(entries) {
   };
 }
 
-export function sortCombinedGroups(groups, sortMode = "relevance") {
-  return [...groups].sort((left, right) => {
-    if (sortMode === "year-desc") {
+export function rankCombinedGroupsByRelevance(groups, rawQuery = "") {
+  const scorer = createArticleRelevanceScorer(rawQuery);
+  const safeGroups = Array.isArray(groups) ? groups : [];
+  const rrfScores = new Map(safeGroups.map(group => [
+    group,
+    reciprocalRankFusionScore(group.source_ranks)
+  ]));
+  const maximumRrf = Math.max(0, ...rrfScores.values());
+  const lexicalWeight = 0.7;
+  const normalizedRrfWeight = 0.3;
+
+  return safeGroups.map(group => {
+    const rankingInputs = {
+      title: String(group?.title || ""),
+      title_variants: Array.isArray(group?.title_variants) ? group.title_variants : [],
+      abstract: String(group?.abstract || ""),
+      keywords: Array.isArray(group?.keywords) ? group.keywords : []
+    };
+    const lexicalScore = scorer(rankingInputs);
+    const rawRrfScore = rrfScores.get(group) || 0;
+    const normalizedRrfScore = maximumRrf > 0
+      ? rawRrfScore / maximumRrf
+      : 0;
+    return {
+      group,
+      ranking_inputs: rankingInputs,
+      lexical_score: lexicalScore,
+      raw_rrf_score: rawRrfScore,
+      normalized_rrf_score: normalizedRrfScore,
+      lexical_weight: lexicalWeight,
+      normalized_rrf_weight: normalizedRrfWeight,
+      hybrid_score: lexicalScore * lexicalWeight + normalizedRrfScore * normalizedRrfWeight
+    };
+  }).sort((left, right) => {
+    const scoreDifference = right.hybrid_score - left.hybrid_score;
+    if (Math.abs(scoreDifference) > 1e-9) return scoreDifference;
+    const rrfDifference = right.raw_rrf_score - left.raw_rrf_score;
+    if (Math.abs(rrfDifference) > 1e-12) return rrfDifference;
+    return normalizeIdentityTitle(left.group.title).localeCompare(
+      normalizeIdentityTitle(right.group.title),
+      "id"
+    );
+  });
+}
+
+export function sortCombinedGroups(groups, sortMode = "relevance", rawQuery = "") {
+  if (sortMode === "year-desc") {
+    return [...groups].sort((left, right) => {
       const leftYear = Number(left.year) || 0;
       const rightYear = Number(right.year) || 0;
       if (!leftYear && rightYear) return 1;
       if (leftYear && !rightYear) return -1;
       return rightYear - leftYear;
-    }
+    });
+  }
 
-    const scoreDifference =
-      reciprocalRankFusionScore(right.source_ranks) -
-      reciprocalRankFusionScore(left.source_ranks);
-    if (scoreDifference !== 0) return scoreDifference;
-    return normalizeIdentityTitle(left.title).localeCompare(
-      normalizeIdentityTitle(right.title),
-      "id"
-    );
-  });
+  return rankCombinedGroupsByRelevance(groups, rawQuery)
+    .map(item => item.group);
 }
 
 async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
@@ -856,7 +960,7 @@ async function fetchEuropePmc(rawQuery, sortMode = "year-desc") {
     const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
     url.searchParams.set("query", query);
     url.searchParams.set("format", "json");
-    url.searchParams.set("resultType", "lite");
+    url.searchParams.set("resultType", "core");
     url.searchParams.set("pageSize", String(PAGE_SIZE));
     url.searchParams.set("cursorMark", cursorMark);
     if (sortMode === "year-desc") url.searchParams.set("sort", "FIRST_PDATE_D desc");
@@ -1096,7 +1200,35 @@ function candidateRecordUrl(record, source, identifiers) {
   return "";
 }
 
-function summarizeCandidate(record, source) {
+function summarizeRankingInputs(ranking) {
+  if (!ranking?.ranking_inputs) return null;
+  const inputs = ranking.ranking_inputs;
+  return {
+    title: String(inputs.title || ""),
+    title_variants: Array.isArray(inputs.title_variants)
+      ? inputs.title_variants.map(value => String(value || ""))
+      : [],
+    abstract: String(inputs.abstract || ""),
+    keywords: Array.isArray(inputs.keywords)
+      ? inputs.keywords.map(value => String(value || ""))
+      : []
+  };
+}
+
+function summarizeRankingBreakdown(ranking) {
+  if (!ranking) return null;
+  return {
+    algorithm: "query-aware-hybrid-v1",
+    lexical_score: Number(ranking.lexical_score.toFixed(6)),
+    raw_rrf_score: Number(ranking.raw_rrf_score.toFixed(8)),
+    normalized_rrf_score: Number(ranking.normalized_rrf_score.toFixed(6)),
+    lexical_weight: ranking.lexical_weight,
+    normalized_rrf_weight: ranking.normalized_rrf_weight,
+    hybrid_score: Number(ranking.hybrid_score.toFixed(6))
+  };
+}
+
+function summarizeCandidate(record, source, ranking = null) {
   const identifiers = extractRecordIdentifiers(record, source);
   return {
     title: candidateTitle(record, source),
@@ -1111,7 +1243,9 @@ function summarizeCandidate(record, source) {
       Number(record.__researchmate_source_rank) > 0
       ? Number(record.__researchmate_source_rank)
       : null,
-    record_url: candidateRecordUrl(record, source, identifiers)
+    record_url: candidateRecordUrl(record, source, identifiers),
+    ranking_inputs: summarizeRankingInputs(ranking),
+    ranking: summarizeRankingBreakdown(ranking)
   };
 }
 
@@ -1217,7 +1351,16 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     };
   }
 
-  const records = fetchResult.records;
+  const rawRecords = fetchResult.records;
+  const rankedCandidates = sortMode === "relevance"
+    ? rankProviderRecordsByRelevance(rawRecords, source, query)
+    : null;
+  const records = rankedCandidates
+    ? rankedCandidates.map(item => item.record)
+    : rawRecords;
+  const rankingByRecord = new Map(
+    (rankedCandidates || []).map(item => [item.record, item])
+  );
   const paginationIncomplete = fetchResult.pagination_cap_reached === true || Boolean(fetchResult.pagination_error);
   const positiveMatches = matchResults(eligible, records, source);
   const boundaryMatches = matchResults(boundary, records, source);
@@ -1258,7 +1401,9 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     pagination_cap_reached: fetchResult.pagination_cap_reached === true,
     pagination_error: fetchResult.pagination_error || null,
     request_urls: fetchResult.request_urls || [fetchResult.request_url],
-    first_page_candidates: records.map(record => summarizeCandidate(record, source)),
+    first_page_candidates: records.map(record =>
+      summarizeCandidate(record, source, rankingByRecord.get(record) || null)
+    ),
     candidate_count_received: fetchResult.candidate_count_received,
     candidate_count_after_year_filter: fetchResult.candidate_count_after_year_filter ?? null,
     result_count_first_page: records.length,
@@ -1364,7 +1509,7 @@ export function assessCombinedFirstPageCompleteness(providerRows, sortMode, uniq
   };
 }
 
-function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, sortMode, query, providerRows) {
+export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, sortMode, query, providerRows) {
   const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
   const eligible = eligiblePositiveReferencesAcrossSources(referenceSet, benchmarkCase.id);
   const boundary = caseReferences.filter(item =>
@@ -1376,7 +1521,15 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     return candidates.map(record => ({ source: row.source, record }));
   });
   const merged = deduplicateAcrossProviders(entries);
-  const orderedGroups = sortCombinedGroups(merged.groups, sortMode);
+  const rankedGroups = sortMode === "relevance"
+    ? rankCombinedGroupsByRelevance(merged.groups, query)
+    : null;
+  const orderedGroups = rankedGroups
+    ? rankedGroups.map(item => item.group)
+    : sortCombinedGroups(merged.groups, sortMode, query);
+  const rankingByGroup = new Map(
+    (rankedGroups || []).map(item => [item.group, item])
+  );
   const firstPageGroups = orderedGroups.slice(0, PAGE_SIZE);
   const completeness = assessCombinedFirstPageCompleteness(providerRows, sortMode, merged.groups.length);
   const providerErrors = completeness.provider_errors;
@@ -1455,7 +1608,9 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
           source: member.source,
           ...summarizeCandidate(member.record, member.source)
         })),
-        primary_record_source: primary.source
+        primary_record_source: primary.source,
+        ranking_inputs: summarizeRankingInputs(rankingByGroup.get(group) || null),
+        ranking: summarizeRankingBreakdown(rankingByGroup.get(group) || null)
       };
     }),
     combined_has_more: combinedHasMore,
@@ -1620,7 +1775,13 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   const providerFetchResults = [];
   const delayMs = { openalex: 300, pubmed: 650, europepmc: 500, doaj: 650 };
 
-  for (const source of SOURCES) {
+  // Keep one request at a time per provider to respect source-specific pacing,
+  // while allowing the four independent providers to progress concurrently.
+  // Gather per-provider arrays first so report ordering remains deterministic.
+  const providerLanes = await Promise.all(SOURCES.map(async source => {
+    const laneResults = [];
+    const laneFetchResults = [];
+
     for (const sortMode of SORT_MODES) {
       for (const benchmarkCase of selectedCases) {
         for (const queryType of QUERY_TYPES) {
@@ -1633,7 +1794,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
           } catch (caught) {
             error = String(caught?.message || caught);
           }
-          providerFetchResults.push({
+          laneFetchResults.push({
             case_id: benchmarkCase.id,
             source,
             query_type: queryType,
@@ -1642,7 +1803,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
             fetchResult,
             error
           });
-          results.push(
+          laneResults.push(
             summarizeQueryResult(
               referenceSet,
               benchmarkCase,
@@ -1658,6 +1819,13 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         }
       }
     }
+
+    return { laneResults, laneFetchResults };
+  }));
+
+  for (const lane of providerLanes) {
+    results.push(...lane.laneResults);
+    providerFetchResults.push(...lane.laneFetchResults);
   }
 
   const combinedResults = [];
@@ -1689,7 +1857,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.5.0",
+    schema_version: "1.9.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1699,8 +1867,17 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     worker_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
       ? "This run calls the configured production Cloudflare Worker endpoint. It records live retrieval behavior but does not execute a worker.js change from the current pull-request branch; validate proposed Worker code with Worker-specific tests or a preview deployment."
       : "This run calls a non-production or preview Worker endpoint supplied through RESEARCHMATE_WORKER_URL. Confirm that endpoint maps to the exact Worker revision under test.",
+    openalex_metadata_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
+      ? "The production Worker endpoint is used for OpenAlex retrieval. The new abstract_inverted_index and keywords fields added to this pull-request branch's Worker select list are not included until that Worker change is deployed to a preview or production environment; this pilot therefore does not validate the new OpenAlex metadata payload."
+      : "The configured non-production or preview Worker endpoint is used. Confirm that its deployed revision includes abstract_inverted_index and keywords in the OpenAlex select list before interpreting abstract-based OpenAlex ranking.",
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
+    provider_execution: {
+      provider_lanes: SOURCES.length,
+      max_concurrent_requests_per_provider: 1,
+      pacing_ms_between_requests: { openalex: 300, pubmed: 650, europepmc: 500, doaj: 650 },
+      policy: "The four provider lanes run concurrently, but requests within each provider lane remain sequential and retain source-specific pacing."
+    },
     sources: SOURCES,
     combined_source: "all",
     frontend_request_model: {
@@ -1708,7 +1885,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       year_to: CURRENT_YEAR,
       sort_modes: {
         "year-desc": "Use the first response page from each source, deduplicate globally, then select the newest 20. DOAJ contributes up to 100 candidates sorted locally by year.",
-        relevance: "Use only each source's first response page, deduplicate globally, then rank with the frontend Reciprocal Rank Fusion formula and select the first 20."
+        relevance: "Use each source's first response page, deduplicate, apply the same query-aware 70% lexical + 30% normalized RRF ranking as the browser, and select the first 20. The lexical score uses title, keywords, and abstract when available, with shared controlled-concept synonyms. OpenAlex abstract_inverted_index is reconstructed and Europe PMC core metadata is requested for abstract/MeSH fields; it ranks candidates but does not filter them or classify clinical relevance."
       },
       exact_phrase: false,
       doaj_year_filter_applied_upstream: true,
@@ -1720,7 +1897,32 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       combined_all_mode_tested: true,
       combined_all_mode_policy: "Combined rows use only the first response page from each provider: 20 raw candidates for OpenAlex, PubMed, and Europe PMC; 20 for DOAJ relevance; and up to 100 for DOAJ year-desc. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored.",
       deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
-      relevance_ranking_policy: "RRF score = sum(1 / (60 + provider_rank)) over all contributing sources. Provider rank is retained from the raw provider result position before future-year filtering and within-provider deduplication. RRF ties are broken by normalized title using the Indonesian locale, matching the frontend comparator.",
+      relevance_ranking_policy: "Hybrid score = 0.70 × lexical_query_match + 0.30 × normalized_RRF. Lexical matching uses the shared expanded query concepts and the available title (weight 1.00), keywords (0.90), and abstract (0.72); phrase matches receive a small field-specific bonus. RRF = sum(1 / (60 + provider_rank)) over contributing sources, normalized by the maximum RRF in the candidate pool. The identical scorer, metadata extractor, and weights are used by browser and benchmark. OpenAlex abstract_inverted_index and Europe PMC core abstract/MeSH metadata are included when indexed. This is ranking only: no candidate is removed and the score is not a clinical relevance, study-quality, or risk-of-bias classification.",
+      relevance_ranking: {
+        algorithm: "query-aware-hybrid-v1",
+        lexical_weight: 0.7,
+        normalized_rrf_weight: 0.3,
+        score_breakdown_persisted: true,
+        score_inputs_persisted: true,
+        score_input_fields: [
+          "title",
+          "title_variants",
+          "abstract",
+          "keywords"
+        ],
+        score_breakdown_fields: [
+          "lexical_score",
+          "raw_rrf_score",
+          "normalized_rrf_score",
+          "lexical_weight",
+          "normalized_rrf_weight",
+          "hybrid_score"
+        ],
+        text_field_weights: { title: 1, keywords: 0.9, abstract: 0.72 },
+        concept_synonyms: "Shared controlled concepts from research-query-engine.mjs",
+        candidate_filtering_by_score: false,
+        clinical_relevance_classifier: false
+      },
       year_tie_policy: "Year-descending ties preserve deterministic source enumeration order (OpenAlex, PubMed, Europe PMC, DOAJ) in this runner. Browser source responses are concurrent, so equal-year tie order can differ in a live session.",
       combined_first_page_only: true,
       source_page_sizes: {

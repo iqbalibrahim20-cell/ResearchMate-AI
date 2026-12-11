@@ -2,6 +2,10 @@
 
 Paket ini adalah alat kerja untuk menguji kualitas pencarian. Paket ini bukan fitur filter aplikasi, bukan daftar artikel yang boleh muncul, dan bukan klaim bahwa kualitas pencarian sudah tervalidasi.
 
+## Audit terbaru
+
+Lihat [audit rinci pilot #27 — 11 Desember 2026](reports/pilot-27-hybrid-ranking-audit-2026-12-11.md) untuk hasil per provider, evaluasi paired hybrid vs urutan asli, gangguan Europe PMC, cakupan metadata Worker, dan kriteria sebelum rilis. Pilot #27 berstatus PARTIAL; skor All-source belum tersedia.
+
 ## Prinsip yang wajib dipahami
 
 **Artikel acuan hanya dipakai untuk menguji apakah ResearchMate dapat menemukan kembali publikasi yang identitasnya telah diketahui.** Artikel acuan tidak membatasi query, tidak menjadi allowlist/whitelist hasil, dan tidak menentukan artikel apa yang boleh ditampilkan oleh aplikasi.
@@ -21,6 +25,27 @@ Status GitHub Actions `success` menyatakan runner selesai, menghasilkan laporan,
 Benchmark known-item menggunakan query builder DOAJ yang sama dengan aplikasi, yaitu `retrieval-query.mjs`. Modul ini menerapkan rentang tahun pada query DOAJ sebelum jendela kandidat dibatasi; runner tetap melakukan validasi metadata tahun secara lokal sebagai lapisan defensif. Exact-phrase mode aplikasi juga diteruskan melalui modul yang sama. Jangan menambahkan filter tahun DOAJ secara terpisah di runner atau frontend.
 
 Workflow known-item retrieval berjalan pada pull request dan push ke `main` ketika file yang memengaruhi query, retrieval, deduplikasi, sorting, Worker, reference set, atau benchmark berubah. Workflow ini juga dapat dijalankan manual. Hasilnya tetap merupakan benchmark known-item dengan cakupan yang dijelaskan di laporan, bukan skor recall absolut.
+
+## Metadata untuk pemeringkatan
+
+- OpenAlex: Worker memilih `abstract_inverted_index` dan `keywords`. Aplikasi merekonstruksi inverted index menjadi teks abstrak; keyword object `display_name` juga dipertahankan.
+- Batas validasi saat Worker produksi dipakai: runner belum melihat field OpenAlex baru dari branch PR sampai `worker.js` dideploy ke preview/produksi. Laporan schema 1.7.0 mencatat batas ini pada `openalex_metadata_validation_scope`; hasil pilot sebelum deploy tidak boleh dianggap menguji abstrak OpenAlex yang baru.
+- Europe PMC: permintaan pencarian artikel memakai `resultType=core` agar abstrak, tautan full text, dan MeSH dapat dipakai bila tersedia. Respons core lebih besar daripada lite, sehingga tetap dipantau dari sisi timeout dan performa.
+- Provider lain: hanya metadata yang benar-benar dikembalikan oleh sumber yang dapat digunakan. PubMed ESummary tidak diasumsikan memuat abstrak.
+- Ekstraksi metadata dilakukan oleh modul bersama `article-metadata.mjs` untuk browser dan benchmark. Abstrak yang tidak tersedia tetap kosong; sistem tidak mengarang metadata.
+
+## Pemeringkatan relevansi di aplikasi dan benchmark
+
+Mode **Perkiraan relevansi** menggabungkan dua sinyal secara deterministik:
+
+- 70% kecocokan leksikal terhadap query pada judul, kata kunci, dan abstrak bila metadata tersebut tersedia.
+- 30% Reciprocal Rank Fusion (RRF) dari posisi sumber. RRF memberi kontribusi lebih ketika artikel berada di posisi lebih tinggi atau ditemukan oleh beberapa provider.
+
+Pemetaan konsep/sinonim menggunakan definisi yang sama dengan query engine agar variasi istilah klinis yang telah dipetakan dapat memperoleh skor konsep yang sama. Untuk komponen leksikal, judul diberi bobot tertinggi, disusul kata kunci dan abstrak. Jika metadata teks tidak tersedia, kontribusi leksikal menjadi nol dan RRF tetap menjadi fallback.
+
+Penting: skor tersebut hanya **alat pengurutan kandidat**, bukan klasifikasi relevansi klinis, bukan penilaian kualitas jurnal, dan bukan appraisal metodologi. Skor tidak menilai sendiri kesesuaian populasi, intervensi, pembanding, outcome, desain penelitian, risiko bias, duplikasi cohort, correction/erratum, atau kepastian bukti. Artikel tidak dihapus berdasarkan skor; pengguna tetap dapat menelaah hasil dan membuka rekaman sumber.
+
+Benchmark memakai modul yang sama dengan browser dan mengumpulkan abstrak/kata kunci dari rekaman provider bila tersedia. Perbandingan sebelum/sesudah harus menggunakan reference set yang sama, query dan filter yang sama, status provider complete, dan hasil yang sama-sama telah dinilai manusia. Laporkan recall@5, recall@10, recall@20, serta precision@k atau penilaian relevansi manusia jika denominator dan labelnya tersedia. Jangan mengubah bobot berdasarkan satu pilot kecil untuk mengejar angka 100%; gunakan holdout cases dan reviewer independen agar optimasi tidak overfit.
 
 ## Mulai
 
@@ -157,21 +182,23 @@ Re-audit berikutnya setelah audit diperluas ke empat provider [workflow #4845560
 
 ### Cakupan mode benchmark dan deduplikasi
 
-Runner retrieval menguji setiap provider secara terpisah dan juga membentuk benchmark terpisah untuk halaman gabungan Semua sumber. Baris provider-specific mengukur 20 artikel unik pertama dari satu sumber. Baris gabungan menggabungkan respons awal empat provider, menerapkan deduplikasi lintas provider, dan memilih 20 artikel pertama dengan urutan tahun atau RRF sesuai mode sort. Keduanya dilaporkan terpisah; angka provider-specific bukan pengganti hasil gabungan.
+Runner retrieval menguji setiap provider secara terpisah dan juga membentuk benchmark terpisah untuk halaman gabungan Semua sumber. Baris provider-specific mengukur 20 artikel unik pertama dari satu sumber. Baris gabungan menggabungkan respons awal empat provider, menerapkan deduplikasi lintas provider, dan memilih 20 artikel pertama dengan urutan tahun atau hybrid relevance sesuai mode sort. Untuk relevance pada schema 1.9.0, skor hybrid menggabungkan kecocokan leksikal 70% dan normalized RRF 30%; bobot ini masih eksperimental. Keduanya dilaporkan terpisah; angka provider-specific bukan pengganti hasil gabungan.
 
 Untuk menyamakan jendela hasil single-provider dengan aplikasi, runner menggunakan identity keys DOI, PMID, PMCID, dan OpenAlex Work ID, lalu fallback judul+tahun+penulis pertama atau judul+tahun+jurnal ketika penulis tidak tersedia. Bila identifier kuat yang sama-sama tersedia saling bertentangan, rekaman tidak digabung otomatis. Artifact menyimpan DOI, PMID, PMCID, OpenAlex ID, judul, tahun, penulis, jurnal, dan tautan rekaman untuk pemeriksaan reviewer.
+
+Untuk mode relevance single-provider, kandidat diurutkan memakai `0.70 × lexical_score + 0.30 × normalized_rrf_score`. Lexical score memeriksa judul (bobot 1.00), keyword (0.90), dan abstrak (0.72) bila tersedia. RRF mentah untuk satu provider adalah `1 / (60 + source_rank)`, lalu dinormalisasi terhadap nilai maksimum kandidat yang sama. Skor hanya mengurutkan kandidat dan tidak menyaringnya. Karena setiap provider memasok halaman awal yang sama, perubahan ranking tidak dapat meningkatkan recall@20 pada jendela kandidat yang sama; dampaknya harus dinilai dengan metrik posisi seperti recall@5, recall@10, dan MRR@20.
 
 ### Benchmark gabungan Semua sumber
 
 Run retrieval pilot membentuk 20 baris benchmark gabungan (lima kasus × broad/focused × dua sort) dari halaman respons pertama OpenAlex, PubMed, Europe PMC, dan DOAJ. Halaman lanjutan yang dipanggil runner untuk melengkapi 20 hasil provider tunggal tidak boleh masuk ke perhitungan gabungan. Posisi peringkat mentah provider pada halaman pertama harus dipertahankan sebelum filter tahun dan deduplikasi agar skor RRF dapat direkonstruksi.
 
-Untuk mode relevance, kandidat digabung lintas sumber menggunakan identitas kuat DOI, PMID, PMCID, dan OpenAlex Work ID; fallback memerlukan judul+tahun+penulis pertama atau judul+tahun+jurnal. Konflik identifier kuat dan kunci ambigu mencegah penggabungan. Skor RRF artikel adalah `sum(1 / (60 + rank_provider))`. Laporan memisahkan duplikasi lintas-provider dari duplikasi dalam provider yang sama; total merge duplikasi adalah jumlah keduanya. Jika skor RRF sama, judul ternormalisasi digunakan sebagai tie-breaker sesuai comparator frontend.
+Untuk mode relevance, kandidat digabung lintas sumber menggunakan identitas kuat DOI, PMID, PMCID, dan OpenAlex Work ID; fallback memerlukan judul+tahun+penulis pertama atau judul+tahun+jurnal. Konflik identifier kuat dan kunci ambigu mencegah penggabungan. RRF mentah artikel adalah `sum(1 / (60 + rank_provider))`, lalu dinormalisasi terhadap nilai maksimum dalam kumpulan kandidat. Skor akhir adalah `0.70 × lexical_score + 0.30 × normalized_rrf_score`. Pada schema 1.9.0, setiap kandidat menyimpan input leksikal yang dipakai (judul, varian judul, abstrak, dan keyword) beserta lexical score, RRF mentah, RRF ternormalisasi, bobot, dan hybrid score. Dengan input dan rumus yang sama, skor dapat dihitung ulang dari artifact tanpa bergantung pada metadata sumber yang mungkin berubah. Jika hybrid score sama, RRF mentah lalu judul ternormalisasi digunakan sebagai tie-breaker sesuai comparator frontend.
 
 Untuk mode year-desc, kandidat unik dari sumber-sumber digabung lalu diurutkan menurut tahun publikasi terbaru. Pada tahun yang sama, runner mempertahankan urutan deterministik provider OpenAlex, PubMed, Europe PMC, lalu DOAJ; urutan tie pada sesi browser dapat berbeda karena respons sumber tiba secara paralel.
 
 Skor combined dibentuk hanya dari halaman respons pertama tiap provider: 20 kandidat awal OpenAlex, PubMed, dan Europe PMC; 20 kandidat DOAJ untuk relevance; serta hingga 100 kandidat DOAJ untuk year-desc. Halaman berikutnya yang diambil runner untuk melengkapi benchmark provider tunggal tidak boleh masuk ke kumpulan combined.
 
-Untuk relevance, baris dapat dinilai bila deduplikasi dari empat halaman awal menghasilkan sekurang-kurangnya 20 artikel unik. Jika kurang dari 20 sementara provider menyatakan masih ada hasil, baris ditandai `incomplete`. Untuk year-desc, jumlah kandidat yang dipakai untuk menentukan kelengkapan adalah **rekaman bertahun valid yang unik di dalam masing-masing provider**, bukan jumlah baris mentah. Baris ditandai `incomplete` bila ada sumber dengan kurang dari 20 kandidat unik bertahun valid pada halaman awal tetapi sumber itu menyatakan masih ada hasil; halaman berikutnya dapat mengubah urutan 20 artikel terbaru. Jika seluruh sumber selesai atau memenuhi jendela 20 kandidat unik bertahun valid, kandidat awal digabung dan diurutkan. Aturan ini konservatif dan mencegah halaman kedua dari benchmark single-provider mencemari pengujian All-source.
+Untuk relevance, baris dapat dinilai bila deduplikasi dari empat halaman awal menghasilkan sekurang-kurangnya 20 artikel unik. Skor hybrid tidak memfilter kandidat dan tidak mewakili relevansi klinis, mutu studi, risk of bias, atau certainty of evidence. Jika kurang dari 20 sementara provider menyatakan masih ada hasil, baris ditandai `incomplete`. Untuk year-desc, jumlah kandidat yang dipakai untuk menentukan kelengkapan adalah **rekaman bertahun valid yang unik di dalam masing-masing provider**, bukan jumlah baris mentah. Baris ditandai `incomplete` bila ada sumber dengan kurang dari 20 kandidat unik bertahun valid pada halaman awal tetapi sumber itu menyatakan masih ada hasil; halaman berikutnya dapat mengubah urutan 20 artikel terbaru. Jika seluruh sumber selesai atau memenuhi jendela 20 kandidat unik bertahun valid, kandidat awal digabung dan diurutkan. Aturan ini konservatif dan mencegah halaman kedua dari benchmark single-provider mencemari pengujian All-source.
 
 Pilot #11 dengan schema 1.3.0 dipertahankan sebagai histori. Pemeriksaan artefak menemukan halaman kedua PubMed masuk pada 4 baris year-desc dan halaman kedua DOAJ masuk pada 3 baris relevance. Karena itu, **angka combined pilot #11 tidak digunakan sebagai baseline**. Baris provider-specific pilot #11 tetap menjadi hasil terpisah dan tidak terpengaruh oleh koreksi ini.
 
@@ -217,20 +244,20 @@ Workflow `Known-item first-page retrieval pilot` menguji lima topik pertama yang
 Workflow meniru konfigurasi halaman pertama frontend pada dua mode pengurutan:
 - Tahun publikasi 2010 sampai tahun berjalan UTC; urutan terbaru lebih dahulu.
 - Mengambil hingga 20 kandidat unik yang lolos aturan tahun untuk OpenAlex, PubMed, dan Europe PMC; jika rekaman dengan tahun tampilan di atas tahun berjalan tersaring, cursor berikutnya diambil untuk mengisi halaman pertama.
-- DOAJ untuk `year-desc` mengambil sampai 100 kandidat relevansi, memfilter tahun, menghapus duplikat berbasis identifier, mengurutkan tahun secara lokal, lalu memilih 20 pertama. Untuk `relevance`, DOAJ mengambil 20 per halaman dan mempertahankan urutan ranking provider; cursor berikutnya dipanggil bila filter tahun/deduplikasi menyisakan kurang dari 20 artikel.
+- DOAJ untuk `year-desc` mengambil sampai 100 kandidat relevansi, memfilter tahun, menghapus duplikat berbasis identifier, mengurutkan tahun secara lokal, lalu memilih 20 pertama. Untuk `relevance`, DOAJ mengambil 20 per halaman dengan ranking provider sebagai sinyal awal; aplikasi menilai ulang kandidat yang berhasil dimuat menggunakan kecocokan query dan RRF.
 
 Untuk membuat filter tahun DOAJ dapat diaudit, hasil runner memisahkan kandidat yang lolos rentang 2010–tahun berjalan dari tiga kelompok yang dikeluarkan: tahun sebelum 2010, tahun setelah tahun berjalan, dan tahun kosong/tidak dapat diparsing. Counter ini dijumlahkan atas seluruh kandidat yang diterima selama request, sebelum deduplikasi. Untuk DOAJ berlaku pemeriksaan konsistensi: `candidate_count_received = candidate_count_after_year_filter + below_min_year_records_filtered + future_year_records_filtered + missing_or_unparseable_year_records_filtered`. Counter di luar rentang tidak boleh dianggap sebagai miss retrieval.
-- OpenAlex dan PubMed dipanggil melalui Worker aktif ResearchMate; Europe PMC dan DOAJ dipanggil langsung ke API provider. Pada mode relevance, worker menerima `sort=relevance`, sedangkan Europe PMC dan DOAJ mempertahankan ranking default provider.
+- OpenAlex dan PubMed dipanggil melalui Worker aktif ResearchMate; Europe PMC dan DOAJ dipanggil langsung ke API provider. Pada mode relevance, Worker menerima `sort=relevance`, sedangkan Europe PMC dan DOAJ mempertahankan urutan provider sebagai sinyal peringkat awal. Browser kemudian menghitung ulang urutan kandidat dengan skor hybrid yang sama dengan benchmark; urutan upstream tidak dianggap sebagai penilaian relevansi final.
 
 Artikel acuan dihitung ditemukan bila DOI atau PMID cocok secara persis dan tidak ada identifier kuat yang saling bertentangan. Runner memeriksa semua nilai DOI, PMID, PMCID, dan OpenAlex ID yang tersedia di satu rekaman; satu nilai pertama yang cocok tidak cukup bila rekaman yang sama memuat beberapa identifier berbeda pada bidang yang sama. Bila salah satu identifier yang diharapkan cocok dengan salah satu nilai pada bidang yang konflik, referensi tersebut ditandai `unresolved`, bukan hit positif dan bukan retrieval miss. Kecocokan bersih dari rekaman lain tetap dapat mengonfirmasi referensi tersebut. Konflik pada rekaman yang tidak mengandung identifier referensi yang diuji tidak membuat referensi itu unresolved.
 
 Runner meniru filter frontend yang membuang rekaman dengan tahun tampilan lebih baru dari tahun UTC berjalan; untuk OpenAlex, PubMed, dan Europe PMC runner mengikuti cursor berikutnya sampai 20 artikel unik terkumpul atau provider kehabisan hasil. Kecocokan judul/tahun saja tidak dihitung otomatis. Denominator awal setiap provider hanya mencakup `positive_reference` yang telah berstatus `present` di provider tersebut. Artikel berstatus `absent`, `uncertain`, `not_assessed`, dan `boundary_probe` tidak dihitung sebagai miss positif. Bila identitas kandidat ambigu, referensi dilaporkan terpisah sebagai `unresolved_positive_reference_ids` dan dikeluarkan dari denominator yang dapat dinilai; unresolved bukan hit dan bukan miss. Retrieval rate dihitung dari `retrieved / assessable`, dengan `assessable = eligible - unresolved`. Jika request gagal atau pagination mencapai batas runner sebelum jendela hasil dapat dinilai, retrieval rate tetap `not scored` (`error` atau `incomplete`), bukan nol persen atau semua artikel dianggap hilang.
 
-Runner menggunakan schema laporan `1.5.0` untuk memisahkan jumlah referensi eligible, assessable, retrieved, unresolved, dan not retrieved. Aggregasi provider-specific dan All-source menerapkan aturan denominator yang sama.
+Runner menggunakan schema laporan `1.8.0` Pengambilan kandidat berjalan dalam empat provider lane paralel, tetapi setiap provider hanya menerima satu request aktif pada satu waktu dan tetap mengikuti jeda khusus provider; urutan laporan dipertahankan deterministik. untuk memisahkan jumlah referensi eligible, assessable, retrieved, unresolved, dan not retrieved, serta merekam versi dan bobot pemeringkatan hybrid. Provider-specific dan All-source menggunakan scorer yang sama dengan browser.
 
 Laporan per query disimpan sebagai artifact `known-item-first-page-retrieval-pilot` selama 30 hari dan ringkasan tampil pada tab GitHub Actions. JSON juga menyimpan judul, tahun, DOI, PMID, dan tautan dari setiap kandidat di halaman pertama agar reviewer dapat memeriksa mengapa artikel acuan tidak muncul. File JSON lokal workflow adalah `validation/known-item-retrieval-results-latest.json`; hasil yang telah ditinjau dapat diarsipkan dengan tanggal run tersendiri.
 
-**Interpretasi:** uji ini mengukur apakah artikel acuan yang sudah diketahui muncul pada halaman pertama untuk query tertentu. Ini bukan exhaustive search, bukan recall absolut seluruh literatur, bukan uji relevansi, bukan appraisal metodologi, dan bukan validasi kesimpulan klinis. Hasil per topik memiliki sampel kecil; jangan merangkum sebagai satu skor kualitas global. DOAJ saat ini hanya memiliki tiga artikel positif yang eligible, sehingga angka retrieval DOAJ hanya deskriptif dan tidak layak dijadikan klaim performa.
+**Interpretasi:** uji ini mengukur apakah artikel acuan yang sudah diketahui muncul pada halaman pertama untuk query tertentu setelah ranking hybrid. Ini bukan exhaustive search, bukan recall absolut seluruh literatur, bukan precision berbasis label relevansi manusia, bukan appraisal metodologi, dan bukan validasi kesimpulan klinis. Hasil per topik memiliki sampel kecil; jangan merangkum sebagai satu skor kualitas global. DOAJ saat ini hanya memiliki tiga artikel positif yang eligible, sehingga angka retrieval DOAJ hanya deskriptif dan tidak layak dijadikan klaim performa.
 
 
 ## Hasil perbandingan retrieval: terbaru vs relevance (9 Desember 2026)
@@ -294,6 +321,14 @@ Pada run #14, All-source relevance broad dan focused masing-masing menemukan 3/1
 
 Run #13 merupakan snapshot sebelum perbaikan penghitung kandidat tahun fallback PR #37. Run #14 menguji kode setelah PR #39 dan PR #40; laporan setiap run menjelaskan commit yang diuji. Penanda frontend terbaru kemudian diperbarui ke `2026.12.10-r15` melalui PR #42.
 
+
+## Pilot hybrid ranking — 11 Desember 2026
+
+[Laporan pilot #26 — hybrid relevance, schema 1.6.0](reports/known-item-retrieval-pilot-run26-2026-12-11.md) menguji query-aware hybrid ranking awal pada commit `7d30d463130e32c7785245a5f3946e4ecf6a9960`. Workflow berhasil mengunggah artefak, tetapi report berstatus PARTIAL karena Europe PMC HTTP 503 pada tiga dari lima topik broad dan empat dari lima topik focused. Oleh karena itu tidak ada skor agregat All-source untuk kedua query type.
+
+Dua kasus broad yang lengkap menemukan 1/5 referensi pada NUTR-01 dan 0/3 pada NUTR-02. Provider-specific: OpenAlex 1/19 broad dan 1/19 focused; PubMed 4/19 broad dan 2/19 focused; DOAJ 0/3 untuk keduanya (sampel terlalu kecil); Europe PMC tidak diberi skor karena error. Angka per kasus adalah observasi parsial dan bukan pengganti skor lima topik.
+
+Run #26 terjadi sebelum penambahan extractor abstrak/kata kunci bersama dan sebelum perubahan runner paralel provider lane pada PR #61. Worker produksi yang dipakai juga belum memuat field OpenAlex baru dari branch. Karena itu laporan ini adalah arsip historis untuk hybrid ranking awal, bukan validasi metadata pipeline yang sekarang sedang diuji. Jangan menganggap hasil workflow success sebagai provider coverage success.
 
 ## Audit provider kandidat CLIN-18 sampai CLIN-20
 

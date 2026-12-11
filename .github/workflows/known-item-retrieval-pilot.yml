@@ -6,6 +6,10 @@ on:
       - main
     paths:
       - "index.html"
+      - "article-relevance.mjs"
+      - "article-metadata.mjs"
+      - "tests/article-metadata.test.mjs"
+      - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
@@ -22,6 +26,10 @@ on:
       - main
     paths:
       - "index.html"
+      - "article-relevance.mjs"
+      - "article-metadata.mjs"
+      - "tests/article-metadata.test.mjs"
+      - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
@@ -40,7 +48,7 @@ permissions:
 
 concurrency:
   group: known-item-retrieval-pilot
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   retrieval-pilot:

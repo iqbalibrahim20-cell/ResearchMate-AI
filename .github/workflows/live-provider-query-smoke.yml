@@ -7,6 +7,8 @@ on:
     paths:
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
+      - "article-metadata.mjs"
+      - "tests/live-query-smoke.test.mjs"
   workflow_dispatch:
 
 permissions:
