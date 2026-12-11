@@ -11,7 +11,13 @@ test("the application build metadata and visible footer version stay in sync", (
   assert.ok(metaVersion, "researchmate-build metadata must exist");
   assert.ok(footerVersion, "visible footer version must exist");
   assert.equal(metaVersion, footerVersion);
-  assert.equal(metaVersion, "2026.12.11-r16");
+  assert.equal(metaVersion, "2026.12.11-r17");
+});
+
+test("relevance sorting uses query-aware lexical matching without claiming clinical classification", () => {
+  assert.match(html, /article-relevance\\.mjs/);
+  assert.match(html, /kecocokan istilah pada judul, kata kunci, dan abstrak/i);
+  assert.match(html, /bukan memutuskan relevansi klinis/i);
 });
 
 test("the search form explains comma and semicolon Boolean semantics", () => {
