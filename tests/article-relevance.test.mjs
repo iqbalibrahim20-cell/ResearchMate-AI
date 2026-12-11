@@ -25,6 +25,19 @@ test("title coverage ranks above abstract-only and keyword-only coverage", () =>
   assert.ok(abstract > 0);
 });
 
+test("controlled clinical synonyms match the same concept across query and record wording", () => {
+  const scorer = createArticleRelevanceScorer("GDM nutrition therapy");
+  const synonymousRecord = scorer({
+    title: "Medical nutritional therapy for gestational diabetes mellitus"
+  });
+  const unrelatedRecord = scorer({
+    title: "Nutritional therapy for type 2 diabetes mellitus"
+  });
+
+  assert.ok(synonymousRecord > unrelatedRecord);
+  assert.ok(synonymousRecord > 0);
+});
+
 test("multi-term coverage rewards records matching more of the query", () => {
   const scorer = createArticleRelevanceScorer("pregnancy iron deficiency anemia supplementation");
   const complete = scorer({
