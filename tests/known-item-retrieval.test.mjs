@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { resortProviderMergeBuffers } from "../retrieval-sort.mjs";
+import { buildSearchQuery } from "../research-query-engine.mjs";
+import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
 
 import {
   normalizeDOI,
@@ -889,4 +891,90 @@ test("query summaries retain selected sort mode", () => {
   assert.equal(result.sort_mode, "relevance");
   assert.equal(result.retrieved_positive_reference_count, 1);
   assert.equal(result.retrieval_rate_first_page, 1);
+});
+
+
+test("DOAJ query builder applies the benchmark year range before the provider result window", () => {
+  const options = {
+    yearFrom: 2020,
+    yearTo: 2022,
+    minYear: 2010,
+    currentYear: 2026,
+    exact: false
+  };
+  const query = buildDOAJArticleQuery("gestational diabetes nutrition", options);
+  const baseQuery = buildSearchQuery("gestational diabetes nutrition", "doaj", false);
+
+  assert.equal(query, "(" + baseQuery + ") AND bibjson.year:[2020 TO 2022]");
+});
+
+test("DOAJ shared query builder preserves exact-phrase mode and default year bounds", () => {
+  const currentYear = 2026;
+  const rawQuery = "gestational diabetes";
+  const exactQuery = buildDOAJArticleQuery(rawQuery, {
+    yearFrom: "",
+    yearTo: "",
+    minYear: 2010,
+    currentYear,
+    exact: true
+  });
+  const exactBase = buildSearchQuery(rawQuery, "doaj", true);
+
+  assert.equal(exactQuery, "(" + exactBase + ") AND bibjson.year:[2010 TO 2026]");
+  assert.notEqual(
+    exactQuery,
+    buildDOAJArticleQuery(rawQuery, {
+      yearFrom: 2010,
+      yearTo: 2026,
+      minYear: 2010,
+      currentYear,
+      exact: false
+    })
+  );
+});
+
+test("DOAJ shared query builder rejects invalid ranges before making a provider request", () => {
+  const base = { minYear: 2010, currentYear: 2026 };
+  assert.throws(
+    () => buildDOAJArticleQuery("hypertension", { ...base, yearFrom: 2023, yearTo: 2022 }),
+    /Rentang tahun untuk pencarian DOAJ tidak valid/
+  );
+  assert.throws(
+    () => buildDOAJArticleQuery("hypertension", { ...base, yearFrom: 2009, yearTo: 2022 }),
+    /Rentang tahun untuk pencarian DOAJ tidak valid/
+  );
+  assert.throws(
+    () => buildDOAJArticleQuery("hypertension", { ...base, yearFrom: 2020, yearTo: 2027 }),
+    /Rentang tahun untuk pencarian DOAJ tidak valid/
+  );
+  assert.throws(
+    () => buildDOAJArticleQuery("hypertension", { ...base, yearFrom: 2020.5, yearTo: 2022 }),
+    /Rentang tahun untuk pencarian DOAJ tidak valid/
+  );
+});
+
+test("frontend and known-item runner import the same DOAJ query builder", () => {
+  const frontendSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const runnerSource = readFileSync(
+    new URL("../validation/run-known-item-retrieval.mjs", import.meta.url),
+    "utf8"
+  );
+
+  assert.match(
+    frontendSource,
+    /import \{ buildDOAJArticleQuery \} from "\.\/retrieval-query\.mjs";/
+  );
+  assert.match(
+    frontendSource,
+    /function buildDOAJQuery\([\s\S]*?return buildDOAJArticleQuery\(rawQuery, \{[\s\S]*?exact: state\.exact/
+  );
+  assert.match(
+    runnerSource,
+    /import \{ buildDOAJArticleQuery \} from "\.\.\/retrieval-query\.mjs";/
+  );
+  assert.match(
+    runnerSource,
+    /const query = buildDOAJArticleQuery\(rawQuery, \{[\s\S]*?exact: false/
+  );
+  assert.match(runnerSource, /doaj_year_filter_applied_upstream: true/);
 });
