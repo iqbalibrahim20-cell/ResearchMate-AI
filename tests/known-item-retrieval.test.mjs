@@ -28,6 +28,7 @@ import {
   frontendVisibleYear,
   filterFutureYearRecords,
   summarizeQueryResult,
+  summarizeCombinedQueryResult,
   summarizeBenchmarkRunStatus
 } from "../validation/run-known-item-retrieval.mjs";
 
@@ -457,6 +458,82 @@ test("ranking diagnostics retain reproducible provider and combined hybrid score
     ) < 1e-12);
   }
   assert.equal(combinedRows[0].group.title, "Query-matching record");
+});
+
+test("combined report persists the hybrid score breakdown after cross-provider deduplication", () => {
+  const referenceSet = {
+    articles: [{
+      ...reference,
+      source_presence: {
+        openalex: "present",
+        pubmed: "present",
+        europepmc: "present",
+        doaj: "absent"
+      }
+    }]
+  };
+  const matchingRecord = {
+    title: "Guidelines for medical nutrition therapy in gestational diabetes",
+    year: 2020,
+    doi: reference.doi,
+    pmid: reference.pmid,
+    abstract: "Gestational diabetes nutrition therapy and pregnancy outcomes.",
+    __researchmate_source_rank: 1
+  };
+  const providerRows = [
+    {
+      source: "openalex",
+      fetchResult: {
+        first_page_records: [{ ...matchingRecord, id: "https://openalex.org/W12345" }],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 1
+      }
+    },
+    {
+      source: "pubmed",
+      fetchResult: {
+        first_page_records: [{ ...matchingRecord, pmid: reference.pmid }],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 1
+      }
+    },
+    {
+      source: "europepmc",
+      fetchResult: {
+        first_page_records: [],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 0
+      }
+    },
+    {
+      source: "doaj",
+      fetchResult: {
+        first_page_records: [],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 0
+      }
+    }
+  ];
+
+  const result = summarizeCombinedQueryResult(
+    referenceSet,
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    providerRows
+  );
+
+  assert.equal(result.status, "completed");
+  assert.equal(result.retrieved_positive_reference_count, 1);
+  assert.equal(result.unique_candidate_count_after_cross_provider_deduplication, 1);
+  const ranking = result.first_page_candidates[0].ranking;
+  assert.equal(ranking.algorithm, "query-aware-hybrid-v1");
+  assert.ok(Math.abs(
+    ranking.hybrid_score -
+    (ranking.lexical_score * 0.7 + ranking.normalized_rrf_score * 0.3)
+  ) < 0.000001);
+  assert.ok(ranking.raw_rrf_score > 0);
 });
 
 test("RRF uses preserved provider ranks and title sorting breaks exact-score ties", () => {
