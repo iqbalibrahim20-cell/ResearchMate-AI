@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "index.html"
+      - "article-relevance.mjs"
+      - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
@@ -22,6 +24,8 @@ on:
       - main
     paths:
       - "index.html"
+      - "article-relevance.mjs"
+      - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
