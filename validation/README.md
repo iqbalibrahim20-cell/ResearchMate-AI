@@ -8,6 +8,10 @@ Paket ini adalah alat kerja untuk menguji kualitas pencarian. Paket ini bukan fi
 
 ResearchMate tetap menelusuri sumber artikel yang dipilih pengguna (OpenAlex, PubMed, Europe PMC, dan DOAJ) dan menampilkan rekaman yang cocok dengan query sesuai field, filter, pagination, batas API, dan keterbatasan sumber masing-masing. Artikel yang tidak tercantum dalam reference set tetap boleh muncul dan tidak boleh disembunyikan hanya karena tidak ada di file validasi.
 
+## Batas validasi Worker pada pull request
+
+Known-item pilot memakai endpoint yang ditetapkan oleh `RESEARCHMATE_WORKER_URL`. Di workflow GitHub saat ini, endpoint tersebut adalah Cloudflare Worker produksi `researchmate-api.baliemmm.workers.dev`. Karena itu, ketika sebuah pull request mengubah `worker.js`, pilot ini hanya mengukur perilaku endpoint produksi yang sedang aktif; ia **tidak** mengeksekusi kode Worker dari branch pull request. Validasi perubahan Worker harus dilakukan melalui unit/integration test Worker atau deployment preview yang secara eksplisit dipasang sebagai `RESEARCHMATE_WORKER_URL`. Field `worker_validation_scope` di laporan merekam batas ini agar tidak ada klaim validasi yang berlebihan.
+
 ## Interpretasi status workflow retrieval
 
 Status GitHub Actions `success` menyatakan runner selesai, menghasilkan laporan, dan mengunggah artifact. Status itu tidak otomatis berarti seluruh permintaan provider sukses atau seluruh query memperoleh kandidat lengkap. Laporan sekarang menampilkan `Overall report status: COMPLETE` atau `PARTIAL`, disertai hitungan baris provider dan All-source yang `error` atau `incomplete`. Baris tersebut tidak boleh dihitung sebagai retrieval miss. Gangguan upstream seperti HTTP 429/5xx harus dicatat sebagai error/partial, lalu dinilai atau diuji ulang; bukan diubah menjadi skor nol.
