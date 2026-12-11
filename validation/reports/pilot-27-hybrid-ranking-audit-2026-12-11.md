@@ -124,13 +124,14 @@ Artifact schema 1.8.0 menyimpan urutan kandidat dan source rank, serta RRF menta
 
 Branch `audit/pilot27-ranking-observability-2026-12-11` menambahkan:
 - helper ranking yang mengembalikan setiap kandidat bersama lexical score, raw RRF, normalized RRF, bobot, dan hybrid score;
-- penyimpanan komponen tersebut pada kandidat single-provider dan combined;
-- metadata report `score_breakdown_persisted=true` dan daftar field skor;
+- penyimpanan komponen skor pada kandidat single-provider dan combined;
+- penyimpanan input leksikal persis yang dipakai oleh scorer: judul, varian judul, abstrak, dan keyword;
+- metadata report `score_breakdown_persisted=true`, `score_inputs_persisted=true`, serta daftar field input dan skor;
 - report schema bump dari 1.8.0 menjadi 1.9.0;
-- tes yang memeriksa rumus `hybrid = 0.70 × lexical + 0.30 × normalized RRF`;
-- pembaruan dokumentasi agar tidak lagi menyebut RRF murni sebagai metode relevance.
+- tes unit dan integrasi untuk rumus `hybrid = 0.70 × lexical + 0.30 × normalized RRF`, konsistensi score inputs, dan serialisasi kandidat gabungan setelah deduplikasi;
+- pembaruan dokumentasi agar tidak lagi menyebut RRF murni sebagai metode relevance dan membedakan reproduksibilitas skor dari verifikasi ilmiah.
 
-Perubahan ini berada pada branch audit, bukan `main` dan bukan production Worker. Ia belum boleh dinyatakan lulus sampai GitHub Actions menjalankan regression/E2E pada perubahan tersebut dan artifact schema 1.9.0 berhasil dihasilkan.
+Perubahan awal dikerjakan di branch audit lalu disalin ke branch PR #61. Regression dan browser E2E pada commit sebelumnya lulus. Namun, setelah penambahan persistensi score inputs dan koreksi klasifikasi outage pada live smoke, siklus CI baru sedang berjalan. Artifact schema 1.9.0 dari pilot terbaru belum tersedia untuk pemeriksaan akhir. Tidak ada perubahan pada `main` atau Worker produksi.
 
 ## 8. Reference set dan penilaian manusia
 
