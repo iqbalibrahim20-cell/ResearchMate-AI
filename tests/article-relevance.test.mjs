@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  createArticleRelevanceScorer,
+  scoreArticleRelevance
+} from "../article-relevance.mjs";
+
+test("title coverage ranks above abstract-only and keyword-only coverage", () => {
+  const query = "gestational diabetes nutrition therapy";
+  const title = scoreArticleRelevance({
+    title: "Gestational diabetes nutrition therapy"
+  }, query);
+  const abstract = scoreArticleRelevance({
+    title: "A clinical review",
+    abstract: "Gestational diabetes and nutrition therapy are discussed."
+  }, query);
+  const keywords = scoreArticleRelevance({
+    title: "A clinical review",
+    keywords: ["gestational diabetes", "nutrition therapy"]
+  }, query);
+
+  assert.equal(title, 1);
+  assert.ok(keywords > abstract);
+  assert.ok(abstract > 0);
+});
+
+test("multi-term coverage rewards records matching more of the query", () => {
+  const scorer = createArticleRelevanceScorer("pregnancy iron deficiency anemia supplementation");
+  const complete = scorer({
+    title: "Iron deficiency anemia and iron supplementation during pregnancy"
+  });
+  const partial = scorer({
+    title: "Iron supplementation during pregnancy"
+  });
+  const weak = scorer({
+    title: "Pregnancy outcomes after delivery"
+  });
+
+  assert.ok(complete > partial);
+  assert.ok(partial > weak);
+  assert.ok(weak > 0);
+});
+
+test("Boolean OR scores the better alternative and AND considers both branches", () => {
+  const orScorer = createArticleRelevanceScorer(
+    "pregnancy AND (calcium OR supplementation)"
+  );
+  const calcium = orScorer({ title: "Calcium intake during pregnancy" });
+  const supplementation = orScorer({ title: "Supplementation strategies during pregnancy" });
+  const unrelated = orScorer({ title: "Calcium intake among older adults" });
+
+  assert.ok(calcium > 0);
+  assert.ok(supplementation > 0);
+  assert.ok(calcium > unrelated);
+});
+
+test("NOT exclusions reduce the relevance contribution of excluded records", () => {
+  const scorer = createArticleRelevanceScorer(
+    "malnutrition NOT pediatric"
+  );
+  const adult = scorer({ title: "Adult malnutrition in hospital inpatients" });
+  const pediatric = scorer({ title: "Pediatric malnutrition in hospital inpatients" });
+
+  assert.ok(adult > pediatric);
+});
+
+test("keyword objects and abstract text are accepted without throwing", () => {
+  const score = scoreArticleRelevance({
+    title: "Clinical nutrition review",
+    keywords: [
+      { keyword: "protein delivery" },
+      { name: "critical illness" }
+    ],
+    abstract: "This review discusses protein delivery in critical illness."
+  }, "critical illness protein delivery");
+
+  assert.ok(score > 0);
+});
+
+test("missing searchable metadata and invalid queries safely return zero", () => {
+  assert.equal(scoreArticleRelevance({}, "hypertension pregnancy"), 0);
+  assert.equal(scoreArticleRelevance({ title: "Hypertension in pregnancy" }, ""), 0);
+  assert.equal(scoreArticleRelevance(
+    { title: "Hypertension in pregnancy" },
+    "hypertension AND (pregnancy"
+  ), 0);
+});
