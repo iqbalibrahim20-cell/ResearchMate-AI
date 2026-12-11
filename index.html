@@ -1367,7 +1367,8 @@ function mapArticle(item,source){
   if (accessLinks.length) openAccessEvidence.push({ source, scope: "link" });
 
   return {
-    sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",authors,journal:journal||"Jurnal/sumber tidak tersedia",
+    sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",
+    titleVariants:[a.title||a.display_name].filter(Boolean),authors,journal:journal||"Jurnal/sumber tidak tersedia",
     year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
     doi,pmid,pmcid,openAlexId,
     rawIdentityCandidates: {
@@ -1848,12 +1849,48 @@ function mergeArticle(existing, incoming) {
         : rank;
   }
 
-  const fields = ["doi", "pmid", "pmcid", "openAlexId", "link", "abstract"];
+  const fields = ["doi", "pmid", "pmcid", "openAlexId", "link"];
   for (const field of fields) {
     if (!existing[field] && incoming[field]) {
       existing[field] = incoming[field];
     }
   }
+
+  if (
+    typeof incoming.abstract === "string" &&
+    incoming.abstract.length > String(existing.abstract || "").length
+  ) {
+    existing.abstract = incoming.abstract;
+  }
+
+  const titleVariants = [
+    ...(Array.isArray(existing.titleVariants) ? existing.titleVariants : [existing.title]),
+    ...(Array.isArray(incoming.titleVariants) ? incoming.titleVariants : [incoming.title])
+  ].filter(value => typeof value === "string" && value.trim());
+  const uniqueTitles = [];
+  const seenTitles = new Set();
+  for (const value of titleVariants) {
+    const key = normalizeTitle(value);
+    if (!key || seenTitles.has(key)) continue;
+    seenTitles.add(key);
+    uniqueTitles.push(value.trim());
+  }
+  existing.titleVariants = uniqueTitles;
+
+  const keywordValues = [
+    ...(Array.isArray(existing.keywords) ? existing.keywords : []),
+    ...(Array.isArray(incoming.keywords) ? incoming.keywords : [])
+  ];
+  const uniqueKeywords = [];
+  const seenKeywords = new Set();
+  for (const value of keywordValues) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    const key = normalizeArticleMetadataValue(value);
+    if (!key || seenKeywords.has(key)) continue;
+    seenKeywords.add(key);
+    uniqueKeywords.push(value.trim());
+  }
+  existing.keywords = uniqueKeywords;
 
   const textFields = ["authors", "journal"];
   for (const field of textFields) {
