@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
 import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
+import { createArticleRelevanceScorer } from "../article-relevance.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
@@ -723,7 +724,34 @@ export function deduplicateAcrossProviders(entries) {
       },
       identity_conflicts: [...profile.conflictedFields],
       title: candidateTitle(primary.record, primary.source),
-      year: candidateYear(primary.record, primary.source)
+      year: candidateYear(primary.record, primary.source),
+      abstract: [...new Set(group.members.map(member => {
+        const article = recordArticleObject(member.record, member.source);
+        return typeof article?.abstractText === "string"
+          ? article.abstractText
+          : typeof article?.abstract === "string" ? article.abstract : "";
+      }).filter(Boolean))].sort((a, b) => b.length - a.length)[0] || "",
+      keywords: [...new Set(group.members.flatMap(member => {
+        const article = recordArticleObject(member.record, member.source);
+        const output = [];
+        const addText = value => {
+          if (typeof value === "string" || typeof value === "number") {
+            const text = String(value).trim();
+            if (text) output.push(text);
+          } else if (Array.isArray(value)) {
+            value.forEach(addText);
+          } else if (value && typeof value === "object") {
+            for (const key of ["keyword", "name", "value", "term", "descriptor", "text"]) {
+              if (value[key] !== undefined) addText(value[key]);
+            }
+          }
+        };
+        addText(article?.keywords);
+        addText(article?.keywordList);
+        addText(article?.meshHeadingList);
+        addText(article?.meshHeadings);
+        return output;
+      }))]
     };
   });
 
@@ -735,20 +763,39 @@ export function deduplicateAcrossProviders(entries) {
   };
 }
 
-export function sortCombinedGroups(groups, sortMode = "relevance") {
-  return [...groups].sort((left, right) => {
-    if (sortMode === "year-desc") {
+export function sortCombinedGroups(groups, sortMode = "relevance", rawQuery = "") {
+  if (sortMode === "year-desc") {
+    return [...groups].sort((left, right) => {
       const leftYear = Number(left.year) || 0;
       const rightYear = Number(right.year) || 0;
       if (!leftYear && rightYear) return 1;
       if (leftYear && !rightYear) return -1;
       return rightYear - leftYear;
-    }
+    });
+  }
 
-    const scoreDifference =
-      reciprocalRankFusionScore(right.source_ranks) -
-      reciprocalRankFusionScore(left.source_ranks);
-    if (scoreDifference !== 0) return scoreDifference;
+  const scorer = createArticleRelevanceScorer(rawQuery);
+  const rrfScores = new Map(groups.map(group => [
+    group,
+    reciprocalRankFusionScore(group.source_ranks)
+  ]));
+  const maximumRrf = Math.max(0, ...rrfScores.values());
+  const lexicalWeight = 0.7;
+  const fusionWeight = 0.3;
+  const score = group => {
+    const lexical = scorer(group);
+    const rrf = maximumRrf > 0
+      ? (rrfScores.get(group) || 0) / maximumRrf
+      : 0;
+    return lexical * lexicalWeight + rrf * fusionWeight;
+  };
+
+  return [...groups].sort((left, right) => {
+    const scoreDifference = score(right) - score(left);
+    if (Math.abs(scoreDifference) > 1e-9) return scoreDifference;
+    const rrfDifference =
+      (rrfScores.get(right) || 0) - (rrfScores.get(left) || 0);
+    if (Math.abs(rrfDifference) > 1e-12) return rrfDifference;
     return normalizeIdentityTitle(left.title).localeCompare(
       normalizeIdentityTitle(right.title),
       "id"
@@ -1376,7 +1423,7 @@ function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryType, so
     return candidates.map(record => ({ source: row.source, record }));
   });
   const merged = deduplicateAcrossProviders(entries);
-  const orderedGroups = sortCombinedGroups(merged.groups, sortMode);
+  const orderedGroups = sortCombinedGroups(merged.groups, sortMode, query);
   const firstPageGroups = orderedGroups.slice(0, PAGE_SIZE);
   const completeness = assessCombinedFirstPageCompleteness(providerRows, sortMode, merged.groups.length);
   const providerErrors = completeness.provider_errors;
