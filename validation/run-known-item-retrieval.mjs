@@ -1539,11 +1539,45 @@ function aggregateSummary(results) {
   }
   return summary;
 }
+export function summarizeBenchmarkRunStatus(report) {
+  const count = (rows, status) => (Array.isArray(rows) ? rows : [])
+    .filter(row => row?.status === status).length;
+  const providerRows = Array.isArray(report?.results) ? report.results : [];
+  const combinedRows = Array.isArray(report?.combined_results) ? report.combined_results : [];
+  const providerErrors = count(providerRows, "error");
+  const providerIncomplete = count(providerRows, "incomplete");
+  const combinedErrors = count(combinedRows, "error");
+  const combinedIncomplete = count(combinedRows, "incomplete");
+  const totalNonCompleted = providerErrors + providerIncomplete + combinedErrors + combinedIncomplete;
+
+  return {
+    status: totalNonCompleted === 0 ? "complete" : "partial",
+    provider_completed: count(providerRows, "completed"),
+    provider_errors: providerErrors,
+    provider_incomplete: providerIncomplete,
+    provider_total: providerRows.length,
+    combined_completed: count(combinedRows, "completed"),
+    combined_errors: combinedErrors,
+    combined_incomplete: combinedIncomplete,
+    combined_total: combinedRows.length,
+    total_non_completed_rows: totalNonCompleted
+  };
+}
+
 function toMarkdown(report) {
+  const execution = summarizeBenchmarkRunStatus(report);
   const lines = [
     "# ResearchMate known-item retrieval pilot",
     "",
     "Run date: " + report.generated_at,
+    "",
+    "## Execution outcome",
+    "",
+    "- Overall report status: **" + execution.status.toUpperCase() + "**",
+    "- Provider queries: " + execution.provider_completed + "/" + execution.provider_total + " completed; " + execution.provider_errors + " errors; " + execution.provider_incomplete + " incomplete.",
+    "- Combined All-source rows: " + execution.combined_completed + "/" + execution.combined_total + " completed; " + execution.combined_errors + " errors; " + execution.combined_incomplete + " incomplete.",
+    "- A successful GitHub Actions job means the benchmark runner completed and saved its artifact. It does not mean every provider query completed or every reference was retrieved.",
+    "",
     "Reference set: " + report.reference_set_id,
     "Benchmark: " + report.benchmark_id,
     "Worker endpoint: " + report.worker_endpoint,
@@ -1727,8 +1761,25 @@ async function main() {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, toMarkdown(report), "utf8");
   }
   console.log(toMarkdown(report));
-  const failed = report.results.filter(item => item.status !== "completed").length;
-  console.log(`\nRetrieval pilot saved. Query errors: ${failed}/${report.results.length}. Results are first-page-only and should be interpreted descriptively.`);
+  const execution = summarizeBenchmarkRunStatus(report);
+  if (execution.total_non_completed_rows > 0) {
+    console.warn(
+      "::warning::Known-item retrieval report is PARTIAL: " +
+      execution.provider_errors + " provider errors, " +
+      execution.provider_incomplete + " provider-incomplete rows, " +
+      execution.combined_errors + " combined errors, and " +
+      execution.combined_incomplete + " combined-incomplete rows. " +
+      "Inspect the uploaded artifact; do not interpret these rows as retrieval misses."
+    );
+  }
+  console.log(
+    "\\nRetrieval pilot saved. Report status: " + execution.status +
+    ". Provider rows: " + execution.provider_completed + "/" + execution.provider_total +
+    " completed (" + execution.provider_errors + " errors, " + execution.provider_incomplete + " incomplete)." +
+    " Combined rows: " + execution.combined_completed + "/" + execution.combined_total +
+    " completed (" + execution.combined_errors + " errors, " + execution.combined_incomplete + " incomplete)." +
+    " Results are first-page-only and should be interpreted descriptively."
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
