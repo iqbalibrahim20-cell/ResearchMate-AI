@@ -122,7 +122,7 @@ test("OpenAlex accepts the generated scoped Boolean query", async t => {
   const url = new URL("https://api.openalex.org/works");
   url.searchParams.set("search.title_abstract_keywords", query);
   url.searchParams.set("per-page", "1");
-  url.searchParams.set("select", "id,title,publication_year");
+  url.searchParams.set("select", "id,title,publication_year,abstract_inverted_index,keywords");
 
   let data;
   try {
@@ -136,6 +136,19 @@ test("OpenAlex accepts the generated scoped Boolean query", async t => {
   }
   assert.ok(data?.meta && typeof data.meta === "object");
   assert.ok(Array.isArray(data.results));
+  const first = data.results[0];
+  if (first) {
+    assert.ok(
+      first.abstract_inverted_index === null ||
+      first.abstract_inverted_index === undefined ||
+      typeof first.abstract_inverted_index === "object",
+      "OpenAlex abstract inverted index must be a JSON object when present"
+    );
+    assert.ok(
+      first.keywords === undefined || first.keywords === null || Array.isArray(first.keywords),
+      "OpenAlex keywords must be an array when present"
+    );
+  }
 });
 
 test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t => {
