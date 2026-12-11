@@ -1692,7 +1692,13 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   const providerFetchResults = [];
   const delayMs = { openalex: 300, pubmed: 650, europepmc: 500, doaj: 650 };
 
-  for (const source of SOURCES) {
+  // Keep one request at a time per provider to respect source-specific pacing,
+  // while allowing the four independent providers to progress concurrently.
+  // Gather per-provider arrays first so report ordering remains deterministic.
+  const providerLanes = await Promise.all(SOURCES.map(async source => {
+    const laneResults = [];
+    const laneFetchResults = [];
+
     for (const sortMode of SORT_MODES) {
       for (const benchmarkCase of selectedCases) {
         for (const queryType of QUERY_TYPES) {
@@ -1705,7 +1711,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
           } catch (caught) {
             error = String(caught?.message || caught);
           }
-          providerFetchResults.push({
+          laneFetchResults.push({
             case_id: benchmarkCase.id,
             source,
             query_type: queryType,
@@ -1714,7 +1720,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
             fetchResult,
             error
           });
-          results.push(
+          laneResults.push(
             summarizeQueryResult(
               referenceSet,
               benchmarkCase,
@@ -1730,6 +1736,13 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         }
       }
     }
+
+    return { laneResults, laneFetchResults };
+  }));
+
+  for (const lane of providerLanes) {
+    results.push(...lane.laneResults);
+    providerFetchResults.push(...lane.laneFetchResults);
   }
 
   const combinedResults = [];
@@ -1761,7 +1774,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const report = {
-    schema_version: "1.7.0",
+    schema_version: "1.8.0",
     audit_type: "known_item_first_page_retrieval_sort_comparison",
     generated_at: new Date().toISOString(),
     reference_set_id: referenceSet.reference_set_id,
@@ -1776,6 +1789,12 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       : "The configured non-production or preview Worker endpoint is used. Confirm that its deployed revision includes abstract_inverted_index and keywords in the OpenAlex select list before interpreting abstract-based OpenAlex ranking.",
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
+    provider_execution: {
+      provider_lanes: SOURCES.length,
+      max_concurrent_requests_per_provider: 1,
+      pacing_ms_between_requests: { openalex: 300, pubmed: 650, europepmc: 500, doaj: 650 },
+      policy: "The four provider lanes run concurrently, but requests within each provider lane remain sequential and retain source-specific pacing."
+    },
     sources: SOURCES,
     combined_source: "all",
     frontend_request_model: {
