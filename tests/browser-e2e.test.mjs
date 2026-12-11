@@ -383,6 +383,57 @@ test("All-source mode merges a shared DOI into one record and preserves all prov
   assert.match(await page.locator("#results").innerText(), /20 artikel pada halaman ini/);
 });
 
+test("journal discovery merges Crossref and DOAJ records when either ISSN overlaps", async t => {
+  const page = await createPage(t);
+
+  await page.route(/^https:\/\/api\.crossref\.org\/journals\?/, async route => {
+    const url = new URL(route.request().url());
+    assert.equal(url.searchParams.get("rows"), "10");
+    await route.fulfill(jsonResponse({
+      status: "ok",
+      message: {
+        items: [{
+          title: "Clinical Nutrition",
+          ISSN: ["0261-5614", "1532-1983"],
+          publisher: "Elsevier",
+          "works-count": 123
+        }]
+      }
+    }));
+  });
+
+  await page.route(/^https:\/\/doaj\.org\/api\/search\/journals\//, async route => {
+    const url = new URL(route.request().url());
+    assert.equal(url.searchParams.get("page"), "1");
+    assert.equal(url.searchParams.get("pageSize"), "10");
+    await route.fulfill(jsonResponse({
+      results: [{
+        bibjson: {
+          title: "Clinical Nutrition",
+          eissn: "1532-1983",
+          publisher: { name: "Elsevier" }
+        }
+      }]
+    }));
+  });
+
+  await page.locator("#searchMode").selectOption("journals");
+  await page.locator("#query").fill("Clinical Nutrition");
+  await page.getByRole("button", { name: "Cari jurnal" }).click();
+  await page.waitForFunction(() => {
+    const button = document.querySelector("#searchButton");
+    return button && !button.disabled &&
+      document.querySelectorAll("#results article.journal-result").length > 0;
+  }, undefined, { timeout: 8000 });
+
+  const cards = page.locator("#results article.journal-result");
+  assert.equal(await cards.count(), 1, "overlapping print/electronic ISSNs should identify one journal");
+  const badges = (await cards.first().locator(".source-badge").allTextContents()).sort();
+  assert.deepEqual(badges, ["Crossref", "DOAJ"]);
+  assert.match(await cards.first().innerText(), /0261-5614/);
+  assert.match(await cards.first().innerText(), /1532-1983/);
+});
+
 test("the search page remains usable at a narrow mobile viewport", async t => {
   const page = await createPage(t, { width: 390, height: 844 });
 
