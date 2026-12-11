@@ -640,13 +640,15 @@ export function rankProviderRecordsByRelevance(records, source, rawQuery) {
   const maximumRrf = Math.max(0, ...rrfByRecord.values());
 
   return safeRecords.map(record => {
-    const lexicalScore = scorer(candidateSearchableFields(record, source));
+    const rankingInputs = candidateSearchableFields(record, source);
+    const lexicalScore = scorer(rankingInputs);
     const rawRrfScore = rrfByRecord.get(record) || 0;
     const normalizedRrfScore = maximumRrf > 0
       ? rawRrfScore / maximumRrf
       : 0;
     return {
       record,
+      ranking_inputs: rankingInputs,
       lexical_score: lexicalScore,
       raw_rrf_score: rawRrfScore,
       normalized_rrf_score: normalizedRrfScore,
@@ -810,13 +812,20 @@ export function rankCombinedGroupsByRelevance(groups, rawQuery = "") {
   const normalizedRrfWeight = 0.3;
 
   return safeGroups.map(group => {
-    const lexicalScore = scorer(group);
+    const rankingInputs = {
+      title: String(group?.title || ""),
+      title_variants: Array.isArray(group?.title_variants) ? group.title_variants : [],
+      abstract: String(group?.abstract || ""),
+      keywords: Array.isArray(group?.keywords) ? group.keywords : []
+    };
+    const lexicalScore = scorer(rankingInputs);
     const rawRrfScore = rrfScores.get(group) || 0;
     const normalizedRrfScore = maximumRrf > 0
       ? rawRrfScore / maximumRrf
       : 0;
     return {
       group,
+      ranking_inputs: rankingInputs,
       lexical_score: lexicalScore,
       raw_rrf_score: rawRrfScore,
       normalized_rrf_score: normalizedRrfScore,
@@ -1191,6 +1200,21 @@ function candidateRecordUrl(record, source, identifiers) {
   return "";
 }
 
+function summarizeRankingInputs(ranking) {
+  if (!ranking?.ranking_inputs) return null;
+  const inputs = ranking.ranking_inputs;
+  return {
+    title: String(inputs.title || ""),
+    title_variants: Array.isArray(inputs.title_variants)
+      ? inputs.title_variants.map(value => String(value || ""))
+      : [],
+    abstract: String(inputs.abstract || ""),
+    keywords: Array.isArray(inputs.keywords)
+      ? inputs.keywords.map(value => String(value || ""))
+      : []
+  };
+}
+
 function summarizeRankingBreakdown(ranking) {
   if (!ranking) return null;
   return {
@@ -1220,6 +1244,7 @@ function summarizeCandidate(record, source, ranking = null) {
       ? Number(record.__researchmate_source_rank)
       : null,
     record_url: candidateRecordUrl(record, source, identifiers),
+    ranking_inputs: summarizeRankingInputs(ranking),
     ranking: summarizeRankingBreakdown(ranking)
   };
 }
@@ -1584,6 +1609,7 @@ export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryT
           ...summarizeCandidate(member.record, member.source)
         })),
         primary_record_source: primary.source,
+        ranking_inputs: summarizeRankingInputs(rankingByGroup.get(group) || null),
         ranking: summarizeRankingBreakdown(rankingByGroup.get(group) || null)
       };
     }),
@@ -1877,6 +1903,13 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         lexical_weight: 0.7,
         normalized_rrf_weight: 0.3,
         score_breakdown_persisted: true,
+        score_inputs_persisted: true,
+        score_input_fields: [
+          "title",
+          "title_variants",
+          "abstract",
+          "keywords"
+        ],
         score_breakdown_fields: [
           "lexical_score",
           "raw_rrf_score",
