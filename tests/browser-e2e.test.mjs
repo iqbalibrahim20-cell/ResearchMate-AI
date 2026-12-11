@@ -434,6 +434,67 @@ test("journal discovery merges Crossref and DOAJ records when either ISSN overla
   assert.match(await cards.first().innerText(), /1532-1983/);
 });
 
+test("conflicted article identifiers disable automatic DOI and full-text actions but retain the source record", async t => {
+  const page = await createPage(t);
+  const workerRequests = [];
+  const europePmcRequests = [];
+
+  await page.route(WORKER_PATTERN, async route => {
+    const url = new URL(route.request().url());
+    workerRequests.push(url);
+
+    await route.fulfill(jsonResponse({
+      results: [{
+        uid: "77777777",
+        pmid: "77777777",
+        title: "Conflicted identity test article",
+        pubdate: "2024 Jan",
+        author: [{ name: "Example Researcher" }],
+        fulljournalname: "Journal of Identity Testing",
+        articleids: [
+          { idtype: "doi", value: "10.5555/identity.first" },
+          { idtype: "doi", value: "10.5555/identity.second" }
+        ]
+      }],
+      meta: { count: 1, has_more: false, next_cursor: "" }
+    }));
+  });
+
+  await page.route(EUROPE_PMC_PATTERN, async route => {
+    europePmcRequests.push(route.request().url());
+    await route.fulfill(jsonResponse({
+      hitCount: 0,
+      nextCursorMark: "",
+      resultList: { result: [] }
+    }));
+  });
+
+  await submitSearch(page, { query: "identity test", source: "pubmed" });
+  await waitForResults(page, 1);
+
+  const card = page.locator("#results article.result").filter({
+    hasText: "Conflicted identity test article"
+  });
+  assert.equal(await card.count(), 1);
+  assert.match(await card.innerText(), /Peringatan konsistensi identitas artikel/);
+  assert.match(await card.innerText(), /DOI/);
+
+  // A conflicted record must not offer an aggregate DOI verification action
+  // or a clickable primary title, but its provider-specific record remains usable.
+  assert.equal(await card.locator("h3 a").count(), 0);
+  assert.equal(await card.getByRole("button", { name: "Verifikasi DOI" }).count(), 0);
+  assert.equal(await card.getByRole("link", { name: "Buka rekaman PubMed" }).count(), 1);
+
+  const fullTextButton = card.getByRole("button", {
+    name: "Pencarian full text dinonaktifkan karena konflik identitas"
+  });
+  assert.equal(await fullTextButton.isDisabled(), true);
+
+  // No automatic Crossref or Europe PMC request should be made for this record.
+  assert.equal(workerRequests.filter(url => url.searchParams.has("verify-doi")).length, 0);
+  assert.equal(europePmcRequests.length, 0);
+});
+
 test("the search page remains usable at a narrow mobile viewport", async t => {
   const page = await createPage(t, { width: 390, height: 844 });
 
