@@ -1,0 +1,158 @@
+# ResearchMate AI — Audit hasil pilot #27
+
+**Tanggal audit:** 11 Desember 2026  
+**GitHub Actions workflow run:** [#52 — Known-item first-page retrieval pilot](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48704403313)  
+**Run ID:** `48704403313`  
+**Artifact:** `known-item-first-page-retrieval-pilot` — artifact ID `16483732207`  
+**Artifact schema:** `1.8.0`  
+**Generated at:** `2026-12-11T03:39:18.044Z`  
+**Reference set:** `RESEARCHMATE-KNOWN-ITEM-REFERENCE-V1`, version `1.0.2` (provisional; not yet frozen)  
+**Worker endpoint used:** production `researchmate-api.baliemmm.workers.dev`
+
+> Dalam catatan proyek, run ini disebut pilot #27. Nomor workflow GitHub Actions-nya adalah #52. Keduanya merujuk run ID yang sama.
+
+## 1. Kesimpulan eksekutif
+
+Pilot #27 menyelesaikan pengumpulan dan evaluasi 80 baris single-provider. Sebanyak 60 baris berstatus completed dan 20 berstatus error. Semua 20 baris All-source berstatus error karena Europe PMC mengembalikan HTTP 503 pada setiap kombinasi topik, query, dan mode pengurutan.
+
+Karena itu, laporan keseluruhan berstatus **PARTIAL**. Kesimpulan resmi tentang recall All-source tidak dapat dibuat dari run ini. Baris provider yang berhasil tetap dapat dianalisis secara terpisah, tetapi tidak boleh dipakai untuk mengklaim performa gabungan empat sumber.
+
+Hybrid ranking memberikan sinyal awal perbaikan posisi pada PubMed, khususnya recall@10 dan MRR@20. Tidak ada peningkatan yang tampak pada OpenAlex atau DOAJ. Pada single-provider, recall@20 tidak berubah karena ranking hybrid hanya mengurutkan ulang 20 kandidat awal yang sama.
+
+**Keputusan:** jangan merge PR #61 dan jangan deploy Worker/Pages berdasarkan pilot #27. Pertahankan algoritme sebagai eksperimen sampai pengujian provider stabil, metadata setara, dan reference set telah dinilai independen.
+
+## 2. Desain dan kelengkapan run
+
+Desain benchmark: 4 provider × 5 topik × 2 tipe query (broad/focused) × 2 mode sort (year-desc/relevance) = 80 baris single-provider. Benchmark gabungan menghasilkan 5 topik × 2 tipe query × 2 mode sort = 20 baris All-source.
+
+| Bagian | Total | Completed | Error | Incomplete |
+|---|---:|---:|---:|---:|
+| Single-provider | 80 | 60 | 20 | 0 |
+| All-source | 20 | 0 | 20 | 0 |
+
+Seluruh 20 error single-provider berasal dari Europe PMC: 5 topik × 2 tipe query × 2 mode sort. Semua 20 baris All-source ikut tidak dapat dinilai karena desain completeness mensyaratkan respons awal dari keempat provider.
+
+GitHub Actions workflow memiliki kesimpulan sukses karena runner berhasil menghasilkan dan mengunggah artifact. Hal tersebut **tidak** berarti semua provider berhasil atau benchmark berstatus complete. Status report yang benar tetap PARTIAL.
+
+Gangguan Europe PMC adalah kesalahan layanan upstream (HTTP 503: “Search service is temporarily unavailable”). Error tersebut bukan retrieval miss dan tidak dihitung sebagai skor nol.
+
+## 3. Hasil resmi single-provider
+
+### 3.1 Mode relevance
+
+| Provider | Broad | Focused | Eligible positives |
+|---|---:|---:|---:|
+| OpenAlex | 1/19 (5.26%) | 1/19 (5.26%) | 19 |
+| PubMed | 4/19 (21.05%) | 3/19 (15.79%) | 19 |
+| Europe PMC | Not scored — 5/5 errors | Not scored — 5/5 errors | 19 |
+| DOAJ | 0/3 (0%) | 0/3 (0%) | 3 |
+
+DOAJ hanya memiliki tiga artikel positif yang dinyatakan present dalam audit indeks. Denominator kecil ini membuat hasil 0/3 bersifat deskriptif, bukan estimasi performa DOAJ secara umum.
+
+### 3.2 Mode year-desc
+
+| Provider | Broad | Focused | Eligible positives |
+|---|---:|---:|---:|
+| OpenAlex | 0/19 | 0/19 | 19 |
+| PubMed | 1/19 (NUTR-05-R04) | 0/19 | 19 |
+| Europe PMC | Not scored — 5/5 errors | Not scored — 5/5 errors | 19 |
+| DOAJ | 0/3 | 0/3 | 3 |
+
+Perbedaan tersebut menunjukkan bahwa urutan terbaru tidak identik dengan urutan relevansi. Namun hasil ini hanya mengukur jendela halaman pertama dan tidak membuktikan recall seluruh database.
+
+## 4. Analisis berpasangan: hybrid vs urutan asli provider
+
+Untuk mengisolasi efek ranking, kandidat pada setiap baris relevance yang sama dibandingkan dua kali:
+1. Urutan asli, direkonstruksi dari `source_rank` yang disimpan dalam artifact.
+2. Urutan hybrid, yaitu urutan kandidat yang dipakai runner pada pilot #27.
+
+Penyebut OpenAlex dan PubMed adalah 38 pasangan artikel-query (19 artikel positif × 2 tipe query). DOAJ memiliki 6 pasangan (3 artikel positif × 2 tipe query). Ini adalah recall pada kumpulan kandidat halaman awal, bukan recall absolut seluruh database.
+
+| Provider | Metode | Recall@5 | Recall@10 | Recall@20 | MRR@20* |
+|---|---|---:|---:|---:|---:|
+| OpenAlex | Urutan asli | 2/38 (5.26%) | 2/38 (5.26%) | 2/38 (5.26%) | 0.0667 |
+| OpenAlex | Hybrid | 2/38 (5.26%) | 2/38 (5.26%) | 2/38 (5.26%) | 0.0667 |
+| PubMed | Urutan asli | 3/38 (7.89%) | 5/38 (13.16%) | 7/38 (18.42%) | 0.1165 |
+| PubMed | Hybrid | 3/38 (7.89%) | 7/38 (18.42%) | 7/38 (18.42%) | 0.2862 |
+| DOAJ | Urutan asli | 0/6 | 0/6 | 0/6 | 0.0000 |
+| DOAJ | Hybrid | 0/6 | 0/6 | 0/6 | 0.0000 |
+
+*MRR@20 dihitung sebagai reciprocal rank untuk setiap pasangan topik-query, lalu dirata-ratakan atas 10 baris (5 topik × 2 tipe query), termasuk baris tanpa artikel positif yang ditemukan.
+
+### Interpretasi
+
+- **PubMed:** hybrid menambah dua pasangan positif yang muncul pada top 10 (5 menjadi 7 dari 38) dan meningkatkan MRR@20 pada sampel ini. Namun recall@5 dan recall@20 tetap sama. Artinya, perbaikan yang terlihat berada pada posisi menengah, bukan penambahan kandidat yang ditemukan.
+- **OpenAlex:** tidak ada perubahan pada recall@5, @10, @20, maupun MRR dalam sampel ini.
+- **DOAJ:** tidak ada artikel positif yang ditemukan; tidak ada bukti peningkatan.
+- **All-source:** tidak boleh dibandingkan secara resmi karena Europe PMC tidak tersedia. Reranking parsial tiga provider bukan pengganti hasil All-source yang lengkap.
+
+Perubahan posisi artikel positif yang teramati di PubMed:
+- NUTR-03-R01: broad rank 3 → 1; focused rank 6 → 3.
+- NUTR-03-R04: broad rank 15 → 7; focused rank 18 → 1.
+- NUTR-01-R02: broad rank 5 → 7; focused rank 7 → 10.
+- NUTR-05-R03: broad rank 5 → 7.
+
+Tidak semua artikel positif naik. Perubahan ini menunjukkan trade-off ranking yang harus dievaluasi lebih luas, bukan bukti bahwa setiap artikel yang lebih sesuai otomatis naik.
+
+Boundary probe NUTR-03-R05 (suplementasi besi pada kehamilan dengan status besi normal) berada di luar denominator positif. Pada query broad PubMed, posisinya bergeser dari source rank 18 ke hybrid rank 12. Hal itu tidak boleh dicatat sebagai positive hit; temuan tersebut justru mengingatkan bahwa kemiripan leksikal dapat menaikkan artikel yang berdekatan secara topik tetapi bukan referensi positif untuk pertanyaan klinis yang diuji.
+
+## 5. Mengapa recall@20 tidak meningkat
+
+Pada pengujian single-provider, runner memeringkat kandidat yang telah diperoleh dari halaman awal provider. Hybrid tidak meminta halaman baru dan tidak menghapus kandidat. Dengan pool yang sama, jumlah artikel acuan yang ada di top 20 secara matematis tidak berubah akibat pengurutan ulang.
+
+Karena itu:
+- recall@5 dan recall@10 dapat berubah;
+- MRR dapat berubah;
+- recall@20 tidak berubah jika kumpulan kandidat top 20 yang sama hanya diurutkan ulang.
+
+Peningkatan recall@20 memerlukan perubahan pada retrieval/query/provider candidate pool, bukan sekadar reranking kandidat yang sama.
+
+## 6. Batas cakupan metadata yang memengaruhi hasil
+
+Pilot #27 menggunakan Worker produksi, bukan kode `worker.js` pada PR #61. Laporan mencatat batas ini secara eksplisit.
+
+Audit read-only terhadap Worker produksi version #52 menunjukkan:
+- OpenAlex `select` belum menyertakan `abstract_inverted_index` dan `keywords` yang baru ditambahkan pada branch PR #61.
+- Jalur PubMed memakai ESearch + ESummary; Worker saat ini tidak menggunakan EFetch dan tidak melakukan pengayaan MeSH. Dengan demikian, PubMed pada production Worker tidak menyediakan abstrak/MeSH lengkap bagi lexical scorer.
+- Europe PMC menggunakan `resultType=core` pada kode kandidat, tetapi seluruh request pilot #27 tetap gagal dengan HTTP 503.
+
+Implikasinya: bobot lexical 70% diterapkan pada metadata yang tersedia, tetapi kedalaman metadata tidak setara antar-provider. Unit test yang memasukkan abstrak sintetis tidak membuktikan bahwa abstrak tersebut tersedia pada payload PubMed production. Perbandingan kualitas ranking antar-provider harus menunggu penyetaraan atau disclosure cakupan metadata.
+
+## 7. Kekurangan audit trail dan koreksi pada branch audit
+
+Artifact schema 1.8.0 menyimpan urutan kandidat dan source rank, serta RRF mentah pada kandidat combined. Namun artifact belum menyimpan seluruh komponen skor lexical, normalized RRF, bobot, dan hybrid akhir. Ini menghambat reproduksi skor kandidat dari artifact saja.
+
+Branch `audit/pilot27-ranking-observability-2026-12-11` menambahkan:
+- helper ranking yang mengembalikan setiap kandidat bersama lexical score, raw RRF, normalized RRF, bobot, dan hybrid score;
+- penyimpanan komponen tersebut pada kandidat single-provider dan combined;
+- metadata report `score_breakdown_persisted=true` dan daftar field skor;
+- report schema bump dari 1.8.0 menjadi 1.9.0;
+- tes yang memeriksa rumus `hybrid = 0.70 × lexical + 0.30 × normalized RRF`;
+- pembaruan dokumentasi agar tidak lagi menyebut RRF murni sebagai metode relevance.
+
+Perubahan ini berada pada branch audit, bukan `main` dan bukan production Worker. Ia belum boleh dinyatakan lulus sampai GitHub Actions menjalankan regression/E2E pada perubahan tersebut dan artifact schema 1.9.0 berhasil dihasilkan.
+
+## 8. Reference set dan penilaian manusia
+
+Reference set versi 1.0.2 masih provisional. CSV adjudikasi 75 kandidat yang diperiksa pada audit ini masih menunjukkan seluruh kolom keputusan reviewer 1, reviewer 2, dan final decision berstatus pending. Dengan demikian, reference set 19 artikel positif yang dipakai pilot belum merupakan gold standard yang telah disahkan dua reviewer.
+
+Tidak boleh mengklaim precision klinis atau akurasi relevansi berdasarkan benchmark ini. Retrieval known-item hanya memeriksa apakah identitas artikel acuan muncul pada jendela hasil; ia tidak menilai seluruh hasil non-acuan, kesesuaian PICO/PECO secara klinis, desain penelitian, risk of bias, atau dukungan terhadap klaim naskah.
+
+## 9. Keputusan rilis dan acceptance gates
+
+**Tidak merge / tidak deploy** sampai seluruh syarat berikut terpenuhi:
+
+1. Regression dan browser E2E lulus pada branch audit, termasuk tes skor provider dan combined.
+2. Artifact schema 1.9.0 memuat score breakdown untuk setiap kandidat relevance dan dapat direkonstruksi dari angka yang disimpan.
+3. Live provider smoke tidak memiliki kegagalan query; outage provider harus tetap dibedakan dari query incompatibility.
+4. Worker branch diuji pada preview yang menjalankan kode branch tersebut. Pilot yang memakai Worker production tidak memvalidasi perubahan Worker branch.
+5. PubMed metadata strategy (misalnya EFetch atau enrichment setara) diuji, dibatasi sesuai queue/rate limits, dan diuji pada payload nyata sebelum lexical scoring dibandingkan lintas provider.
+6. Europe PMC tersedia kembali dan pilot lengkap dijalankan sehingga seluruh baris All-source dapat dinilai.
+7. Reference set mendapat adjudikasi independen, dan penilaian relevansi manusia dilakukan pada sampel hasil positif maupun non-positif.
+8. Baseline dan hybrid dibandingkan pada reference set beku dan query yang sama, dengan recall@5/@10/@20, MRR, serta precision@k hasil review manusia.
+
+### Keputusan audit
+
+Pilot #27 memberikan bukti awal bahwa hybrid dapat memperbaiki posisi beberapa artikel acuan di PubMed, tetapi belum memberikan bukti untuk mengubah ranking menjadi fitur produksi. Keterbatasan Europe PMC, metadata PubMed, Worker branch yang belum di-deploy, dan reference set yang belum diadjudikasi masih menjadi blocker.
+
+**Status final pada 11 Desember 2026: eksperimen menjanjikan secara terbatas; kualitas All-source belum tervalidasi; PR #61 tetap draft; production Pages dan Worker tidak berubah.**
