@@ -22,6 +22,13 @@ Benchmark known-item menggunakan query builder DOAJ yang sama dengan aplikasi, y
 
 Workflow known-item retrieval berjalan pada pull request dan push ke `main` ketika file yang memengaruhi query, retrieval, deduplikasi, sorting, Worker, reference set, atau benchmark berubah. Workflow ini juga dapat dijalankan manual. Hasilnya tetap merupakan benchmark known-item dengan cakupan yang dijelaskan di laporan, bukan skor recall absolut.
 
+## Metadata untuk pemeringkatan
+
+- OpenAlex: Worker memilih `abstract_inverted_index` dan `keywords`. Aplikasi merekonstruksi inverted index menjadi teks abstrak; keyword object `display_name` juga dipertahankan.
+- Europe PMC: permintaan pencarian artikel memakai `resultType=core` agar abstrak, tautan full text, dan MeSH dapat dipakai bila tersedia. Respons core lebih besar daripada lite, sehingga tetap dipantau dari sisi timeout dan performa.
+- Provider lain: hanya metadata yang benar-benar dikembalikan oleh sumber yang dapat digunakan. PubMed ESummary tidak diasumsikan memuat abstrak.
+- Ekstraksi metadata dilakukan oleh modul bersama `article-metadata.mjs` untuk browser dan benchmark. Abstrak yang tidak tersedia tetap kosong; sistem tidak mengarang metadata.
+
 ## Pemeringkatan relevansi di aplikasi dan benchmark
 
 Mode **Perkiraan relevansi** menggabungkan dua sinyal secara deterministik:
@@ -239,7 +246,7 @@ Artikel acuan dihitung ditemukan bila DOI atau PMID cocok secara persis dan tida
 
 Runner meniru filter frontend yang membuang rekaman dengan tahun tampilan lebih baru dari tahun UTC berjalan; untuk OpenAlex, PubMed, dan Europe PMC runner mengikuti cursor berikutnya sampai 20 artikel unik terkumpul atau provider kehabisan hasil. Kecocokan judul/tahun saja tidak dihitung otomatis. Denominator awal setiap provider hanya mencakup `positive_reference` yang telah berstatus `present` di provider tersebut. Artikel berstatus `absent`, `uncertain`, `not_assessed`, dan `boundary_probe` tidak dihitung sebagai miss positif. Bila identitas kandidat ambigu, referensi dilaporkan terpisah sebagai `unresolved_positive_reference_ids` dan dikeluarkan dari denominator yang dapat dinilai; unresolved bukan hit dan bukan miss. Retrieval rate dihitung dari `retrieved / assessable`, dengan `assessable = eligible - unresolved`. Jika request gagal atau pagination mencapai batas runner sebelum jendela hasil dapat dinilai, retrieval rate tetap `not scored` (`error` atau `incomplete`), bukan nol persen atau semua artikel dianggap hilang.
 
-Runner menggunakan schema laporan `1.6.0` untuk memisahkan jumlah referensi eligible, assessable, retrieved, unresolved, dan not retrieved, serta merekam versi dan bobot pemeringkatan hybrid. Provider-specific dan All-source menggunakan scorer yang sama dengan browser.
+Runner menggunakan schema laporan `1.7.0` untuk memisahkan jumlah referensi eligible, assessable, retrieved, unresolved, dan not retrieved, serta merekam versi dan bobot pemeringkatan hybrid. Provider-specific dan All-source menggunakan scorer yang sama dengan browser.
 
 Laporan per query disimpan sebagai artifact `known-item-first-page-retrieval-pilot` selama 30 hari dan ringkasan tampil pada tab GitHub Actions. JSON juga menyimpan judul, tahun, DOI, PMID, dan tautan dari setiap kandidat di halaman pertama agar reviewer dapat memeriksa mengapa artikel acuan tidak muncul. File JSON lokal workflow adalah `validation/known-item-retrieval-results-latest.json`; hasil yang telah ditinjau dapat diarsipkan dengan tanggal run tersendiri.
 
