@@ -315,7 +315,7 @@ Catatan: kolom provider pada CSV gabungan mempertahankan data yang ada di lembar
 
 ## Pemisahan regression test dan live-provider smoke
 
-Workflow **ResearchMate audit regression tests** menjalankan tes lokal yang deterministik pada setiap pull request. Live-provider query smoke dipisahkan ke workflow `live-provider-query-smoke.yml`, yang terpicu saat `index.html`, `research-query-engine.mjs`, `retrieval-query.mjs`, `worker.js`, atau tes smoke berubah; workflow tersebut juga dapat dijalankan manual. Pemisahan ini membuat kegagalan upstream seperti Europe PMC HTTP 503 terlihat pada pemeriksaan provider tersendiri, bukan sebagai kegagalan unit regression yang tidak berkaitan. Smoke tetap wajib diperiksa ketika perubahan query/provider masuk, tetapi outage sementara harus dilaporkan sebagai status provider.
+Workflow **ResearchMate audit regression tests** menjalankan tes lokal yang deterministik pada setiap pull request. Live-provider query smoke dipisahkan ke workflow `live-provider-query-smoke.yml`, yang terpicu saat `research-query-engine.mjs` atau `retrieval-query.mjs` berubah; workflow tersebut juga dapat dijalankan manual. Tes DOAJ smoke menggunakan `buildDOAJArticleQuery()` yang sama dengan frontend dan known-item runner. Perubahan `worker.js` memerlukan pengujian Worker tersendiri, bukan smoke query langsung ke upstream. Pemisahan ini membuat kegagalan upstream seperti Europe PMC HTTP 503 terlihat pada pemeriksaan provider tersendiri, bukan sebagai kegagalan unit regression yang tidak berkaitan. Smoke tetap wajib diperiksa ketika perubahan query/provider masuk, tetapi outage sementara harus dilaporkan sebagai status provider.
 
 ## Menggabungkan hasil reviewer secara aman
 
