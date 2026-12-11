@@ -5,12 +5,8 @@ on:
     branches:
       - main
     paths:
-      - "index.html"
-      - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
-      - "tests/live-query-smoke.test.mjs"
-      - ".github/workflows/live-provider-query-smoke.yml"
   workflow_dispatch:
 
 permissions:
