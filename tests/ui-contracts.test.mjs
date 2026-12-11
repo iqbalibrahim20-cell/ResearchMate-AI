@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
 
 test("the application build metadata and visible footer version stay in sync", () => {
   const metaVersion = html.match(/<meta name="researchmate-build" content="([^"]+)">/)?.[1];
@@ -11,13 +12,19 @@ test("the application build metadata and visible footer version stay in sync", (
   assert.ok(metaVersion, "researchmate-build metadata must exist");
   assert.ok(footerVersion, "visible footer version must exist");
   assert.equal(metaVersion, footerVersion);
-  assert.equal(metaVersion, "2026.12.11-r17");
+  assert.equal(metaVersion, "2026.12.11-r18");
 });
 
 test("relevance sorting uses query-aware lexical matching without claiming clinical classification", () => {
   assert.ok(html.includes("article-relevance.mjs"));
   assert.match(html, /kecocokan istilah pada judul, kata kunci, dan abstrak/i);
   assert.match(html, /bukan memutuskan relevansi klinis/i);
+});
+
+test("the relevance scorer uses shared OpenAlex and Europe PMC metadata fields", () => {
+  assert.ok(html.includes("article-metadata.mjs"));
+  assert.match(html, /resultType:"core"/);
+  assert.match(worker, /abstract_inverted_index[^"]*keywords/);
 });
 
 test("the search form explains comma and semicolon Boolean semantics", () => {
