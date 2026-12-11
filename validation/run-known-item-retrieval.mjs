@@ -617,6 +617,65 @@ export function reciprocalRankFusionScore(sourceRanks) {
   }, 0);
 }
 
+function candidateSearchableFields(record, source) {
+  const article = recordArticleObject(record, source);
+  const values = [];
+  const add = value => {
+    if (typeof value === "string" || typeof value === "number") {
+      const text = String(value).trim();
+      if (text) values.push(text);
+    } else if (Array.isArray(value)) {
+      value.forEach(add);
+    } else if (value && typeof value === "object") {
+      for (const key of ["keyword", "name", "value", "term", "descriptor", "text"]) {
+        if (value[key] !== undefined) add(value[key]);
+      }
+    }
+  };
+  add(article?.keywords);
+  add(article?.keywordList);
+  add(article?.meshHeadingList);
+  add(article?.meshHeadings);
+
+  const abstract = typeof article?.abstractText === "string"
+    ? article.abstractText
+    : typeof article?.abstract === "string"
+      ? article.abstract
+      : article?.abstract?.text || "";
+
+  return {
+    title: candidateTitle(record, source),
+    abstract,
+    keywords: [...new Set(values)]
+  };
+}
+
+export function sortProviderRecordsByRelevance(records, source, rawQuery) {
+  const scorer = createArticleRelevanceScorer(rawQuery);
+  const rrfByRecord = new Map(records.map(record => {
+    const rank = Number(record?.__researchmate_source_rank);
+    return [
+      record,
+      Number.isSafeInteger(rank) && rank > 0 ? 1 / (60 + rank) : 0
+    ];
+  }));
+  const maximumRrf = Math.max(0, ...rrfByRecord.values());
+
+  const score = record => {
+    const lexical = scorer(candidateSearchableFields(record, source));
+    const rrf = maximumRrf > 0
+      ? (rrfByRecord.get(record) || 0) / maximumRrf
+      : 0;
+    return lexical * 0.7 + rrf * 0.3;
+  };
+
+  return [...records].sort((left, right) => {
+    const difference = score(right) - score(left);
+    if (Math.abs(difference) > 1e-9) return difference;
+    return (rrfByRecord.get(right) || 0) - (rrfByRecord.get(left) || 0);
+  });
+}
+
 export function deduplicateAcrossProviders(entries) {
   const groups = [];
   const profiles = [];
@@ -1264,7 +1323,10 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     };
   }
 
-  const records = fetchResult.records;
+  const rawRecords = fetchResult.records;
+  const records = sortMode === "relevance"
+    ? sortProviderRecordsByRelevance(rawRecords, source, query)
+    : rawRecords;
   const paginationIncomplete = fetchResult.pagination_cap_reached === true || Boolean(fetchResult.pagination_error);
   const positiveMatches = matchResults(eligible, records, source);
   const boundaryMatches = matchResults(boundary, records, source);
