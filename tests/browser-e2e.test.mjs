@@ -495,6 +495,60 @@ test("conflicted article identifiers disable automatic DOI and full-text actions
   assert.equal(europePmcRequests.length, 0);
 });
 
+test("DOAJ applies the selected publication-year range upstream and validates returned records locally", async t => {
+  const page = await createPage(t);
+  let requestedQuery = "";
+
+  await page.route(DOAJ_PATTERN, async route => {
+    const requestUrl = new URL(route.request().url());
+    const encodedQuery = requestUrl.pathname.split("/api/search/articles/")[1] || "";
+    requestedQuery = decodeURIComponent(encodedQuery);
+
+    await route.fulfill(jsonResponse({
+      total: 2,
+      results: [
+        {
+          id: "doaj-in-range-2021",
+          bibjson: {
+            title: "Hypertension nutrition intervention in 2021",
+            year: "2021",
+            author: [{ name: "Example Researcher" }],
+            journal: { title: "Journal of Year Filter Testing" },
+            link: [{ type: "fulltext", url: "https://publisher.example.test/article-2021" }]
+          }
+        },
+        {
+          id: "doaj-out-of-range-2019",
+          bibjson: {
+            title: "Hypertension nutrition intervention in 2019",
+            year: "2019",
+            author: [{ name: "Example Researcher" }],
+            journal: { title: "Journal of Year Filter Testing" }
+          }
+        }
+      ]
+    }));
+  });
+
+  await page.locator("#sourceSelect").selectOption("doaj");
+  await page.locator("#searchForm details summary").click();
+  await page.locator("#yearFrom").fill("2020");
+  await page.locator("#yearTo").fill("2022");
+  await page.locator("#query").fill("hypertension");
+  await page.getByRole("button", { name: "Cari artikel" }).click();
+  await waitForResults(page, 1);
+
+  assert.match(requestedQuery, /bibjson\.year:\[2020 TO 2022\]/);
+  assert.equal(await page.getByRole("heading", {
+    name: "Hypertension nutrition intervention in 2021",
+    exact: true
+  }).count(), 1);
+  assert.equal(await page.getByRole("heading", {
+    name: "Hypertension nutrition intervention in 2019",
+    exact: true
+  }).count(), 0);
+});
+
 test("the search page remains usable at a narrow mobile viewport", async t => {
   const page = await createPage(t, { width: 390, height: 844 });
 

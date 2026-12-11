@@ -10,7 +10,7 @@ It is designed to support literature discovery and reference checking. It does *
 
 - **Live application:** https://iqbalibrahim20-cell.github.io/ResearchMate-AI/
 - **Repository:** https://github.com/iqbalibrahim20-cell/ResearchMate-AI
-- **Current application build:** `2026.12.10-r15` (GitHub Pages UI build; Cloudflare Worker is deployed separately and was not changed by the r15 frontend release)
+- **Current application build:** `2026.12.11-r16` (GitHub Pages UI build; Cloudflare Worker is deployed separately and was not changed by the r16 frontend release)
 - **Project status:** Working prototype under active validation
 
 The version shown in the repository describes the current source code. A GitHub Pages deployment can lag behind a merge; confirm the deployed page and its footer before relying on a new build.

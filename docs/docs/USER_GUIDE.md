@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Application build documented:** `2026.12.10-r15` (GitHub Pages UI; Cloudflare Worker production version `#52`, checked 11 December 2026)
+**Application build documented:** `2026.12.11-r16` (GitHub Pages UI; Cloudflare Worker production version `#52`, checked 11 December 2026)
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
@@ -102,7 +102,7 @@ Read the notice shown with the selected filters. A link check can report technic
 - **Relevance:** in multi-source searches, ResearchMate uses Reciprocal Rank Fusion (RRF) based on the provider rank positions of records already loaded. This is an approximate combined order, not a universal relevance score.
 - **Newest / oldest:** records returned by the selected sources are sorted locally by publication year. It is a candidate-based ordering, not a guarantee that every matching record in each database has been retrieved.
 
-For DOAJ specifically, relevance mode is bounded at 1,000 records per query. Year sorting uses up to 100 initial candidates. These caps can affect which records are available for sorting.
+For DOAJ specifically, relevance mode is bounded at 1,000 records per query. Year sorting uses up to 100 initial candidates. These caps can affect which records are available for sorting. The selected publication-year interval is also included in the DOAJ article query and checked again against each returned record before display.
 
 For Europe PMC, the API sort uses `FIRST_PDATE` (the first publication date, electronic or print). OpenAlex exposes publication year, while PubMed uses its publication-date rules. The combined result list is sorted locally by publication year, so this is not a guaranteed day-level chronological comparison across all databases.
 

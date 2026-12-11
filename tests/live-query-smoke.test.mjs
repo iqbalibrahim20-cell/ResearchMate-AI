@@ -160,8 +160,8 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t =>
   assert.match(String(data.hitCount ?? ""), /^\d+$/);
 });
 
-test("DOAJ accepts the generated title/keyword Boolean query", async t => {
-  const query = buildSearchQuery(SEARCH, "doaj");
+test("DOAJ accepts the generated title/keyword Boolean query with publication-year range", async t => {
+  const query = "(" + buildSearchQuery(SEARCH, "doaj") + ") AND bibjson.year:[2020 TO 2022]";
   const url = new URL("https://doaj.org/api/search/articles/" + encodeURIComponent(query));
   url.searchParams.set("page", "1");
   url.searchParams.set("pageSize", "1");
