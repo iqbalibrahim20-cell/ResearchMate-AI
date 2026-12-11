@@ -14,6 +14,9 @@ function normalizeText(value) {
     .toLowerCase()
     .replace(/[‐‑‒–—]/g, " ")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    // Normalize a frequent clinical spelling variant consistently on both
+    // query and record text (pre-eclampsia / preeclampsia).
+    .replace(/\bpre\s+eclampsia\b/g, "preeclampsia")
     .replace(/\s+/g, " ")
     .trim();
 }
