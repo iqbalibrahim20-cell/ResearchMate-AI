@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { buildSearchQuery } from "../research-query-engine.mjs";
+import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
 
 const SEARCH = "anemia NOT malaria AND (nutrition OR metabolic)";
 const TIMEOUT_MS = 30_000;
@@ -161,7 +162,13 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t =>
 });
 
 test("DOAJ accepts the generated title/keyword Boolean query with publication-year range", async t => {
-  const query = "(" + buildSearchQuery(SEARCH, "doaj") + ") AND bibjson.year:[2020 TO 2022]";
+  const query = buildDOAJArticleQuery(SEARCH, {
+    yearFrom: 2020,
+    yearTo: 2022,
+    minYear: 2010,
+    currentYear: new Date().getUTCFullYear(),
+    exact: false
+  });
   const url = new URL("https://doaj.org/api/search/articles/" + encodeURIComponent(query));
   url.searchParams.set("page", "1");
   url.searchParams.set("pageSize", "1");
