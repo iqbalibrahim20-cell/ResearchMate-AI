@@ -956,6 +956,8 @@ test("combined results use only first_page_records and never provider-paginated 
   assert.match(runnerSource, /combined_first_page_only: true/);
   assert.match(runnerSource, /schema_version: "1\.9\.0"/);
   assert.match(runnerSource, /score_breakdown_persisted: true/);
+  assert.match(runnerSource, /score_inputs_persisted: true/);
+  assert.match(runnerSource, /score_input_fields/);
   assert.match(runnerSource, /normalized_rrf_score/);
   assert.match(runnerSource, /hybrid_score/);
   assert.match(runnerSource, /max_concurrent_requests_per_provider: 1/);
