@@ -8,10 +8,10 @@ const SEARCH = "anemia NOT malaria AND (nutrition OR metabolic)";
 const TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 3;
 
-class UpstreamBudgetUnavailableError extends Error {
-  constructor(provider, detail) {
-    super(provider + " smoke test skipped: upstream keyless daily budget is exhausted. " + detail);
-    this.name = "UpstreamBudgetUnavailableError";
+class UpstreamUnavailableError extends Error {
+  constructor(provider, detail, reason = "upstream service is unavailable") {
+    super(provider + " smoke test skipped: " + reason + ". " + detail);
+    this.name = "UpstreamUnavailableError";
   }
 }
 
@@ -47,14 +47,18 @@ async function fetchJSON(url, label) {
       const message = label + " rejected the generated query (HTTP " +
         response.status + "): " + text.slice(0, 500);
 
-      // OpenAlex explicitly documents exhaustion of the shared keyless daily
-      // budget in its 429 body. Retrying cannot restore that quota; report the
-      // live provider check as skipped/indeterminate, not passed or a query bug.
+      // Provider quota exhaustion and upstream 5xx responses are availability
+      // failures, not evidence that the generated query is invalid. Preserve
+      // the distinction by marking those checks skipped/indeterminate.
       if (
         response.status === 429 &&
         /daily budget|budget.*used up|used up.*budget/i.test(text)
       ) {
-        throw new UpstreamBudgetUnavailableError(label, message);
+        throw new UpstreamUnavailableError(
+          label,
+          message,
+          "provider daily request budget is exhausted"
+        );
       }
 
       if (
@@ -77,6 +81,16 @@ async function fetchJSON(url, label) {
           (attempt + 1) + "/" + MAX_ATTEMPTS + ").");
         await new Promise(resolve => setTimeout(resolve, retryDelayMs));
         continue;
+      }
+
+      if (response.status === 429 || response.status >= 500) {
+        throw new UpstreamUnavailableError(
+          label,
+          message,
+          response.status === 429
+            ? "provider rate limit or quota prevented validation"
+            : "provider returned a server-side error and could not validate the query"
+        );
       }
 
       assert.fail(message);
@@ -106,7 +120,7 @@ test("PubMed accepts the generated Boolean and MeSH query", async t => {
   try {
     data = await fetchJSON(url, "PubMed");
   } catch (error) {
-    if (error instanceof UpstreamBudgetUnavailableError) {
+    if (error instanceof UpstreamUnavailableError) {
       t.skip(error.message);
       return;
     }
@@ -128,7 +142,7 @@ test("OpenAlex accepts the generated scoped Boolean query", async t => {
   try {
     data = await fetchJSON(url, "OpenAlex");
   } catch (error) {
-    if (error instanceof UpstreamBudgetUnavailableError) {
+    if (error instanceof UpstreamUnavailableError) {
       t.skip(error.message);
       return;
     }
@@ -164,7 +178,7 @@ test("Europe PMC accepts the generated TITLE/ABSTRACT Boolean query", async t =>
   try {
     data = await fetchJSON(url, "Europe PMC with first-publication-date sort");
   } catch (error) {
-    if (error instanceof UpstreamBudgetUnavailableError) {
+    if (error instanceof UpstreamUnavailableError) {
       t.skip(error.message);
       return;
     }
@@ -193,7 +207,7 @@ test("DOAJ accepts the generated title/keyword Boolean query with publication-ye
   try {
     data = await fetchJSON(url, "DOAJ");
   } catch (error) {
-    if (error instanceof UpstreamBudgetUnavailableError) {
+    if (error instanceof UpstreamUnavailableError) {
       t.skip(error.message);
       return;
     }
