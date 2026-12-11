@@ -813,7 +813,7 @@ test("combined results use only first_page_records and never provider-paginated 
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
   assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
   assert.match(runnerSource, /combined_first_page_only: true/);
-  assert.match(runnerSource, /schema_version: "1\\.7\\.0"/);
+  assert.match(runnerSource, /schema_version: "1\.7\.0"/);
 });
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
