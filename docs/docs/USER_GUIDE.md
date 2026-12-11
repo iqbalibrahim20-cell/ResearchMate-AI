@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Application build documented:** `2026.12.09-r13` (GitHub Pages UI; Cloudflare Worker version `#51` remains unchanged)
+**Application build documented:** `2026.12.10-r15` (GitHub Pages UI; Cloudflare Worker production version `#52`, checked 11 December 2026)
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
@@ -34,7 +34,7 @@ Use this to look up journal metadata by journal name or ISSN. This mode uses:
 - Crossref journal metadata
 - DOAJ journal directory metadata
 
-Journal search is distinct from article search. Crossref is an auxiliary metadata service in this application, not a fifth article-search source.
+Journal search is distinct from article search. Crossref is an auxiliary metadata service in this application, not a fifth article-search source. Cross-source journal deduplication uses any shared normalized print/electronic ISSN. When one record lacks an ISSN, title and publisher are used as conservative fallback evidence; records with different known ISSNs are kept separate.
 
 ## 3. Build a useful search query
 
