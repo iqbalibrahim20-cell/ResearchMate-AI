@@ -3250,12 +3250,47 @@ async function load(isNew) {
   }
 }
 
-function journalKey(j){
-  const issn=(j.issns||[]).map(x=>String(x).toUpperCase().replace(/[^0-9X]/g,"")).sort()[0];
-  return issn?"issn:"+issn:"title:"+normalizeTitle(j.title);
+function normalizeJournalISSN(value){
+  return String(value||"").toUpperCase().replace(/[^0-9X]/g,"");
+}
+function journalISSNSet(journal){
+  return new Set((journal.issns||[]).map(normalizeJournalISSN).filter(Boolean));
+}
+function findJournalMatch(journals,candidate){
+  const candidateISSNs=journalISSNSet(candidate);
+  const candidateTitle=normalizeTitle(candidate.title||"");
+  const candidatePublisher=normalizeTitle(candidate.publisher||"");
+
+  for(const existing of journals){
+    const existingISSNs=journalISSNSet(existing);
+
+    // If both records have ISSNs, merge only when at least one print/electronic
+    // ISSN overlaps. A shared title must not override conflicting known ISSNs.
+    if(candidateISSNs.size&&existingISSNs.size){
+      if([...candidateISSNs].some(issn=>existingISSNs.has(issn)))return existing;
+      continue;
+    }
+
+    if(!candidateTitle||candidateTitle!==normalizeTitle(existing.title||""))continue;
+
+    // Title fallback remains acceptable when both records have no ISSN.
+    if(!candidateISSNs.size&&!existingISSNs.size)return existing;
+
+    // If exactly one record has an ISSN, require an agreeing publisher as
+    // additional evidence before merging records on title alone.
+    const existingPublisher=normalizeTitle(existing.publisher||"");
+    if(candidatePublisher&&existingPublisher&&candidatePublisher===existingPublisher)return existing;
+  }
+  return null;
 }
 function mergeJournal(a,b){
-  a.sources=[...new Set([...(a.sources||[]),...(b.sources||[])])];a.issns=[...new Set([...(a.issns||[]),...(b.issns||[])])];
+  a.sources=[...new Set([...(a.sources||[]),...(b.sources||[])])];
+  const issns=[],seenISSNs=new Set();
+  for(const value of [...(a.issns||[]),...(b.issns||[])]){
+    const key=normalizeJournalISSN(value)||String(value||"").trim();
+    if(key&&!seenISSNs.has(key)){seenISSNs.add(key);issns.push(value);}
+  }
+  a.issns=issns;
   for(const k of ["publisher","homepage","doajUrl","crossrefUrl","worksCount"])if(!a[k]&&b[k])a[k]=b[k];
 }
 function mapCrossrefJournal(x){
@@ -3296,12 +3331,17 @@ async function searchJournals(){
   requestId++;const id=requestId;state=null;journalResults=[];resultsBox.replaceChildren();pageNumbers.replaceChildren();filterNotice.replaceChildren();moreButton.classList.add("hidden");searchButton.disabled=true;statusBox.textContent="Mencari metadata jurnal di Crossref dan DOAJ...";
   const cu="https://api.crossref.org/journals?query="+encodeURIComponent(q)+"&rows=10",du="https://doaj.org/api/search/journals/"+encodeURIComponent(q)+"?page=1&pageSize=10";
   const [cr,dr]=await Promise.allSettled([fetchJSON(cu,REQUEST_TIMEOUT_MS,"Crossref Journals"),fetchJSON(du,REQUEST_TIMEOUT_MS,"DOAJ Journals")]);
-  if(id!==requestId)return;const m=new Map(),errors=[];
-  if(cr.status==="fulfilled")(cr.value?.message?.items||[]).forEach(x=>{const j=mapCrossrefJournal(x),k=journalKey(j);if(!m.has(k))m.set(k,j);else mergeJournal(m.get(k),j);});
+  if(id!==requestId)return;const journals=[],errors=[];
+  const addJournal=candidate=>{
+    const existing=findJournalMatch(journals,candidate);
+    if(!existing)journals.push(candidate);
+    else mergeJournal(existing,candidate);
+  };
+  if(cr.status==="fulfilled")(cr.value?.message?.items||[]).forEach(x=>addJournal(mapCrossrefJournal(x)));
   else errors.push("Crossref: "+String(cr.reason?.message||cr.reason));
-  if(dr.status==="fulfilled")(dr.value?.results||[]).forEach(x=>{const j=mapDOAJJournal(x),k=journalKey(j);if(!m.has(k))m.set(k,j);else mergeJournal(m.get(k),j);});
+  if(dr.status==="fulfilled")(dr.value?.results||[]).forEach(x=>addJournal(mapDOAJJournal(x)));
   else errors.push("DOAJ: "+String(dr.reason?.message||dr.reason));
-  journalResults=[...m.values()].sort((a,b)=>a.title.localeCompare(b.title));renderJournals(journalResults,errors);
+  journalResults=[...journals].sort((a,b)=>a.title.localeCompare(b.title));renderJournals(journalResults,errors);
   statusBox.textContent=journalResults.length?"Menemukan "+journalResults.length+" jurnal dari "+(2-errors.length)+" direktori yang berhasil diakses (maksimal 10 kandidat per direktori; tidak ada pagination).":"Pencarian jurnal selesai, tetapi tidak ditemukan hasil. "+errors.join(" ");searchButton.disabled=false;
 }
 function syncSearchMode(){
