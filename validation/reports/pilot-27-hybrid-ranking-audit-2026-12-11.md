@@ -157,3 +157,18 @@ Tidak boleh mengklaim precision klinis atau akurasi relevansi berdasarkan benchm
 Pilot #27 memberikan bukti awal bahwa hybrid dapat memperbaiki posisi beberapa artikel acuan di PubMed, tetapi belum memberikan bukti untuk mengubah ranking menjadi fitur produksi. Keterbatasan Europe PMC, metadata PubMed, Worker branch yang belum di-deploy, dan reference set yang belum diadjudikasi masih menjadi blocker.
 
 **Status final pada 11 Desember 2026: eksperimen menjanjikan secara terbatas; kualitas All-source belum tervalidasi; PR #61 tetap draft; production Pages dan Worker tidak berubah.**
+
+
+## 10. Follow-up engineering validation — 11 December 2026
+
+The audit findings above refer to pilot #27 itself (artifact schema 1.8.0). The following checks validate subsequent code corrections on PR #61; they must not be confused with a completed new retrieval benchmark.
+
+- Current PR head at this follow-up: `4e34822e1bb4bd8f72310d3683df3680ced281c9`.
+- Regression suite: **215/215 passed**, run [48710909235](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48710909235).
+- Browser E2E: **passed**, run [48710909209](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48710909209).
+- Live provider smoke: workflow **success**, with PubMed, OpenAlex, and DOAJ passed; Europe PMC was **skipped/indeterminate** after three HTTP 503 responses. The smoke test now treats provider 429/5xx availability failures as skipped, not as a query rejection and not as a pass. Run [48710909427](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48710909427).
+- The retrieval runner now persists the lexical inputs that were actually scored (title, title variants, abstract, keywords) along with each numeric score component. This makes the scoring calculation reconstructible from a completed schema 1.9.0 artifact. Tests cover both single-provider and deduplicated combined serialization.
+- The replacement pilot, run [#63](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/48710909127), was still running when this addendum was written; no artifact had yet been uploaded. Its final score breakdown therefore remains unverified.
+- The replacement pilot continues to use the **production Worker**. It can validate the runner and available production behavior, but it cannot validate the branch's Worker changes or new OpenAlex metadata fields. A Worker preview test is still required.
+
+The live smoke workflow being successful with one skipped provider does not mean that all four providers were validated. Europe PMC availability and All-source retrieval remain unresolved. PR #61 remains a draft and nothing has been merged or deployed to production.
