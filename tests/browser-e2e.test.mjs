@@ -13,7 +13,8 @@ const ALLOWED_FILES = new Set([
   "research-query-engine.mjs",
   "search-coverage.mjs",
   "retrieval-sort.mjs",
-  "retrieval-query.mjs"
+  "retrieval-query.mjs",
+  "article-relevance.mjs"
 ]);
 const WORKER_PATTERN = "https://researchmate-api.baliemmm.workers.dev/**";
 const EUROPE_PMC_PATTERN = "https://www.ebi.ac.uk/europepmc/**";
