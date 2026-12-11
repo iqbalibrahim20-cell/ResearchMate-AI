@@ -313,6 +313,10 @@ File [CSV adjudikasi gabungan 75 kandidat](reference-candidate-adjudication-all-
 Catatan: kolom provider pada CSV gabungan mempertahankan data yang ada di lembar batch saat nominasi. Snapshot audit provider yang lebih baru dibaca dari laporan audit bertanggal, bukan dengan mengubah keputusan adjudikasi atau file active reference set.
 
 
+## Pemisahan regression test dan live-provider smoke
+
+Workflow **ResearchMate audit regression tests** menjalankan tes lokal yang deterministik pada setiap pull request. Live-provider query smoke dipisahkan ke workflow `live-provider-query-smoke.yml`, yang terpicu saat `index.html`, `research-query-engine.mjs`, `retrieval-query.mjs`, `worker.js`, atau tes smoke berubah; workflow tersebut juga dapat dijalankan manual. Pemisahan ini membuat kegagalan upstream seperti Europe PMC HTTP 503 terlihat pada pemeriksaan provider tersendiri, bukan sebagai kegagalan unit regression yang tidak berkaitan. Smoke tetap wajib diperiksa ketika perubahan query/provider masuk, tetapi outage sementara harus dilaporkan sebagai status provider.
+
 ## Menggabungkan hasil reviewer secara aman
 
 Setelah **kedua reviewer selesai secara independen**, gunakan `validation/merge-reviewer-packets.mjs` untuk membuat salinan gabungan baru. Contoh dari root repository:
