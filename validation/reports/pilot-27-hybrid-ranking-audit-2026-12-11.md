@@ -394,7 +394,7 @@ These changes address a scoring failure mode but are **not yet CI-validated**. T
 
 ### 14.3 Current repository status
 
-- Latest PR HEAD: `a49220487e3d09234a191f306de331618ddee32a`.
+- Latest PR HEAD: `bce1600b801b3c0d10a5bd025b466c35695aa607` (documentation-only follow-up after the marker-scoring code/tests).
 - PR #61 remains **OPEN / DRAFT**, not merged.
 - User-configured workflow gates require the `ready_for_review` PR event and a non-Draft PR before audit tests, browser E2E, live provider smoke, and retrieval pilot jobs execute. Runs on the current Draft HEAD were intentionally skipped.
 - Latest fully completed validation before the marker change: HEAD `fde96d3d77f0613595bc106890fbb178bee7db3d`, regression 226/226, provider smoke 4/4, Browser E2E 8/8. Preview EFetch live validation was skipped because the isolated hostname was unavailable.
