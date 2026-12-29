@@ -139,6 +139,43 @@ jobs:
         if: steps.preview.outputs.available == 'true'
         run: node validation/run-known-item-retrieval.mjs
 
+      - name: Verify PubMed Preview benchmark contains only completed rows
+        if: steps.preview.outputs.available == 'true'
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+
+          const report = JSON.parse(await readFile(
+            "validation/reports/pubmed-efetch-preview-pilot-latest.json",
+            "utf8"
+          ));
+          const rows = Array.isArray(report.results) ? report.results : [];
+          const incomplete = rows.filter(row => row.status !== "completed");
+          if (
+            report.sources?.length !== 1 ||
+            report.sources[0] !== "pubmed" ||
+            rows.length !== 20 ||
+            incomplete.length > 0
+          ) {
+            throw new Error("PubMed Preview benchmark is not complete: " + JSON.stringify({
+              sources: report.sources,
+              rows: rows.length,
+              incomplete: incomplete.map(row => ({
+                case_id: row.case_id,
+                query_type: row.query_type,
+                sort_mode: row.sort_mode,
+                status: row.status,
+                error: row.error
+              }))
+            }));
+          }
+          console.log("PubMed Preview benchmark is complete: 20/20 rows.");
+          NODE
+
+      - name: Record that the PubMed Preview benchmark was skipped
+        if: steps.preview.outputs.available == 'false'
+        run: echo "Preview is not provisioned. No EFetch benchmark was run; do not cite this job as Preview validation."
+
       - name: Upload isolated PubMed Preview results
         if: always() && steps.preview.outputs.available == 'true'
         uses: actions/upload-artifact@v4
