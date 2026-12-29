@@ -65,14 +65,42 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run first-page retrieval benchmark against selected providers
+      - name: Run first-page retrieval benchmark against all selected providers on production baseline
         run: node validation/run-known-item-retrieval.mjs
 
-      - name: Upload retrieval results
+      - name: Upload production baseline retrieval results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: known-item-first-page-retrieval-pilot
+          name: known-item-first-page-retrieval-production-baseline
           path: validation/known-item-retrieval-results-latest.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  pubmed-preview-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RESEARCHMATE_WORKER_URL: https://pr-61-pubmed-efetch-20261230-researchmate-api.baliemmm.workers.dev
+      RESEARCHMATE_SOURCES: pubmed
+      RESEARCHMATE_REPORT_PATH: validation/reports/pubmed-efetch-preview-pilot-latest.json
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run PubMed-only first-page benchmark against isolated PR Preview
+        run: node validation/run-known-item-retrieval.mjs
+
+      - name: Upload isolated PubMed Preview results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubmed-efetch-preview-retrieval-pilot
+          path: validation/reports/pubmed-efetch-preview-pilot-latest.json
           if-no-files-found: warn
           retention-days: 30

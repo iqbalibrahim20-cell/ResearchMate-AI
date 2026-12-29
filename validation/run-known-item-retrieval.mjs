@@ -10,9 +10,20 @@ import { extractArticleSearchMetadata } from "../article-metadata.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
 const BENCHMARK_PATH = path.join(ROOT, "validation", "clinical-query-benchmark-v1.json");
-const REPORT_PATH = path.join(ROOT, "validation", "known-item-retrieval-results-latest.json");
+const REPORT_PATH = process.env.RESEARCHMATE_REPORT_PATH
+  ? path.resolve(ROOT, process.env.RESEARCHMATE_REPORT_PATH)
+  : path.join(ROOT, "validation", "known-item-retrieval-results-latest.json");
 
-const SOURCES = ["openalex", "pubmed", "europepmc", "doaj"];
+const ALL_SOURCES = ["openalex", "pubmed", "europepmc", "doaj"];
+const requestedSources = String(process.env.RESEARCHMATE_SOURCES || "")
+  .split(",")
+  .map(source => source.trim().toLowerCase())
+  .filter(Boolean);
+const SOURCES = requestedSources.length ? [...new Set(requestedSources)] : ALL_SOURCES;
+const invalidSources = SOURCES.filter(source => !ALL_SOURCES.includes(source));
+if (!SOURCES.length || invalidSources.length || SOURCES.length !== (requestedSources.length || ALL_SOURCES.length)) {
+  throw new Error("RESEARCHMATE_SOURCES must be a unique comma-separated subset of: " + ALL_SOURCES.join(", "));
+}
 const QUERY_TYPES = ["broad", "focused"];
 const SORT_MODES = ["year-desc", "relevance"];
 const PAGE_SIZE = 20;
@@ -21,6 +32,13 @@ const MIN_YEAR = 2010;
 const CURRENT_YEAR = new Date().getUTCFullYear();
 const DEFAULT_WORKER_URL = "https://researchmate-api.baliemmm.workers.dev/";
 const WORKER_URL = process.env.RESEARCHMATE_WORKER_URL || DEFAULT_WORKER_URL;
+const IS_PRODUCTION_WORKER = (() => {
+  try {
+    return new URL(WORKER_URL).hostname.toLowerCase() === "researchmate-api.baliemmm.workers.dev";
+  } catch {
+    return false;
+  }
+})();
 const TIMEOUT_MS = 35_000;
 const MAX_ATTEMPTS = 3;
 const USER_AGENT = "ResearchMate-known-item-retrieval-validation/1.0 (https://github.com/iqbalibrahim20-cell/ResearchMate-AI)";
@@ -871,6 +889,7 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
   let page = 0;
   let duplicateCount = 0;
   let firstPageRecords = [];
+  let firstPageMetadataEnrichment = null;
   let firstPageYearCandidateCount = 0;
   let firstPageHasMore = false;
   let paginationError = "";
@@ -902,6 +921,7 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
     }));
     const visible = filterFutureYearRecords(rankedRaw, source, CURRENT_YEAR);
     if (page === 0) {
+      firstPageMetadataEnrichment = payload.meta?.metadata_enrichment || null;
       firstPageRecords = visible;
       firstPageYearCandidateCount = deduplicateSourceRecords(
         visible.filter(record => frontendVisibleYear(record, source) > 0),
@@ -922,6 +942,7 @@ async function fetchWorkerSource(source, rawQuery, sortMode = "year-desc") {
   }
   return {
     records: records.slice(0, PAGE_SIZE),
+    metadata_enrichment: firstPageMetadataEnrichment,
     first_page_records: firstPageRecords,
     first_page_year_candidate_count: firstPageYearCandidateCount,
     first_page_has_more: firstPageHasMore,
@@ -1312,6 +1333,26 @@ function matchResults(references, records, source) {
   return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
 }
 
+function summarizeMetadataCoverage(records, source) {
+  const coverage = {
+    candidate_count: records.length,
+    records_with_abstract: 0,
+    records_with_keywords: 0,
+    records_with_abstract_or_keywords: 0,
+    keyword_values: 0
+  };
+  for (const record of records) {
+    const metadata = extractArticleSearchMetadata(recordArticleObject(record, source));
+    const hasAbstract = Boolean(metadata.abstract.trim());
+    const hasKeywords = metadata.keywords.length > 0;
+    if (hasAbstract) coverage.records_with_abstract++;
+    if (hasKeywords) coverage.records_with_keywords++;
+    if (hasAbstract || hasKeywords) coverage.records_with_abstract_or_keywords++;
+    coverage.keyword_values += metadata.keywords.length;
+  }
+  return coverage;
+}
+
 export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryType, sortMode, query, fetchResult, error) {
   const caseReferences = referenceSet.articles.filter(item => item.case_id === benchmarkCase.id);
   const eligible = eligiblePositiveReferences(referenceSet, benchmarkCase.id, source);
@@ -1347,6 +1388,8 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
       pages_fetched: null,
       pagination_cap_reached: false,
       result_count_first_page: null,
+      metadata_enrichment: null,
+      first_page_metadata_coverage: null,
       provider_total: null
     };
   }
@@ -1392,6 +1435,11 @@ export function summarizeQueryResult(referenceSet, benchmarkCase, source, queryT
     boundary_probe_retrieved_ids: boundaryMatches.matched_reference_ids,
     identity_conflicts: positiveMatches.identity_conflicts,
     candidate_identifier_coverage: candidateIdentifierCoverage(records, source),
+    metadata_enrichment: fetchResult.metadata_enrichment || null,
+    first_page_metadata_coverage: summarizeMetadataCoverage(
+      fetchResult.first_page_records || records,
+      source
+    ),
     unique_candidate_count: fetchResult.unique_candidate_count ?? records.length,
     duplicate_records_filtered: fetchResult.duplicate_records_filtered ?? null,
     below_min_year_records_filtered: fetchResult.below_min_year_records_filtered ?? null,
@@ -1730,7 +1778,9 @@ function toMarkdown(report) {
     "",
     "- Overall report status: **" + execution.status.toUpperCase() + "**",
     "- Provider queries: " + execution.provider_completed + "/" + execution.provider_total + " completed; " + execution.provider_errors + " errors; " + execution.provider_incomplete + " incomplete.",
-    "- Combined All-source rows: " + execution.combined_completed + "/" + execution.combined_total + " completed; " + execution.combined_errors + " errors; " + execution.combined_incomplete + " incomplete.",
+    "- Combined All-source rows: " + (SOURCES.length > 1
+      ? execution.combined_completed + "/" + execution.combined_total + " completed; " + execution.combined_errors + " errors; " + execution.combined_incomplete + " incomplete."
+      : "not run (selected-provider diagnostic mode)."),
     "- A successful GitHub Actions job means the benchmark runner completed and saved its artifact. It does not mean every provider query completed or every reference was retrieved.",
     "",
     "Reference set: " + report.reference_set_id,
@@ -1759,11 +1809,15 @@ function toMarkdown(report) {
   lines.push("", "For DOAJ, the selected year interval is applied upstream by the same shared query builder used in the frontend, then checked locally as a second guard. The year-filter counters describe residual returned candidates excluded by local validation; they are not a count of every record excluded by the upstream range. Non-DOAJ sources apply their year constraints upstream.", "");
   lines.push("A reference is counted as retrieved only when PMID or DOI matches without contradictory identifiers, including multiple conflicting values inside a single provider record. Identity conflicts are reported separately. Boundary probes are reported separately and never increase the positive retrieval score.", "");
   lines.push("", "## Combined All-source results", "");
-  lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
-  lines.push("| Case | Sort | Query | Eligible | Assessable | Retrieved | Unresolved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |");
-  lines.push("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
-  for (const row of report.combined_results || []) {
-    lines.push("| " + row.case_id + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "not scored") + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.unresolved_positive_reference_count || 0) + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + row.cross_provider_duplicates_filtered + " | " + row.unique_candidate_count_after_cross_provider_deduplication + " | " + row.status + " |");
+  if (SOURCES.length < 2) {
+    lines.push("Not run: this artifact uses selected-provider diagnostic mode (" + SOURCES.join(", ") + "). It must not be interpreted as an All-source result.", "");
+  } else {
+    lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
+    lines.push("| Case | Sort | Query | Eligible | Assessable | Retrieved | Unresolved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |", "");
+    lines.push("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
+    for (const row of report.combined_results || []) {
+      lines.push("| " + row.case_id + " | " + row.sort_mode + " | " + row.query_type + " | " + row.eligible_positive_reference_count + " | " + (row.assessable_positive_reference_count ?? "not scored") + " | " + (row.retrieved_positive_reference_count ?? "not scored") + " | " + (row.unresolved_positive_reference_count || 0) + " | " + (row.retrieval_rate_first_page === null ? "not scored" : (row.retrieval_rate_first_page * 100).toFixed(1) + "%") + " | " + row.cross_provider_duplicates_filtered + " | " + row.unique_candidate_count_after_cross_provider_deduplication + " | " + row.status + " |");
+    }
   }
   return lines.join("\n");
 }
@@ -1829,29 +1883,31 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
   }
 
   const combinedResults = [];
-  for (const sortMode of SORT_MODES) {
-    for (const benchmarkCase of selectedCases) {
-      for (const queryType of QUERY_TYPES) {
-        const query = benchmarkCase[queryType + "_query"];
-        if (!query) continue;
-        const providerRows = SOURCES.map(source =>
-          providerFetchResults.find(row =>
-            row.case_id === benchmarkCase.id &&
-            row.source === source &&
-            row.query_type === queryType &&
-            row.sort_mode === sortMode
-          )
-        ).filter(Boolean);
-        combinedResults.push(
-          summarizeCombinedQueryResult(
-            referenceSet,
-            benchmarkCase,
-            queryType,
-            sortMode,
-            query,
-            providerRows
-          )
-        );
+  if (SOURCES.length > 1) {
+    for (const sortMode of SORT_MODES) {
+      for (const benchmarkCase of selectedCases) {
+        for (const queryType of QUERY_TYPES) {
+          const query = benchmarkCase[queryType + "_query"];
+          if (!query) continue;
+          const providerRows = SOURCES.map(source =>
+            providerFetchResults.find(row =>
+              row.case_id === benchmarkCase.id &&
+              row.source === source &&
+              row.query_type === queryType &&
+              row.sort_mode === sortMode
+            )
+          ).filter(Boolean);
+          combinedResults.push(
+            summarizeCombinedQueryResult(
+              referenceSet,
+              benchmarkCase,
+              queryType,
+              sortMode,
+              query,
+              providerRows
+            )
+          );
+        }
       }
     }
   }
@@ -1864,12 +1920,14 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
     benchmark_id: benchmark.benchmark_id,
     benchmark_version: benchmark.version,
     worker_endpoint: WORKER_URL,
-    worker_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
-      ? "This run calls the configured production Cloudflare Worker endpoint. It records live retrieval behavior but does not execute a worker.js change from the current pull-request branch; validate proposed Worker code with Worker-specific tests or a preview deployment."
-      : "This run calls a non-production or preview Worker endpoint supplied through RESEARCHMATE_WORKER_URL. Confirm that endpoint maps to the exact Worker revision under test.",
-    openalex_metadata_validation_scope: WORKER_URL.includes("researchmate-api.baliemmm.workers.dev")
-      ? "The production Worker endpoint is used for OpenAlex retrieval. The new abstract_inverted_index and keywords fields added to this pull-request branch's Worker select list are not included until that Worker change is deployed to a preview or production environment; this pilot therefore does not validate the new OpenAlex metadata payload."
-      : "The configured non-production or preview Worker endpoint is used. Confirm that its deployed revision includes abstract_inverted_index and keywords in the OpenAlex select list before interpreting abstract-based OpenAlex ranking.",
+    worker_validation_scope: IS_PRODUCTION_WORKER
+      ? "This run calls the exact production Cloudflare Worker host. It records live retrieval behavior but does not execute a worker.js change from the current pull-request branch."
+      : "This run calls a non-production or Preview Worker host supplied through RESEARCHMATE_WORKER_URL. Confirm that the endpoint maps to the exact Worker revision under test.",
+    openalex_metadata_validation_scope: !SOURCES.includes("openalex")
+      ? "Not assessed: this is a selected-provider diagnostic run without OpenAlex."
+      : IS_PRODUCTION_WORKER
+        ? "The exact production Worker host is used for OpenAlex retrieval. Branch-only abstract_inverted_index and keywords selection is not active until that Worker change is deployed to a Preview or production environment."
+        : "A non-production or Preview Worker host is used. Confirm that its deployed revision includes abstract_inverted_index and keywords in the OpenAlex select list before interpreting abstract-based ranking.",
     query_types: QUERY_TYPES,
     sort_modes: SORT_MODES,
     provider_execution: {
@@ -1879,7 +1937,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       policy: "The four provider lanes run concurrently, but requests within each provider lane remain sequential and retain source-specific pacing."
     },
     sources: SOURCES,
-    combined_source: "all",
+    combined_source: SOURCES.length > 1 ? "all" : null,
     frontend_request_model: {
       year_from: MIN_YEAR,
       year_to: CURRENT_YEAR,
@@ -1893,9 +1951,13 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       open_access_only: false,
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
-      source_selection_mode: "Provider-specific results are tested separately and the All-source mode is tested from the same provider responses, matching the initial source-page fetches of the frontend.",
-      combined_all_mode_tested: true,
-      combined_all_mode_policy: "Combined rows use only the first response page from each provider: 20 raw candidates for OpenAlex, PubMed, and Europe PMC; 20 for DOAJ relevance; and up to 100 for DOAJ year-desc. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored.",
+      source_selection_mode: SOURCES.length > 1
+        ? "Provider-specific results are tested separately and the All-source mode is tested from the same provider responses, matching the initial source-page fetches of the frontend."
+        : "Selected-provider diagnostic mode only; no All-source result is calculated.",
+      combined_all_mode_tested: SOURCES.length > 1,
+      combined_all_mode_policy: SOURCES.length > 1
+        ? "Combined rows use only the first response page from each selected provider. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored."
+        : "Not applicable: this report is a single-provider diagnostic run and does not represent All-source retrieval.",
       deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
       relevance_ranking_policy: "Hybrid score = 0.70 × lexical_query_match + 0.30 × normalized_RRF. Lexical matching uses the shared expanded query concepts and the available title (weight 1.00), keywords (0.90), and abstract (0.72); phrase matches receive a small field-specific bonus. RRF = sum(1 / (60 + provider_rank)) over contributing sources, normalized by the maximum RRF in the candidate pool. The identical scorer, metadata extractor, and weights are used by browser and benchmark. OpenAlex abstract_inverted_index and Europe PMC core abstract/MeSH metadata are included when indexed. This is ranking only: no candidate is removed and the score is not a clinical relevance, study-quality, or risk-of-bias classification.",
       relevance_ranking: {
@@ -1948,7 +2010,7 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       ).length
     },
     summary: aggregateSummary(results),
-    combined_summary: aggregateCombinedSummary(combinedResults),
+    combined_summary: SOURCES.length > 1 ? aggregateCombinedSummary(combinedResults) : null,
     results,
     combined_results: combinedResults
   };
