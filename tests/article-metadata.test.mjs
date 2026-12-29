@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 
 import {
   extractArticleSearchMetadata,
-  reconstructOpenAlexAbstract
+  reconstructOpenAlexAbstract,
+  selectPreferredPublicationDate
 } from "../article-metadata.mjs";
 import worker, { parsePubMedMedlineRecords } from "../worker.js";
 
@@ -262,4 +263,50 @@ test("PubMed chronological sorting skips EFetch because relevance metadata is no
     assert.ok(calls.some(url => url.pathname.endsWith("/esummary.fcgi")));
     assert.equal(calls.some(url => url.pathname.endsWith("/efetch.fcgi")), false);
   }
+});
+
+
+test("PubMed prefers first electronic publication date over a later print issue date", () => {
+  assert.equal(
+    selectPreferredPublicationDate({
+      epubdate: "2025 Sep 10",
+      pubdate: "2027 Jan"
+    }, "pubmed"),
+    "2025 Sep 10"
+  );
+});
+
+test("PubMed falls back to its conventional publication date when epubdate is absent", () => {
+  assert.equal(
+    selectPreferredPublicationDate({ pubdate: "2024 Dec" }, "pubmed"),
+    "2024 Dec"
+  );
+  assert.equal(selectPreferredPublicationDate({}, "pubmed"), "");
+});
+
+test("non-PubMed publication-date precedence remains unchanged", () => {
+  assert.equal(
+    selectPreferredPublicationDate({
+      epubdate: "2025 Sep 10",
+      publication_year: 2024,
+      pubdate: "2023 Dec"
+    }, "openalex"),
+    "2024"
+  );
+});
+
+test("frontend maps article years using the shared publication-date selector", () => {
+  const frontendSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(
+    frontendSource,
+    /import \{ extractArticleSearchMetadata, selectPreferredPublicationDate \} from "\.\/article-metadata\.mjs";/
+  );
+  assert.match(
+    frontendSource,
+    /const publicationDate = selectPreferredPublicationDate\(a, source\);/
+  );
+  assert.match(
+    frontendSource,
+    /year:publicationDate\|\|"Tahun tidak tersedia"/
+  );
 });
