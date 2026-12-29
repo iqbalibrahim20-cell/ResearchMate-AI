@@ -532,7 +532,7 @@ import { buildDOAJArticleQuery } from "./retrieval-query.mjs";
 import { buildSearchCoverageStatus } from "./search-coverage.mjs";
 import { resortProviderMergeBuffers } from "./retrieval-sort.mjs";
 import { createArticleRelevanceScorer } from "./article-relevance.mjs";
-import { extractArticleSearchMetadata } from "./article-metadata.mjs";
+import { extractArticleSearchMetadata, selectPreferredPublicationDate } from "./article-metadata.mjs";
 
 "use strict";
 
@@ -1269,6 +1269,7 @@ async function fetchPage(source,item,id){
 function mapArticle(item,source){
   const a=source==="doaj"?(item?.bibjson||{}):(item.article&&typeof item.article==="object"?item.article:item);
   const searchableMetadata = extractArticleSearchMetadata(a);
+  const publicationDate = selectPreferredPublicationDate(a, source);
   let authors="Informasi penulis tidak tersedia";
   if(source==="europepmc"&&a.authorString)authors=a.authorString;
   else if(Array.isArray(a.authors))authors=a.authors.map(x=>typeof x==="string"?x:(x?.name||[x?.given,x?.family].filter(Boolean).join(" "))).filter(Boolean).join(", ")||authors;
@@ -1346,7 +1347,7 @@ function mapArticle(item,source){
   return {
     sources:[source],title:a.title||a.display_name||"Judul tidak tersedia",
     titleVariants:[a.title||a.display_name].filter(Boolean),authors,journal:journal||"Jurnal/sumber tidak tersedia",
-    year:a.year||a.publication_year||a.pubYear||a.pubdate||a.publication_date||"Tahun tidak tersedia",
+    year:publicationDate||"Tahun tidak tersedia",
     doi,pmid,pmcid,openAlexId,
     rawIdentityCandidates: {
       doi: doiCandidates.filter(Boolean),
