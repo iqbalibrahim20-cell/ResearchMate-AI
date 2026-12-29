@@ -109,3 +109,25 @@ export function extractArticleSearchMetadata(article) {
 
   return { abstract: String(abstract || ""), keywords };
 }
+
+
+/**
+ * Choose the publication date used for visible-year filtering and sorting.
+ * PubMed's ESummary pubdate can describe a later print issue even when the
+ * article was first published electronically years earlier. Prefer epubdate
+ * for PubMed so the displayed year agrees with ESearch's publication-date
+ * filter; retain the existing precedence for other providers.
+ */
+export function selectPreferredPublicationDate(article, source) {
+  const fields = source === "pubmed"
+    ? ["epubdate", "year", "publication_year", "pubYear", "pubdate", "publication_date"]
+    : ["year", "publication_year", "pubYear", "pubdate", "publication_date"];
+
+  for (const field of fields) {
+    const value = article?.[field];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  }
+
+  return "";
+}
