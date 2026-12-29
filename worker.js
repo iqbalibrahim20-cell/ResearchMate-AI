@@ -790,6 +790,76 @@ async function searchOpenAlex(params, env) {
   });
 }
 
+/**
+ * Parse PubMed EFetch MEDLINE text into PMID-keyed search metadata.
+ * Repeated MH/OT fields and indented continuation lines are preserved.
+ */
+export function parsePubMedMedlineRecords(content) {
+  const source = String(content || "");
+  if (!source.trim()) return [];
+  const records = [];
+  let fields = {};
+  let currentField = "";
+  const multiValueFields = new Set(["MH", "OT"]);
+
+  function appendValue(key, value) {
+    if (multiValueFields.has(key)) {
+      if (!Array.isArray(fields[key])) fields[key] = [];
+      fields[key].push(value);
+    } else {
+      fields[key] = fields[key]
+        ? String(fields[key]) + " " + value
+        : value;
+    }
+  }
+
+  function finishRecord() {
+    const pmid = String(fields.PMID || "").trim();
+    if (pmid) {
+      const list = value => (Array.isArray(value) ? value : value ? [value] : [])
+        .map(item => String(item || "").replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+      records.push({
+        pmid,
+        abstractText: list(fields.AB).join(" ").trim(),
+        meshHeadings: list(fields.MH),
+        keywords: list(fields.OT)
+      });
+    }
+    fields = {};
+    currentField = "";
+  }
+
+  for (const rawLine of source.replace(/\r\n?/g, "\n").split("\n")) {
+    const line = rawLine.replace(/\s+$/, "");
+    const match = line.match(/^([A-Z][A-Z0-9]{1,3})\s*-\s?(.*)$/);
+    if (match) {
+      const [, field, value] = match;
+      if (field === "PMID" && fields.PMID) finishRecord();
+      currentField = field;
+      appendValue(field, value.trim());
+      continue;
+    }
+    if (!line.trim()) {
+      if (fields.PMID) finishRecord();
+      continue;
+    }
+    if (currentField && /^\s{2,}\S/.test(line)) {
+      const continuation = line.trim();
+      if (multiValueFields.has(currentField)) {
+        const values = fields[currentField];
+        if (Array.isArray(values) && values.length) {
+          values[values.length - 1] += " " + continuation;
+        }
+      } else {
+        fields[currentField] = String(fields[currentField] || "") + " " + continuation;
+      }
+    }
+  }
+  if (fields.PMID) finishRecord();
+  return records;
+}
+
 /* =========================
    PUBMED SEARCH
 ========================= */
@@ -908,7 +978,7 @@ function getNcbiRetryDelayMs(error, attempt) {
   return Math.min(10000, 1500 * Math.pow(2, attempt));
 }
 
-async function requestNcbiJSON(url, serviceName, env, deadline) {
+async function requestNcbiResponse(url, serviceName, env, deadline) {
   let upstreamURL;
   try {
     upstreamURL = new URL(url);
@@ -917,10 +987,10 @@ async function requestNcbiJSON(url, serviceName, env, deadline) {
     error.status = 400;
     throw error;
   }
-
   const allowedPaths = new Set([
     "/entrez/eutils/esearch.fcgi",
-    "/entrez/eutils/esummary.fcgi"
+    "/entrez/eutils/esummary.fcgi",
+    "/entrez/eutils/efetch.fcgi"
   ]);
   if (
     upstreamURL.protocol !== "https:" ||
@@ -936,26 +1006,22 @@ async function requestNcbiJSON(url, serviceName, env, deadline) {
     error.status = 400;
     throw error;
   }
-
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0) {
     const error = new Error("PubMed request time budget exhausted before entering the global NCBI queue.");
     error.status = 504;
     throw error;
   }
-
   if (!env.NCBI_RATE_LIMITER) {
     const error = new Error("Durable Object binding NCBI_RATE_LIMITER is not configured.");
     error.status = 503;
     throw error;
   }
-
   const id = env.NCBI_RATE_LIMITER.idFromName("researchmate-ncbi-global");
   const stub = env.NCBI_RATE_LIMITER.get(id);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), remainingMs);
   let response;
-
   try {
     response = await stub.fetch(
       "https://ncbi-rate-limiter.internal/request",
@@ -980,8 +1046,33 @@ async function requestNcbiJSON(url, serviceName, env, deadline) {
   } finally {
     clearTimeout(timer);
   }
+  return response;
+}
 
+async function requestNcbiJSON(url, serviceName, env, deadline) {
+  const response = await requestNcbiResponse(url, serviceName, env, deadline);
   return readUpstreamJSON(response, serviceName);
+}
+
+async function requestNcbiText(url, serviceName, env, deadline) {
+  const response = await requestNcbiResponse(url, serviceName, env, deadline);
+  const body = await response.text();
+  const rateLimited = isNcbiRateLimitBody(body);
+  if (!response.ok || rateLimited) {
+    const error = new Error(
+      serviceName + " HTTP " + (rateLimited ? 429 : response.status) +
+      (body ? ": " + body.replace(/\s+/g, " ").trim().slice(0, 250) : "")
+    );
+    error.status = rateLimited ? 429 : response.status;
+    error.retryAfter = response.headers.get("Retry-After") || "";
+    throw error;
+  }
+  if (body.length > 2000000) {
+    const error = new Error(serviceName + " returned a response larger than 2 MB.");
+    error.status = 502;
+    throw error;
+  }
+  return body;
 }
 
 async function requestPubMedESearch(term, segment, retstart, retmax, sortValue, env, deadline) {
@@ -1130,6 +1221,16 @@ async function searchPubMed(params, env) {
   }
   if (cursor.stack.length && !ids.length && steps >= 64) throw new Error("PubMed memerlukan lebih dari 64 pembagian tanggal/PMID untuk satu permintaan. Persempit rentang tahun atau kata kunci.");
   let results = [];
+  let metadataEnrichment = {
+    status: "not_requested",
+    source: "PubMed EFetch MEDLINE",
+    requested_records: 0,
+    matched_records: 0,
+    enriched_records: 0,
+    records_with_abstract: 0,
+    records_with_mesh: 0,
+    records_with_keywords: 0
+  };
   if (ids.length) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new Error("PubMed ESummary exceeded the request time budget.");
@@ -1148,6 +1249,75 @@ async function searchPubMed(params, env) {
       if (!article) return null;
       return { ...article, pmid: id, articleids: article.articleids || [], source: "pubmed" };
     }).filter(Boolean);
+
+    metadataEnrichment = {
+      ...metadataEnrichment,
+      status: "unavailable",
+      requested_records: ids.length,
+      failure_code: "NOT_ATTEMPTED"
+    };
+    try {
+      const efetchUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi");
+      efetchUrl.searchParams.set("db", "pubmed");
+      efetchUrl.searchParams.set("id", ids.join(","));
+      efetchUrl.searchParams.set("rettype", "medline");
+      efetchUrl.searchParams.set("retmode", "text");
+      efetchUrl.searchParams.set("tool", "ResearchMateAI");
+      if (ncbiApiKey) efetchUrl.searchParams.set("api_key", ncbiApiKey);
+      if (env.NCBI_EMAIL) efetchUrl.searchParams.set("email", env.NCBI_EMAIL);
+
+      const medlineText = await requestNcbiText(
+        efetchUrl.toString(),
+        "PubMed EFetch",
+        env,
+        deadline
+      );
+      const medlineRecords = parsePubMedMedlineRecords(medlineText);
+      const metadataByPmid = new Map(medlineRecords.map(record => [record.pmid, record]));
+      let matchedRecords = 0;
+      let recordsWithAbstract = 0;
+      let recordsWithMesh = 0;
+      let recordsWithKeywords = 0;
+      let enrichedRecords = 0;
+
+      results = results.map(article => {
+        const metadata = metadataByPmid.get(String(article.pmid || article.uid || ""));
+        if (!metadata) return article;
+        matchedRecords++;
+        const hasAbstract = Boolean(metadata.abstractText);
+        const hasMesh = metadata.meshHeadings.length > 0;
+        const hasKeywords = metadata.keywords.length > 0;
+        if (hasAbstract) recordsWithAbstract++;
+        if (hasMesh) recordsWithMesh++;
+        if (hasKeywords) recordsWithKeywords++;
+        if (hasAbstract || hasMesh || hasKeywords) enrichedRecords++;
+        return {
+          ...article,
+          abstractText: metadata.abstractText,
+          meshHeadings: metadata.meshHeadings,
+          keywords: metadata.keywords
+        };
+      });
+
+      metadataEnrichment = {
+        status: enrichedRecords === ids.length ? "complete" : "partial",
+        source: "PubMed EFetch MEDLINE",
+        requested_records: ids.length,
+        matched_records: matchedRecords,
+        enriched_records: enrichedRecords,
+        records_with_abstract: recordsWithAbstract,
+        records_with_mesh: recordsWithMesh,
+        records_with_keywords: recordsWithKeywords
+      };
+    } catch (error) {
+      metadataEnrichment = {
+        ...metadataEnrichment,
+        status: "unavailable",
+        failure_code: Number.isInteger(error?.status)
+          ? "HTTP_" + error.status
+          : "UPSTREAM_ERROR"
+      };
+    }
   }
   const nextCursor = cursor.stack.length ? encodePubMedCursor(cursor) : "";
   return jsonResponse({ results, meta: {
@@ -1158,7 +1328,8 @@ async function searchPubMed(params, env) {
     has_more: Boolean(nextCursor),
     partitioned: cursor.partitioned,
     uid_partitioned: cursor.uidPartitioned,
-    partition_strategy: cursor.uidPartitioned ? "publication-date and PMID/UID ranges" : (cursor.partitioned ? "publication-date ranges" : "")
+    partition_strategy: cursor.uidPartitioned ? "publication-date and PMID/UID ranges" : (cursor.partitioned ? "publication-date ranges" : ""),
+    metadata_enrichment: metadataEnrichment
   } });
 }
 const NCBI_DO_MAX_PENDING = 20;
@@ -1266,7 +1437,8 @@ export class NCBIRateLimiter {
 
     const allowedPaths = new Set([
       "/entrez/eutils/esearch.fcgi",
-      "/entrez/eutils/esummary.fcgi"
+      "/entrez/eutils/esummary.fcgi",
+      "/entrez/eutils/efetch.fcgi"
     ]);
     if (
       upstreamURL.protocol !== "https:" ||
@@ -1407,7 +1579,7 @@ export class NCBIRateLimiter {
         response = await fetch(upstreamURL.toString(), {
           method: "GET",
           redirect: "error",
-          headers: { Accept: "application/json" },
+          headers: { Accept: "application/json, text/plain;q=0.9, application/xml;q=0.8" },
           signal: controller.signal
         });
         // Inspect a clone so the original response body remains available to the Worker.

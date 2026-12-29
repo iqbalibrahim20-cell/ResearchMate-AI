@@ -6,6 +6,7 @@ import {
   extractArticleSearchMetadata,
   reconstructOpenAlexAbstract
 } from "../article-metadata.mjs";
+import worker, { parsePubMedMedlineRecords } from "../worker.js";
 
 test("OpenAlex inverted abstracts are reconstructed in position order", () => {
   const result = reconstructOpenAlexAbstract({
@@ -100,4 +101,139 @@ test("OpenAlex Worker selects abstract and keyword fields required by relevance 
     workerSource,
     /select",\s*"[^"]*abstract_inverted_index[^"]*keywords/
   );
+});
+
+
+test("PubMed MEDLINE parser captures abstracts, MeSH headings, and keywords by PMID", () => {
+  const records = parsePubMedMedlineRecords([
+    "PMID- 12345",
+    "TI  - Nutrition therapy in pregnancy",
+    "AB  - First abstract line",
+    "      and its wrapped continuation.",
+    "MH  - Pregnancy",
+    "MH  - Diabetes, Gestational/therapy",
+    "OT  - Medical nutrition therapy",
+    "",
+    "PMID- 67890",
+    "TI  - A second article",
+    "AB  - Second abstract.",
+    "MH  - Humans"
+  ].join("\n"));
+  assert.equal(records.length, 2);
+  assert.deepEqual(records[0], {
+    pmid: "12345",
+    abstractText: "First abstract line and its wrapped continuation.",
+    meshHeadings: ["Pregnancy", "Diabetes, Gestational/therapy"],
+    keywords: ["Medical nutrition therapy"]
+  });
+  assert.equal(records[1].abstractText, "Second abstract.");
+  assert.deepEqual(records[1].meshHeadings, ["Humans"]);
+});
+
+async function runMockedPubMedSearch(efetchResponse) {
+  const originalCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", {
+    configurable: true,
+    writable: true,
+    value: { default: { match: async () => null, put: async () => undefined } }
+  });
+  const calls = [];
+  const summary = {
+    result: {
+      "12345": { uid: "12345", title: "Nutrition therapy in pregnancy", pubdate: "2022 Jan", authors: [] },
+      "67890": { uid: "67890", title: "A second article", pubdate: "2021 Feb", authors: [] }
+    }
+  };
+  const env = {
+    NCBI_API_KEY: "test-key-not-a-real-secret",
+    NCBI_RATE_LIMITER: {
+      idFromName: () => "test-ncbi-global",
+      get: () => ({
+        fetch: async (_internalUrl, init) => {
+          const upstream = new URL(JSON.parse(init.body).url);
+          calls.push(upstream);
+          if (upstream.pathname.endsWith("/esearch.fcgi")) {
+            return new Response(JSON.stringify({
+              esearchresult: { count: "2", idlist: ["12345", "67890"] }
+            }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+          if (upstream.pathname.endsWith("/esummary.fcgi")) {
+            return new Response(JSON.stringify(summary), {
+              status: 200,
+              headers: { "Content-Type": "application/json" }
+            });
+          }
+          if (upstream.pathname.endsWith("/efetch.fcgi")) return efetchResponse();
+          return new Response("unexpected endpoint", { status: 400 });
+        }
+      })
+    }
+  };
+  try {
+    const request = new Request(
+      "https://researchmate-api.baliemmm.workers.dev/?search=gestational%20diabetes&source=pubmed&from-year=2020&to-year=2025&sort=relevance",
+      { headers: { Origin: "https://iqbalibrahim20-cell.github.io" } }
+    );
+    const response = await worker.fetch(request, env);
+    return { response, calls };
+  } finally {
+    if (originalCaches) Object.defineProperty(globalThis, "caches", originalCaches);
+    else delete globalThis.caches;
+  }
+}
+
+test("PubMed Worker enriches ESummary results with EFetch abstract and MeSH metadata", async () => {
+  const { response, calls } = await runMockedPubMedSearch(() => new Response([
+    "PMID- 12345",
+    "AB  - Gestational diabetes management requires medical nutrition therapy.",
+    "MH  - Diabetes, Gestational",
+    "MH  - Pregnancy",
+    "OT  - Medical nutrition therapy",
+    "",
+    "PMID- 67890",
+    "AB  - A separate abstract.",
+    "MH  - Humans"
+  ].join("\n"), { status: 200, headers: { "Content-Type": "text/plain" } }));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.results.length, 2);
+  assert.equal(payload.results[0].abstractText, "Gestational diabetes management requires medical nutrition therapy.");
+  assert.deepEqual(payload.results[0].meshHeadings, ["Diabetes, Gestational", "Pregnancy"]);
+  assert.deepEqual(payload.results[0].keywords, ["Medical nutrition therapy"]);
+  assert.deepEqual(payload.meta.metadata_enrichment, {
+    status: "complete",
+    source: "PubMed EFetch MEDLINE",
+    requested_records: 2,
+    matched_records: 2,
+    enriched_records: 2,
+    records_with_abstract: 2,
+    records_with_mesh: 2,
+    records_with_keywords: 1
+  });
+  const efetch = calls.find(url => url.pathname.endsWith("/efetch.fcgi"));
+  assert.ok(efetch);
+  assert.equal(efetch.searchParams.get("db"), "pubmed");
+  assert.equal(efetch.searchParams.get("rettype"), "medline");
+  assert.equal(efetch.searchParams.get("retmode"), "text");
+  assert.equal(efetch.searchParams.get("id"), "12345,67890");
+  assert.match(efetch.searchParams.get("api_key") || "", /^test-key/);
+});
+
+test("PubMed search remains usable when optional EFetch metadata enrichment is unavailable", async () => {
+  const { response, calls } = await runMockedPubMedSearch(
+    () => new Response("upstream temporarily unavailable", { status: 503 })
+  );
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.results.length, 2);
+  assert.equal(payload.results[0].title, "Nutrition therapy in pregnancy");
+  assert.equal(payload.results[0].abstractText, undefined);
+  assert.equal(payload.meta.metadata_enrichment.status, "unavailable");
+  assert.equal(payload.meta.metadata_enrichment.failure_code, "HTTP_503");
+  assert.ok(calls.some(url => url.pathname.endsWith("/efetch.fcgi")));
+});
+
+test("NCBI Durable Object allowlist includes EFetch in both request validation points", () => {
+  const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
+  assert.equal(workerSource.split('"/entrez/eutils/efetch.fcgi"').length - 1, 2);
 });
