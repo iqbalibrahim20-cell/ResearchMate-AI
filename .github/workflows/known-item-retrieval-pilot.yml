@@ -118,8 +118,13 @@ jobs:
             console.log("Isolated PubMed Preview is provisioned.");
           } else if (
             response.status === 404 &&
-            payload?.error_code === 1042 &&
-            payload?.error_name === "workers_dev_script_not_found"
+            (
+              (
+                payload?.error_code === 1042 &&
+                payload?.error_name === "workers_dev_script_not_found"
+              ) ||
+              /<title>Page not found<\/title>/i.test(body)
+            )
           ) {
             appendFileSync(process.env.GITHUB_OUTPUT, "available=false\n");
             console.log("::notice::Isolated PubMed Preview is intentionally not provisioned; diagnostic benchmark skipped.");
