@@ -1352,6 +1352,8 @@ test("PubMed Preview benchmark waits for production baseline to avoid overlappin
   );
   assert.match(workflowSource, /available=true/);
   assert.match(workflowSource, /available=false/);
+  assert.match(workflowSource, /error_code === 1042/);
+  assert.match(workflowSource, /<title>Page not found/);
   assert.match(
     workflowSource,
     /if: steps\.preview\.outputs\.available == 'true'[\s\S]*?run: sleep 2/
@@ -1360,4 +1362,19 @@ test("PubMed Preview benchmark waits for production baseline to avoid overlappin
     workflowSource,
     /if: always\(\) && steps\.preview\.outputs\.available == 'true'/
   );
+});
+
+
+test("documentation-only pull-request edits do not rerun expensive CI workflows", () => {
+  for (const workflowPath of [
+    "../.github/workflows/researchmate-tests.yml",
+    "../.github/workflows/browser-e2e.yml"
+  ]) {
+    const workflowSource = readFileSync(
+      new URL(workflowPath, import.meta.url),
+      "utf8"
+    );
+    assert.match(workflowSource, /pull_request:[\\s\\S]*?paths-ignore:[\\s\\S]*?\\*\\*\\/\\*\\.md/);
+    assert.match(workflowSource, /workflow_dispatch:/);
+  }
 });
