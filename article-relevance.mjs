@@ -9,6 +9,11 @@ const STOP_WORDS = new Set([
   "versus", "vs", "at", "as", "into", "through"
 ]);
 
+const SHORT_CLINICAL_MARKER_PATTERNS = [
+  /\b(?:vitamin|type|hiv|il|cd|stage|grade|class)\s+[a-z0-9]\b/g,
+  /\b[btnk]\s+(?:cell|cells|lymphocyte|lymphocytes)\b/g
+];
+
 function normalizeText(value) {
   return String(value || "")
     .normalize("NFKC")
@@ -28,6 +33,23 @@ function tokensFor(value) {
       .split(/\s+/)
       .filter(token => token && !STOP_WORDS.has(token) && token.length > 1)
   )];
+}
+
+function shortClinicalMarkerPhrases(normalizedTerm) {
+  const markers = [];
+  for (const pattern of SHORT_CLINICAL_MARKER_PATTERNS) {
+    pattern.lastIndex = 0;
+    markers.push(...[...normalizedTerm.matchAll(pattern)].map(match => match[0]));
+  }
+  return [...new Set(markers)];
+}
+
+function phraseWeight(phrase, fields) {
+  const paddedPhrase = " " + phrase + " ";
+  if ((" " + fields.title + " ").includes(paddedPhrase)) return 1;
+  if ((" " + fields.keywords + " ").includes(paddedPhrase)) return 0.9;
+  if ((" " + fields.abstract + " ").includes(paddedPhrase)) return 0.72;
+  return 0;
 }
 
 function collectFieldText(article) {
@@ -55,10 +77,17 @@ function scoreTerm(node, fields) {
   const normalized = normalizeText(node?.value || "");
   if (!normalized) return 0;
   const tokens = tokensFor(normalized);
-  if (!tokens.length) return 0;
+  const markerPhrases = shortClinicalMarkerPhrases(normalized);
+  if (!tokens.length && !markerPhrases.length) return 0;
 
-  const coverage = tokens.reduce((total, token) =>
-    total + tokenWeight(token, fields), 0) / tokens.length;
+  const tokenScore = tokens.reduce((total, token) =>
+    total + tokenWeight(token, fields), 0);
+  const markerScore = markerPhrases.reduce((total, phrase) =>
+    total + phraseWeight(phrase, fields), 0);
+  const denominator = tokens.length + markerPhrases.length;
+  const coverage = denominator
+    ? (tokenScore + markerScore) / denominator
+    : 0;
 
   let phraseBonus = 0;
   if (normalized.includes(" ")) {
