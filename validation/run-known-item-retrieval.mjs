@@ -1501,6 +1501,27 @@ function matchCombinedGroupsToReferences(references, groups) {
   return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
 }
 
+export function getCombinedCandidateRecords(source, fetchResult, sortMode) {
+  if (
+    source === "doaj" &&
+    sortMode === "year-desc" &&
+    Array.isArray(fetchResult?.combined_records)
+  ) {
+    // The application intentionally uses one bounded 100-record DOAJ window
+    // for chronological sorting, then deduplicates and sorts it locally.
+    return fetchResult.combined_records;
+  }
+
+  // For OpenAlex, PubMed and Europe PMC, fetchResult.records mirrors the
+  // first visible provider page after following cursors when necessary to
+  // collect 20 unique, year-valid records. DOAJ relevance uses the same
+  // 20-record page-filling behavior.
+  if (Array.isArray(fetchResult?.records)) return fetchResult.records;
+  return Array.isArray(fetchResult?.first_page_records)
+    ? fetchResult.first_page_records
+    : [];
+}
+
 export function assessCombinedFirstPageCompleteness(providerRows, sortMode, uniqueCandidateCount) {
   const providerErrors = providerRows
     .filter(row => row.error || !Array.isArray(row.fetchResult?.first_page_records))
@@ -1518,32 +1539,58 @@ export function assessCombinedFirstPageCompleteness(providerRows, sortMode, uniq
     };
   }
 
+  const paginationIncompleteSources = providerRows
+    .filter(row =>
+      row.fetchResult?.pagination_error ||
+      row.fetchResult?.pagination_cap_reached === true
+    )
+    .map(row => row.source);
+
+  if (paginationIncompleteSources.length) {
+    return {
+      status: "incomplete",
+      reason: "one_or_more_provider_pagination_windows_incomplete",
+      provider_errors: [],
+      incomplete_sources: [...new Set(paginationIncompleteSources)]
+    };
+  }
+
   const incompleteYearSources = sortMode === "year-desc"
     ? providerRows
-        .filter(row =>
-          Number(row.fetchResult.first_page_year_candidate_count || 0) < PAGE_SIZE &&
-          row.fetchResult.first_page_has_more === true
-        )
+        .filter(row => {
+          // DOAJ's year-desc UI intentionally uses a fixed 100-record
+          // candidate window and does not paginate beyond that window.
+          if (row.source === "doaj") return false;
+          const candidateCount = getCombinedCandidateRecords(
+            row.source,
+            row.fetchResult,
+            sortMode
+          ).length;
+          return candidateCount < PAGE_SIZE && row.fetchResult.has_more === true;
+        })
         .map(row => row.source)
     : [];
 
   if (incompleteYearSources.length) {
     return {
       status: "incomplete",
-      reason: "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more",
+      reason: "year_desc_provider_has_fewer_than_20_visible_candidates_and_reports_more",
       provider_errors: [],
       incomplete_sources: incompleteYearSources
     };
   }
 
   const moreSources = providerRows
-    .filter(row => row.fetchResult.first_page_has_more === true)
+    .filter(row =>
+      row.fetchResult.has_more === true &&
+      !(row.source === "doaj" && sortMode === "year-desc")
+    )
     .map(row => row.source);
 
   if (uniqueCandidateCount < PAGE_SIZE && moreSources.length) {
     return {
       status: "incomplete",
-      reason: "initial_cross_provider_deduplication_left_fewer_than_20_while_a_provider_reports_more",
+      reason: "visible_cross_provider_candidate_pool_has_fewer_than_20_while_a_provider_reports_more",
       provider_errors: [],
       incomplete_sources: moreSources
     };
@@ -1565,7 +1612,7 @@ export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryT
     SOURCES.some(source => item.source_presence?.[source] === "present")
   );
   const entries = providerRows.flatMap(row => {
-    const candidates = row.fetchResult?.first_page_records || [];
+    const candidates = getCombinedCandidateRecords(row.source, row.fetchResult, sortMode);
     return candidates.map(record => ({ source: row.source, record }));
   });
   const merged = deduplicateAcrossProviders(entries);
@@ -1585,7 +1632,10 @@ export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryT
   const providerFollowupPaginationErrors = providerRows
     .filter(row => row.fetchResult?.pagination_error)
     .map(row => ({ source: row.source, error: row.fetchResult.pagination_error }));
-  const combinedHasMore = providerRows.some(row => row.fetchResult?.first_page_has_more === true);
+  const combinedHasMore = providerRows.some(row =>
+    row.fetchResult?.has_more === true &&
+    !(row.source === "doaj" && sortMode === "year-desc")
+  );
   const status = completeness.status;
   const notScoredReason = completeness.reason;
 
@@ -1622,6 +1672,10 @@ export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryT
     provider_errors: providerErrors,
     provider_incomplete_sources: providerIncomplete,
     provider_candidate_counts: Object.fromEntries(providerRows.map(row => [
+      row.source,
+      getCombinedCandidateRecords(row.source, row.fetchResult, sortMode).length
+    ])),
+    provider_initial_response_candidate_counts: Object.fromEntries(providerRows.map(row => [
       row.source,
       row.fetchResult?.first_page_records?.length ?? null
     ])),
@@ -1664,8 +1718,8 @@ export function summarizeCombinedQueryResult(referenceSet, benchmarkCase, queryT
     combined_has_more: combinedHasMore,
     combined_first_page_complete: status === "completed",
     candidate_window_policy: sortMode === "year-desc"
-      ? "Initial provider pages only; rows are unscored if a provider has fewer than 20 year-valid candidates and reports more, because a later page could change the global year top 20."
-      : "Initial provider pages only; if fewer than 20 unique cross-provider records remain while a provider reports more, the row is unscored."
+      ? "Mirrors the frontend first visible page: OpenAlex, PubMed and Europe PMC follow cursors until 20 unique year-valid candidates are collected or the source is exhausted; DOAJ contributes its bounded initial 100-candidate window sorted locally. Rows are unscored when provider pagination errors or reaches its cap, or when a non-DOAJ provider still reports more but has fewer than 20 visible candidates."
+      : "Mirrors the frontend first visible page using each provider's unique 20-record candidate window, following cursors only when needed to fill the provider page. Rows are unscored when pagination errors/caps occur or fewer than 20 unique cross-provider records remain while a provider reports more."
   };
 }
 
