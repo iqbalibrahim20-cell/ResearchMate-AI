@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed at this audit). **Live production checked:** GitHub Pages `2026.12.11-r16`; Cloudflare Worker version `#52` (11 December 2026).
+**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed). **GitHub Pages main-branch source:** build label `2026.12.11-r16` (source rechecked 30 December; live deployment status not independently revalidated). **Cloudflare production Worker:** version `#52`, 100% traffic, deployed 9 December 2026 at 04:19 UTC and rechecked through the Cloudflare API on 30 December 2026.
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
@@ -188,7 +188,7 @@ The r18 candidate introduces an experimental hybrid ranking for the `relevance` 
 
 The lexical component compares query concepts with article titles, indexed keywords, and abstracts when those fields are supplied by a provider. Current field weights are title 1.00, keywords 0.90, and abstract 0.72. The RRF component uses the original provider position and is normalized within the candidate pool.
 
-This calculation changes candidate order only. It does not remove articles and is not a clinical relevance classifier, a study-design filter, a journal-quality score, or an appraisal of bias or certainty. The weights are experimental, not a validated optimum. Metadata availability differs by source. The currently deployed Worker retrieves PubMed records through ESummary and does not enrich them with full abstracts or MeSH through EFetch. The ranking therefore does not have equivalent text-field coverage across providers.
+This calculation changes candidate order only. It does not remove articles and is not a clinical relevance classifier, a study-design filter, a journal-quality score, or an appraisal of bias or certainty. The weights are experimental, not a validated optimum. Metadata availability differs by source. The currently deployed production Worker (`#52`, rechecked 30 December 2026) retrieves PubMed records through ESummary and does not enrich them with full abstracts or MeSH through EFetch. PR #61 adds optional EFetch enrichment for relevance sorting and has been tested on an isolated Worker Preview; it is not yet part of the live application. Until the PR is reviewed and deployed, production ranking therefore has less PubMed text metadata than the Preview candidate.
 
 Validation report schema 1.9.0 stores the exact lexical inputs used for each candidate (title, title variants, abstract, and keywords) alongside the score components. This supports offline score reconstruction from the report artifact; it does not independently validate source metadata or the clinical suitability of the query.
 
