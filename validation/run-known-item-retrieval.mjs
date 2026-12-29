@@ -1841,7 +1841,7 @@ function toMarkdown(report) {
     "Benchmark: " + report.benchmark_id,
     "Worker endpoint: " + report.worker_endpoint,
     "",
-    "This tests provider-specific first pages and the combined All-source first page using the same initial provider responses. It is not an exhaustive search and does not evaluate reviewer relevance, risk of bias, or clinical evidence quality.",
+    "This tests provider-specific candidate pages and the combined All-source first visible page using the same frontend-visible provider candidate windows. Cursor follow-ups are included only when needed to fill a provider page. It is not an exhaustive search and does not evaluate reviewer relevance, risk of bias, or clinical evidence quality.",
     "",
     "| Provider | Sort mode | Query | Eligible | Assessable | Retrieved | Unresolved | First-page retrieval | Query errors | Incomplete |",
     "|---|---|---|---:|---:|---:|---:|---:|---|---|"
@@ -1866,7 +1866,7 @@ function toMarkdown(report) {
   if (SOURCES.length < 2) {
     lines.push("Not run: this artifact uses selected-provider diagnostic mode (" + SOURCES.join(", ") + "). It must not be interpreted as an All-source result.", "");
   } else {
-    lines.push("The combined score uses only the first response page from each provider, not later pages fetched to fill a provider-specific 20-record set. It applies cross-provider deduplication and selects the first 20 globally unique records. Relevance order uses RRF with preserved raw provider ranks. For year-desc, rows are conservatively marked incomplete if a source has fewer than 20 year-valid candidates while reporting more. Rows marked error or incomplete are not scored.", "");
+    lines.push("The combined score mirrors the frontend's first visible page. OpenAlex, PubMed and Europe PMC include cursor follow-ups only when needed to collect 20 unique, year-valid provider candidates or exhaust the source; DOAJ year-desc contributes the bounded 100-candidate window sorted locally. The combined pool is then deduplicated across providers and the first 20 global records are selected. Rows are marked incomplete when provider pagination errors/caps occur, or when an unexhausted non-DOAJ provider still has fewer than 20 visible candidates. Rows marked error or incomplete are not scored.", "");
     lines.push("| Case | Sort | Query | Eligible | Assessable | Retrieved | Unresolved | First-page retrieval | Cross-source duplicates | Unique candidates before sort | Status |", "");
     lines.push("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
     for (const row of report.combined_results || []) {
@@ -1996,8 +1996,8 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       year_from: MIN_YEAR,
       year_to: CURRENT_YEAR,
       sort_modes: {
-        "year-desc": "Use the first response page from each source, deduplicate globally, then select the newest 20. DOAJ contributes up to 100 candidates sorted locally by year.",
-        relevance: "Use each source's first response page, deduplicate, apply the same query-aware 70% lexical + 30% normalized RRF ranking as the browser, and select the first 20. The lexical score uses title, keywords, and abstract when available, with shared controlled-concept synonyms. OpenAlex abstract_inverted_index is reconstructed and Europe PMC core metadata is requested for abstract/MeSH fields; it ranks candidates but does not filter them or classify clinical relevance."
+        "year-desc": "Mirror the frontend first visible page: fill up to 20 unique year-valid records per OpenAlex, PubMed and Europe PMC source by following cursors when needed; use up to 100 DOAJ candidates and sort them locally by year; deduplicate globally and select the newest 20.",
+        relevance: "Mirror the frontend first visible page using each provider's unique 20-record candidate window, following cursors only when needed to fill provider results; deduplicate globally, apply the same query-aware 70% lexical + 30% normalized RRF ranking as the browser, and select the first 20. The lexical score uses title, keywords, and abstract when available, with shared controlled-concept synonyms. OpenAlex abstract_inverted_index is reconstructed and Europe PMC core metadata is requested for abstract/MeSH fields; it ranks candidates but does not filter them or classify clinical relevance."
       },
       exact_phrase: false,
       doaj_year_filter_applied_upstream: true,
@@ -2006,11 +2006,11 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
       publication_type_filter: null,
       display_page_size: PAGE_SIZE,
       source_selection_mode: SOURCES.length > 1
-        ? "Provider-specific results are tested separately and the All-source mode is tested from the same provider responses, matching the initial source-page fetches of the frontend."
+        ? "Provider-specific results are tested separately and the All-source mode uses the same frontend-visible provider candidate windows, including cursor follow-ups when needed to fill a page."
         : "Selected-provider diagnostic mode only; no All-source result is calculated.",
       combined_all_mode_tested: SOURCES.length > 1,
       combined_all_mode_policy: SOURCES.length > 1
-        ? "Combined rows use only the first response page from each selected provider. Provider-specific follow-up pages are never included in the combined candidate pool. Relevance is complete when the initial deduplicated pool can fill 20; year-desc is conservatively marked incomplete if any source has fewer than 20 year-valid first-page candidates while reporting more. If fewer than 20 unique records remain while a source reports more, the row is incomplete and not scored."
+        ? "Combined rows use each provider's frontend-visible candidate window. OpenAlex, PubMed and Europe PMC follow cursors when needed to fill 20 unique candidates or exhaust the source; DOAJ year-desc keeps the application's bounded 100-candidate window. Pagination errors/caps are incomplete. For year-desc, an unexhausted non-DOAJ provider with fewer than 20 visible candidates is incomplete; for relevance, fewer than 20 unique combined candidates while a provider reports more is incomplete."
         : "Not applicable: this report is a single-provider diagnostic run and does not represent All-source retrieval.",
       deduplication_policy: "Mirror frontend article identity across providers: DOI, PMID, PMCID, and OpenAlex Work ID; then normalized title+year+first-author or title+year+journal fallback. Shared strong-identifier conflicts and ambiguous identity keys prevent automatic merging.",
       relevance_ranking_policy: "Hybrid score = 0.70 × lexical_query_match + 0.30 × normalized_RRF. Lexical matching uses the shared expanded query concepts and the available title (weight 1.00), keywords (0.90), and abstract (0.72); phrase matches receive a small field-specific bonus. RRF = sum(1 / (60 + provider_rank)) over contributing sources, normalized by the maximum RRF in the candidate pool. The identical scorer, metadata extractor, and weights are used by browser and benchmark. OpenAlex abstract_inverted_index and Europe PMC core abstract/MeSH metadata are included when indexed. This is ranking only: no candidate is removed and the score is not a clinical relevance, study-quality, or risk-of-bias classification.",
@@ -2040,7 +2040,8 @@ export async function runRetrievalBenchmark(referenceSet, benchmark) {
         clinical_relevance_classifier: false
       },
       year_tie_policy: "Year-descending ties preserve deterministic source enumeration order (OpenAlex, PubMed, Europe PMC, DOAJ) in this runner. Browser source responses are concurrent, so equal-year tie order can differ in a live session.",
-      combined_first_page_only: true,
+      combined_first_page_only: false,
+      combined_uses_frontend_visible_provider_windows: true,
       source_page_sizes: {
         openalex: PAGE_SIZE,
         pubmed: PAGE_SIZE,
