@@ -1,7 +1,7 @@
 # ResearchMate AI — Reference Verification Guide
 
 **Framework updated:** 11 December 2026  
-**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed at this audit). **Live production checked:** GitHub Pages `2026.12.11-r16`; Cloudflare Worker version `#52` (11 December 2026).
+**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed). **GitHub Pages main-branch source:** build label `2026.12.11-r16` (source rechecked 30 December; live deployment status not independently revalidated). **Cloudflare production Worker:** version `#52`, 100% traffic, deployed 9 December 2026 at 04:19 UTC and rechecked through the Cloudflare API on 30 December 2026.
 
 This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
@@ -147,7 +147,7 @@ The r18 candidate uses an experimental hybrid score to order search candidates: 
 
 A high score does not confirm that an article is methodologically sound, applicable to the target population, free of bias, or supportive of a manuscript claim. A low score does not prove irrelevance; missing abstracts or keywords can lower the score even when a publication is suitable. The score must not replace independent screening, bibliographic verification, or critical appraisal.
 
-Metadata coverage is provider-dependent. The currently deployed Worker uses PubMed ESummary and does not enrich records with full abstracts or MeSH through EFetch. This limitation must be resolved or explicitly disclosed before comparing lexical-ranking performance as though providers supplied equivalent text fields.
+Metadata coverage is provider-dependent. The production Worker (`#52`, rechecked 30 December 2026) uses PubMed ESummary and does not enrich records with full abstracts or MeSH through EFetch. PR #61 adds optional EFetch enrichment for relevance sorting; this has been validated against an isolated Worker Preview but is not deployed to production. Any ranking comparison must disclose this difference in metadata coverage.
 
 ## 4. Recommended source services
 
