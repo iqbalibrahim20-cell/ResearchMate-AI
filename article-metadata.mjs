@@ -128,8 +128,8 @@ function firstUsablePublicationDate(article, fields) {
 }
 
 function publicationYearFromDate(value) {
-  const match = String(value || "").match(/\\b(?:18|19|20)\\d{2}\\b/);
-  return match ? Number(match[0]) : 0;
+  const match = String(value || "").match(/(?:^|[^0-9])((?:18|19|20)[0-9]{2})(?:$|[^0-9])/);
+  return match ? Number(match[1]) : 0;
 }
 
 export function selectPreferredPublicationDate(article, source) {
