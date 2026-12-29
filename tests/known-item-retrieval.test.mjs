@@ -1294,10 +1294,10 @@ test("PubMed Preview benchmark waits for production baseline to avoid overlappin
   );
   assert.match(
     workflowSource,
-    /pubmed-preview-pilot:\\s+needs: retrieval-pilot/
+    /pubmed-preview-pilot:\s+needs: retrieval-pilot/
   );
   assert.match(
     workflowSource,
-    /Allow the unkeyed NCBI rate-limit window to settle[\\s\\S]*?run: sleep 2/
+    /Allow the unkeyed NCBI rate-limit window to settle[\s\S]*?run: sleep 2/
   );
 });
