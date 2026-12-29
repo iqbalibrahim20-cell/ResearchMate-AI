@@ -247,3 +247,62 @@ PR #61 remains OPEN / DRAFT. Production Worker remains version #52 at 100% traff
 5. run an All-source benchmark only after each provider has been validated under the branch Worker environment, with OpenAlex credentials managed separately and safely.
 
 **Decision: do not merge or deploy yet.** The PubMed EFetch integration is technically functional on an isolated Preview and substantially improves metadata availability, but its ranking effect is mixed and limited to PubMed.
+
+
+## 12. Final relevance-only, serialized Preview benchmark — 30 December 2026
+
+This final rerun validates the EFetch relevance-only optimization and avoids concurrent NCBI quota consumption between the production baseline and the isolated Preview job.
+
+### 12.1 Run and environment
+- GitHub Actions run: [#71 — Known-item first-page retrieval pilot](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186668), commit `0206bb3302adcce9030d168714579636dd1aff5a`.
+- Production baseline artifact: `18168271147`.
+- Isolated PubMed Preview artifact: `18169500440`.
+- The workflow explicitly makes `pubmed-preview-pilot` depend on `retrieval-pilot`, then waits two seconds for the unkeyed NCBI rate-limit window to settle. Both jobs completed successfully. Preview EFetch calls did not overlap with the production baseline job.
+- Preview remains single-provider diagnostic mode; no All-source result is produced by the PubMed-only artifact.
+
+### 12.2 Rate-limit and enrichment results
+The Worker now calls EFetch only for `sort=relevance`. For chronological `year-desc` and `year-asc` requests, EFetch is skipped with diagnostic reason `chronological_sort_does_not_use_relevance_metadata`; ESummary search results remain available.
+
+Across the ten relevance query rows (five topics × broad/focused):
+| Metric | Preview |
+|---|---:|
+| EFetch records requested | 200 |
+| PMID matches | 200/200 (100%) |
+| Records enriched | 200/200 |
+| Records with abstract (AB) | 198/200 (99.0%) |
+| Records with MeSH headings (MH) | 191/200 (95.5%) |
+| Records with author keywords (OT) | 121/200 (60.5%) |
+| Scorer-facing abstract field present | 198/200 |
+| Scorer-facing keyword field present (MeSH + OT) | 198/200 |
+| At least one of abstract or scorer-facing keywords | 200/200 (100%) |
+| EFetch HTTP 429 | 0 |
+
+The ten chronological rows were all marked `skipped`, with no EFetch request and no EFetch error. The same-commit production baseline had no PubMed abstracts or scorer-facing keywords among its 200 relevance candidate records.
+
+This closes the rate-limit issue observed in the preceding overlapping benchmark. That earlier run had three relevance EFetch 429 responses while baseline and Preview jobs executed concurrently. With sequential job dependencies and EFetch skipped for chronological sorting, the final Preview benchmark completed all relevance enrichment without any 429.
+
+### 12.3 Paired ranking metrics
+Production and Preview returned the same 20 candidate identities in every one of the ten relevance query rows (10/10 matched pools). The ranking changes therefore reflect the enriched lexical inputs and reordering, not a change in candidate retrieval.
+
+| Query | Metric | Production baseline | EFetch Preview |
+|---|---|---:|---:|
+| Broad | Recall@20 | 5/19 (26.32%) | 5/19 (26.32%) |
+| Broad | MRR@20 macro | 0.2952 | 0.3429 |
+| Broad | MAP@20 macro | 0.0988 | 0.0931 |
+| Focused | Recall@20 | 3/19 (15.79%) | 3/19 (15.79%) |
+| Focused | MRR@20 macro | 0.1139 | 0.1682 |
+| Focused | MAP@20 macro | 0.0294 | 0.0411 |
+
+These metrics reproduce the earlier paired Preview result. MRR is higher for both broad and focused queries, while broad MAP is slightly lower and focused MAP is higher. Recall@20 remains unchanged because the same candidates are being reranked. The evidence supports a metadata-coverage improvement and a real ordering change, not a universal relevance-quality improvement.
+
+### 12.4 Full run status and outstanding limitations
+- Regression: 222/222 passed — [run 52576186677](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186677).
+- Live provider smoke: 4/4 passed and Preview PubMed EFetch smoke 1/1 passed — [run 52576186659](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186659).
+- Browser E2E: success — [run 52576186877](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186877).
+- Retrieval pair: production baseline 80/80 provider rows completed; PubMed Preview 20/20 rows completed — [run 52576186668](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186668).
+- The production baseline report's All-source combined rows were 15/20 completed and 5/20 incomplete. The provider-specific rows were complete, but those five combined rows must not be presented as successful All-source measurements.
+- Reference set v1.0.2 remains provisional with reviewer decisions pending. The results are descriptive known-item metrics, not human-rated relevance or clinical evidence-quality assessment.
+- PubMed Preview was validated without copying production secrets. OpenAlex's branch-specific metadata selection still requires separate Preview validation with safely provisioned credentials.
+- Production Worker remains version #52 at 100% traffic. No production Worker or Pages deployment occurred. The Preview hostname was disabled again after the benchmark.
+
+**Decision: keep PR #61 OPEN / DRAFT. Do not merge or deploy yet.** PubMed EFetch is now technically validated in Preview, metadata coverage is materially improved, chronological sorting avoids unnecessary EFetch calls, and the quota-overlap issue is resolved in the benchmark workflow. Ranking impact remains mixed and requires human-rated validation plus a completed reference-set adjudication before release.
