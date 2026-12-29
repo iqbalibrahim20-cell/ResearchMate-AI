@@ -306,3 +306,64 @@ These metrics reproduce the earlier paired Preview result. MRR is higher for bot
 - Production Worker remains version #52 at 100% traffic. No production Worker or Pages deployment occurred. The Preview hostname was disabled again after the benchmark.
 
 **Decision: keep PR #61 OPEN / DRAFT. Do not merge or deploy yet.** PubMed EFetch is now technically validated in Preview, metadata coverage is materially improved, chronological sorting avoids unnecessary EFetch calls, and the quota-overlap issue is resolved in the benchmark workflow. Ranking impact remains mixed and requires human-rated validation plus a completed reference-set adjudication before release.
+
+
+## 13. Frontend-visible All-source pagination benchmark — 30 December 2026
+
+### 13.1 Why the benchmark policy changed
+
+The previous follow-up benchmark (run #75) marked five of 20 All-source year-desc rows incomplete because it evaluated only each provider's initial HTTP response page. This did not match the application's actual first-visible-page behavior. The frontend waits for OpenAlex, PubMed, and Europe PMC to contribute up to 20 unique year-valid candidates, following cursors when needed or stopping when a source is exhausted or fails. DOAJ year-desc is intentionally different: the UI uses one bounded candidate window of up to 100 records and sorts it locally. The previous five incomplete labels therefore reflected an overly narrow benchmark window, not provider query errors.
+
+The runner now mirrors these frontend-visible candidate windows and explicitly records both each provider's initial response count and the candidate count used in the combined page. Pagination errors or runner caps remain incomplete; an unexhausted OpenAlex/PubMed/Europe PMC provider with fewer than 20 visible year-valid candidates also remains incomplete. DOAJ's 100-record year-desc window remains a documented application limitation.
+
+### 13.2 Run #81 production-baseline result
+
+- Commit: `54abbb33eb4efa9ddea09dece0c5fb778f74cce5`.
+- Workflow: [run #81 — known-item retrieval pilot](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52579820551).
+- Production artifact: `18168258514`, schema `1.9.0`, generated `2026-12-29T17:58:02.530Z`.
+- Provider-specific rows: **80/80 completed**, with no provider errors or incomplete rows.
+- Combined All-source rows: **20/20 completed**, with no provider errors or incomplete rows.
+
+| All-source sort mode | Query type | Retrieved positive references | Eligible / assessable | Recall@20 |
+|---|---|---:|---:|---:|
+| year-desc | Broad | 0 | 19 / 19 | 0.00% |
+| year-desc | Focused | 0 | 19 / 19 | 0.00% |
+| relevance | Broad | 1 | 19 / 19 | 5.26% |
+| relevance | Focused | 2 | 19 / 19 | 10.53% |
+
+Provider-specific known-item results (descriptive; not a quality score):
+
+| Provider | Year-desc broad | Year-desc focused | Relevance broad | Relevance focused |
+|---|---:|---:|---:|---:|
+| OpenAlex | 0/19 | 0/19 | 1/19 | 1/19 |
+| PubMed | 1/19 | 0/19 | 5/19 | 3/19 |
+| Europe PMC | 0/19 | 1/19 | 0/19 | 1/19 |
+| DOAJ | 0/3 | 0/3 | 0/3 | 0/3 |
+
+For all ten All-source year-desc queries, the visible top 20 candidates were from publication year **2026**. None of the 19 known positive references appeared in those twenty results. This is a finding about the current newest-first page for this benchmark and date; it does not imply that relevant evidence does not exist, nor that the sources failed. The known reference set contains older publications, while the newest-first query returns the latest 2026 candidates. It is not a comparison of relevance quality.
+
+For the ten relevance queries, the provider candidate counts used by the benchmark matched the initial provider-response counts; no cursor follow-up changed the relevance candidate pools in this run. The All-source union contained enough candidates to complete each visible 20-record page. The year-desc path did need cursor follow-up to fill some initial PubMed responses that contained only 15, 18, or 19 valid-year candidates.
+
+### 13.3 PubMed Preview status on the same workflow
+
+The second job in run #81 also concluded with a green GitHub Actions job status, but the uploaded diagnostic report must **not** be described as a successful Preview benchmark:
+
+- Preview artifact: `18170691081`.
+- All **20/20 PubMed provider rows were errors**.
+- The error was Cloudflare **1042 / `workers_dev_script_not_found`** for the isolated hostname `pr-61-pubmed-efetch-20261230-researchmate-api.baliemmm.workers.dev`.
+- No PubMed EFetch request reached the Preview Worker in this run; there are no valid retrieval or metadata-coverage scores in this artifact.
+- The workflow runner intentionally uploads partial reports and exits zero when a report is partial, so the job's `success` conclusion only confirms that the report was generated/uploaded. It is not evidence that the provider test passed.
+
+A previous run (#75) did successfully exercise PubMed EFetch in Preview and reported 200/200 PMID matches, 198 abstracts, and 191 MeSH-bearing records. That is historical evidence for that earlier Preview deployment, not a current validation of the Preview hostname or the latest PR HEAD. The latest Preview job must preflight the deployment and verify that all 20 PubMed rows completed before the job is treated as validated.
+
+### 13.4 Current interpretation and release gates
+
+- The production baseline now has a complete, frontend-aligned visible first page for all 20 All-source query/sort combinations. The five previous year-desc incomplete labels are superseded by run #81.
+- The zero year-desc recall reflects the newest-first 2026 results and the age of this provisional known-item set. It does not mean the retrieval system returned no articles: each row returned a 20-record visible page.
+- Relevance Recall@20 remains low (1/19 broad and 2/19 focused All-source). The sample is small, reference eligibility is provisional, and no human-rated precision assessment exists. Do not claim validated relevance quality.
+- PubMed EFetch has historical isolated-Preview evidence from run #75, but current Preview provisioning is absent (Error 1042). Re-provision a dedicated isolated Worker Preview and repeat the 20-row test before claiming current branch validation.
+- OpenAlex branch-specific `abstract_inverted_index` / `keywords` metadata selection remains to be tested on an isolated Preview with a separately and securely provisioned credential.
+- Reference set v1.0.2 remains provisional with reviewer adjudication pending.
+- Production Worker remains **#52 at 100% traffic**. No production Worker or Pages deployment occurred.
+
+**Decision: keep PR #61 OPEN / DRAFT. Do not merge or deploy.** The corrected All-source benchmark is complete and more faithful to the frontend, but evidence quality is not validated, the current PubMed Preview is unavailable, OpenAlex branch metadata is not validated, and the reference set has not been adjudicated.
