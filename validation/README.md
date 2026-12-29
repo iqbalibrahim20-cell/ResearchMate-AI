@@ -4,7 +4,7 @@ Paket ini adalah alat kerja untuk menguji kualitas pencarian. Paket ini bukan fi
 
 ## Audit terbaru
 
-Lihat [audit rinci pilot #27 dan addendum validasi PR #61 sampai 30 Desember 2026](reports/pilot-27-hybrid-ranking-audit-2026-12-11.md) untuk hasil historis pilot #27, paired ranking, pengayaan PubMed EFetch pada Worker Preview, dan release gates. Pilot #27 asli tetap berstatus PARTIAL. Follow-up terbaru menggunakan schema 1.9.0; production baseline memiliki 15/20 baris All-source complete dan 5/20 incomplete pada year-desc, sedangkan diagnostic PubMed Preview menyelesaikan 20/20 baris provider-specific.
+Lihat [audit rinci pilot #27 dan addendum validasi PR #61 sampai 30 Desember 2026](reports/pilot-27-hybrid-ranking-audit-2026-12-11.md) untuk hasil historis pilot #27, paired ranking, pengayaan PubMed EFetch, dan release gates. Pilot #27 asli tetap berstatus PARTIAL. Follow-up schema 1.9.0 terbaru (run #81) menyelaraskan benchmark All-source dengan pagination yang terlihat oleh frontend: 80/80 baris provider-specific dan 20/20 baris combined selesai tanpa error/incomplete. Recall known-item All-source year-desc 0/19 untuk broad maupun focused; relevance 1/19 broad dan 2/19 focused. PubMed Preview run #81 tidak tervalidasi: semua 20 baris diagnostik mendapat Cloudflare Error 1042 karena Preview Worker tidak diprovisioning; jangan membaca status job upload sebagai keberhasilan EFetch.
 
 ## Prinsip yang wajib dipahami
 
