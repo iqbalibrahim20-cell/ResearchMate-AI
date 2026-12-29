@@ -367,3 +367,46 @@ A previous run (#75) did successfully exercise PubMed EFetch in Preview and repo
 - Production Worker remains **#52 at 100% traffic**. No production Worker or Pages deployment occurred.
 
 **Decision: keep PR #61 OPEN / DRAFT. Do not merge or deploy.** The corrected All-source benchmark is complete and more faithful to the frontend, but evidence quality is not validated, the current PubMed Preview is unavailable, OpenAlex branch metadata is not validated, and the reference set has not been adjudicated.
+
+
+## 14. Short clinical subtype markers and current Draft CI gate — 30 December 2026
+
+### 14.1 Scoring edge case identified
+
+A final scorer audit found that generic stop-word and minimum-token-length handling could discard clinically meaningful one-character or numeric qualifiers. Examples include:
+
+- `vitamin A` versus `vitamin D`
+- `type 1 diabetes` versus `type 2 diabetes`
+- `HIV-1` versus `HIV-2`
+- `T-cell` versus `B-cell`
+- `IL-6` versus `IL-10`
+- `CD-4` versus `CD-8`
+
+The query engine already preserved some of these qualifiers during expansion, but the lexical scorer's generic token filter could still drop them. This risks making records with neighboring subtype labels score too similarly.
+
+### 14.2 Code and regression coverage added
+
+- `article-relevance.mjs` now extracts short clinical marker phrases in context and scores the complete marker phrase against title, keyword, and abstract fields, using the same field weights as other lexical features.
+- `tests/article-relevance.test.mjs` adds contrastive cases for vitamin A/D, type 1/2, HIV-1/2, T/B-cell, and IL-6/10.
+- `docs/docs/USER_GUIDE.md` describes this behavior and explicitly frames it as lexical disambiguation, not clinical concept validation.
+
+These changes address a scoring failure mode but are **not yet CI-validated**. The most recent fully completed regression/browser/provider validation preceded this marker change.
+
+### 14.3 Current repository status
+
+- Latest PR HEAD: `a49220487e3d09234a191f306de331618ddee32a`.
+- PR #61 remains **OPEN / DRAFT**, not merged.
+- User-configured workflow gates require the `ready_for_review` PR event and a non-Draft PR before audit tests, browser E2E, live provider smoke, and retrieval pilot jobs execute. Runs on the current Draft HEAD were intentionally skipped.
+- Latest fully completed validation before the marker change: HEAD `fde96d3d77f0613595bc106890fbb178bee7db3d`, regression 226/226, provider smoke 4/4, Browser E2E 8/8. Preview EFetch live validation was skipped because the isolated hostname was unavailable.
+- Local validation was not possible in this session because the repository could not be cloned from GitHub in the execution environment. No claim of local test success is made.
+
+### 14.4 Required next validation
+
+When PR #61 is deliberately marked Ready for review, run the gated workflows on the latest HEAD and verify:
+1. The new short-clinical-marker contrastive tests pass.
+2. The complete regression suite and Browser E2E pass.
+3. Provider compatibility smoke passes, while Preview EFetch remains honestly skipped unless the dedicated Worker is re-provisioned.
+4. The retrieval benchmark reproduces the completed frontend-visible All-source baseline.
+5. If Preview is re-provisioned, all 20 PubMed rows complete, 200/200 PMID match and enrich, and chronological rows explicitly skip EFetch.
+
+**Release decision remains unchanged: do not merge or deploy.** The scorer edge case has a code/test proposal but awaits CI; PubMed Preview remains unavailable; OpenAlex branch metadata and reference-set adjudication are outstanding.
