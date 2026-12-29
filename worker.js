@@ -1250,72 +1250,80 @@ async function searchPubMed(params, env) {
       return { ...article, pmid: id, articleids: article.articleids || [], source: "pubmed" };
     }).filter(Boolean);
 
-    metadataEnrichment = {
-      ...metadataEnrichment,
-      status: "unavailable",
-      requested_records: ids.length,
-      failure_code: "NOT_ATTEMPTED"
-    };
-    try {
-      const efetchUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi");
-      efetchUrl.searchParams.set("db", "pubmed");
-      efetchUrl.searchParams.set("id", ids.join(","));
-      efetchUrl.searchParams.set("rettype", "medline");
-      efetchUrl.searchParams.set("retmode", "text");
-      efetchUrl.searchParams.set("tool", "ResearchMateAI");
-      if (ncbiApiKey) efetchUrl.searchParams.set("api_key", ncbiApiKey);
-      if (env.NCBI_EMAIL) efetchUrl.searchParams.set("email", env.NCBI_EMAIL);
-
-      const medlineText = await requestNcbiText(
-        efetchUrl.toString(),
-        "PubMed EFetch",
-        env,
-        deadline
-      );
-      const medlineRecords = parsePubMedMedlineRecords(medlineText);
-      const metadataByPmid = new Map(medlineRecords.map(record => [record.pmid, record]));
-      let matchedRecords = 0;
-      let recordsWithAbstract = 0;
-      let recordsWithMesh = 0;
-      let recordsWithKeywords = 0;
-      let enrichedRecords = 0;
-
-      results = results.map(article => {
-        const metadata = metadataByPmid.get(String(article.pmid || article.uid || ""));
-        if (!metadata) return article;
-        matchedRecords++;
-        const hasAbstract = Boolean(metadata.abstractText);
-        const hasMesh = metadata.meshHeadings.length > 0;
-        const hasKeywords = metadata.keywords.length > 0;
-        if (hasAbstract) recordsWithAbstract++;
-        if (hasMesh) recordsWithMesh++;
-        if (hasKeywords) recordsWithKeywords++;
-        if (hasAbstract || hasMesh || hasKeywords) enrichedRecords++;
-        return {
-          ...article,
-          abstractText: metadata.abstractText,
-          meshHeadings: metadata.meshHeadings,
-          keywords: metadata.keywords
-        };
-      });
-
-      metadataEnrichment = {
-        status: enrichedRecords === ids.length ? "complete" : "partial",
-        source: "PubMed EFetch MEDLINE",
-        requested_records: ids.length,
-        matched_records: matchedRecords,
-        enriched_records: enrichedRecords,
-        records_with_abstract: recordsWithAbstract,
-        records_with_mesh: recordsWithMesh,
-        records_with_keywords: recordsWithKeywords
-      };
-    } catch (error) {
+    if (sortValue === "relevance") {
       metadataEnrichment = {
         ...metadataEnrichment,
         status: "unavailable",
-        failure_code: Number.isInteger(error?.status)
-          ? "HTTP_" + error.status
-          : "UPSTREAM_ERROR"
+        requested_records: ids.length,
+        failure_code: "NOT_ATTEMPTED"
+      };
+      try {
+        const efetchUrl = new URL("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi");
+        efetchUrl.searchParams.set("db", "pubmed");
+        efetchUrl.searchParams.set("id", ids.join(","));
+        efetchUrl.searchParams.set("rettype", "medline");
+        efetchUrl.searchParams.set("retmode", "text");
+        efetchUrl.searchParams.set("tool", "ResearchMateAI");
+        if (ncbiApiKey) efetchUrl.searchParams.set("api_key", ncbiApiKey);
+        if (env.NCBI_EMAIL) efetchUrl.searchParams.set("email", env.NCBI_EMAIL);
+  
+        const medlineText = await requestNcbiText(
+          efetchUrl.toString(),
+          "PubMed EFetch",
+          env,
+          deadline
+        );
+        const medlineRecords = parsePubMedMedlineRecords(medlineText);
+        const metadataByPmid = new Map(medlineRecords.map(record => [record.pmid, record]));
+        let matchedRecords = 0;
+        let recordsWithAbstract = 0;
+        let recordsWithMesh = 0;
+        let recordsWithKeywords = 0;
+        let enrichedRecords = 0;
+  
+        results = results.map(article => {
+          const metadata = metadataByPmid.get(String(article.pmid || article.uid || ""));
+          if (!metadata) return article;
+          matchedRecords++;
+          const hasAbstract = Boolean(metadata.abstractText);
+          const hasMesh = metadata.meshHeadings.length > 0;
+          const hasKeywords = metadata.keywords.length > 0;
+          if (hasAbstract) recordsWithAbstract++;
+          if (hasMesh) recordsWithMesh++;
+          if (hasKeywords) recordsWithKeywords++;
+          if (hasAbstract || hasMesh || hasKeywords) enrichedRecords++;
+          return {
+            ...article,
+            abstractText: metadata.abstractText,
+            meshHeadings: metadata.meshHeadings,
+            keywords: metadata.keywords
+          };
+        });
+  
+        metadataEnrichment = {
+          status: enrichedRecords === ids.length ? "complete" : "partial",
+          source: "PubMed EFetch MEDLINE",
+          requested_records: ids.length,
+          matched_records: matchedRecords,
+          enriched_records: enrichedRecords,
+          records_with_abstract: recordsWithAbstract,
+          records_with_mesh: recordsWithMesh,
+          records_with_keywords: recordsWithKeywords
+        };
+      } catch (error) {
+        metadataEnrichment = {
+          ...metadataEnrichment,
+          status: "unavailable",
+          failure_code: Number.isInteger(error?.status)
+            ? "HTTP_" + error.status
+            : "UPSTREAM_ERROR"
+        };
+      }
+    } else {
+      metadataEnrichment = {
+        ...metadataEnrichment,
+        status: "skipped",
+        reason: "chronological_sort_does_not_use_relevance_metadata"
       };
     }
   }

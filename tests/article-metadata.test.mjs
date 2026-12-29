@@ -130,7 +130,7 @@ test("PubMed MEDLINE parser captures abstracts, MeSH headings, and keywords by P
   assert.deepEqual(records[1].meshHeadings, ["Humans"]);
 });
 
-async function runMockedPubMedSearch(efetchResponse) {
+async function runMockedPubMedSearch(efetchResponse, sort = "relevance") {
   const originalCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
   Object.defineProperty(globalThis, "caches", {
     configurable: true,
@@ -170,10 +170,13 @@ async function runMockedPubMedSearch(efetchResponse) {
     }
   };
   try {
-    const request = new Request(
-      "https://researchmate-api.baliemmm.workers.dev/?search=gestational%20diabetes&source=pubmed&from-year=2020&to-year=2025&sort=relevance",
-      { headers: { Origin: "https://iqbalibrahim20-cell.github.io" } }
+    const requestUrl = new URL(
+      "https://researchmate-api.baliemmm.workers.dev/?search=gestational%20diabetes&source=pubmed&from-year=2020&to-year=2025"
     );
+    requestUrl.searchParams.set("sort", sort);
+    const request = new Request(requestUrl, {
+      headers: { Origin: "https://iqbalibrahim20-cell.github.io" }
+    });
     const response = await worker.fetch(request, env);
     return { response, calls };
   } finally {
@@ -236,4 +239,27 @@ test("PubMed search remains usable when optional EFetch metadata enrichment is u
 test("NCBI Durable Object allowlist includes EFetch in both request validation points", () => {
   const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
   assert.equal(workerSource.split('"/entrez/eutils/efetch.fcgi"').length - 1, 2);
+});
+
+
+test("PubMed chronological sorting skips EFetch because relevance metadata is not used", async () => {
+  for (const sort of ["year-desc", "year-asc"]) {
+    const { response, calls } = await runMockedPubMedSearch(
+      () => {
+        throw new Error("EFetch must not run for chronological sort " + sort);
+      },
+      sort
+    );
+
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.results.length, 2);
+    assert.equal(payload.meta.metadata_enrichment.status, "skipped");
+    assert.equal(
+      payload.meta.metadata_enrichment.reason,
+      "chronological_sort_does_not_use_relevance_metadata"
+    );
+    assert.ok(calls.some(url => url.pathname.endsWith("/esummary.fcgi")));
+    assert.equal(calls.some(url => url.pathname.endsWith("/efetch.fcgi")), false);
+  }
 });
