@@ -4,7 +4,7 @@ Paket ini adalah alat kerja untuk menguji kualitas pencarian. Paket ini bukan fi
 
 ## Audit terbaru
 
-Lihat [audit rinci pilot #27 dan addendum validasi PR #61 sampai 30 Desember 2026](reports/pilot-27-hybrid-ranking-audit-2026-12-11.md) untuk hasil historis pilot #27, paired ranking, pengayaan PubMed EFetch, dan release gates. Pilot #27 asli tetap berstatus PARTIAL. Follow-up schema 1.9.0 terbaru (run #81) menyelaraskan benchmark All-source dengan pagination yang terlihat oleh frontend: 80/80 baris provider-specific dan 20/20 baris combined selesai tanpa error/incomplete. Recall known-item All-source year-desc 0/19 untuk broad maupun focused; relevance 1/19 broad dan 2/19 focused. PubMed Preview run #81 tidak tervalidasi: semua 20 baris diagnostik mendapat Cloudflare Error 1042 karena Preview Worker tidak diprovisioning; jangan membaca status job upload sebagai keberhasilan EFetch.
+Lihat [audit rinci pilot #27 dan addendum validasi PR #61 sampai 30 Desember 2026](reports/pilot-27-hybrid-ranking-audit-2026-12-11.md) untuk hasil historis pilot #27, benchmark frontend-visible run #81/#82, metadata PubMed EFetch, dan release gates. Follow-up schema 1.9.0: 80/80 provider-specific dan 20/20 All-source rows completed; All-source Recall@20 year-desc 0/19 dan relevance broad 1/19, focused 2/19. Run #81 Preview EFetch gagal di Cloudflare Error 1042; jangan menganggap job upload sebagai pass. HEAD PR saat ini `a49220487e3d09234a191f306de331618ddee32a` menambahkan short-clinical-marker scoring/tests (vitamin A/D, type 1/2, HIV-1/2, T/B-cell, IL-6); CI untuk perubahan tersebut belum dijalankan karena PR sengaja masih Draft.
 
 ## Prinsip yang wajib dipahami
 
