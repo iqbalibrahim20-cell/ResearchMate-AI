@@ -732,6 +732,7 @@ test("unrelated records with different identifiers are not identity conflicts", 
 test("frontend publication-year mapping is replicated for each provider", () => {
   assert.equal(frontendVisibleYear({ publication_year: 2026 }, "openalex"), 2026);
   assert.equal(frontendVisibleYear({ epubdate: "2025 Sep 10", pubdate: "2027 Jan" }, "pubmed"), 2025);
+  assert.equal(frontendVisibleYear({ epubdate: "2027 Jan", pubdate: "2026 Dec" }, "pubmed"), 2026);
   assert.equal(frontendVisibleYear({ pubdate: "2027 Jan" }, "pubmed"), 2027);
   assert.equal(frontendVisibleYear({ pubYear: "2026" }, "europepmc"), 2026);
   assert.equal(frontendVisibleYear({ bibjson: { year: "2025" } }, "doaj"), 2025);
@@ -742,11 +743,12 @@ test("future-year records are excluded by first-publication year, not later prin
     { pmid: "1", pubdate: "2027 Jan" },
     { pmid: "2", pubdate: "2026 Dec" },
     { pmid: "3", pubdate: "2025 Nov" },
-    { pmid: "4", epubdate: "2025 Sep 10", pubdate: "2027 Jan" }
+    { pmid: "4", epubdate: "2025 Sep 10", pubdate: "2027 Jan" },
+    { pmid: "5", epubdate: "2027 Jan", pubdate: "2025 Dec" }
   ];
   assert.deepEqual(
     filterFutureYearRecords(rows, "pubmed", 2026).map(row => row.pmid),
-    ["2", "3", "4"]
+    ["2", "3", "4", "5"]
   );
 });
 

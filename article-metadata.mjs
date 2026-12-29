@@ -112,22 +112,44 @@ export function extractArticleSearchMetadata(article) {
 
 
 /**
- * Choose the publication date used for visible-year filtering and sorting.
- * PubMed's ESummary pubdate can describe a later print issue even when the
- * article was first published electronically years earlier. Prefer epubdate
- * for PubMed so the displayed year agrees with ESearch's publication-date
- * filter; retain the existing precedence for other providers.
+ * Choose the date used for visible-year filtering and sorting.
+ * PubMed records can expose separate electronic and print publication dates.
+ * For year-based behavior, use the earlier publication year when both exist;
+ * this matches PubMed's Publication Date handling. Keep the existing field
+ * precedence for other providers.
  */
-export function selectPreferredPublicationDate(article, source) {
-  const fields = source === "pubmed"
-    ? ["epubdate", "year", "publication_year", "pubYear", "pubdate", "publication_date"]
-    : ["year", "publication_year", "pubYear", "pubdate", "publication_date"];
-
+function firstUsablePublicationDate(article, fields) {
   for (const field of fields) {
     const value = article?.[field];
     if (typeof value === "string" && value.trim()) return value.trim();
     if (typeof value === "number" && Number.isFinite(value)) return String(value);
   }
-
   return "";
+}
+
+function publicationYearFromDate(value) {
+  const match = String(value || "").match(/\\b(?:18|19|20)\\d{2}\\b/);
+  return match ? Number(match[0]) : 0;
+}
+
+export function selectPreferredPublicationDate(article, source) {
+  const fallbackFields = ["year", "publication_year", "pubYear", "pubdate", "publication_date"];
+  const fallbackDate = firstUsablePublicationDate(article, fallbackFields);
+
+  if (source !== "pubmed") return fallbackDate;
+
+  const electronicDate = firstUsablePublicationDate(article, ["epubdate"]);
+  if (!electronicDate) return fallbackDate;
+  if (!fallbackDate) return electronicDate;
+
+  const electronicYear = publicationYearFromDate(electronicDate);
+  const fallbackYear = publicationYearFromDate(fallbackDate);
+
+  if (electronicYear && fallbackYear) {
+    return electronicYear <= fallbackYear ? electronicDate : fallbackDate;
+  }
+
+  // Prefer the conventional publication date when an earlier year cannot be
+  // established from both fields; do not guess based on an unparseable value.
+  return fallbackYear ? fallbackDate : (electronicYear ? electronicDate : fallbackDate);
 }

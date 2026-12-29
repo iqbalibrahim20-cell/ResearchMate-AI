@@ -882,7 +882,7 @@ function showFilterLimitations() {
     (state.sources.includes("europepmc") || state.sources.includes("pubmed")) &&
     (state.sort === "year-desc" || state.sort === "year-asc")
   ) {
-    messages.push("Dalam urutan Terbaru/Terlama, tanggal antar-database tidak identik: PubMed memakai tanggal publikasi elektronik pertama (epubdate) bila tersedia dan fallback ke pubdate; Europe PMC memakai FIRST_PDATE; OpenAlex memakai publication_year. Karena definisinya berbeda, posisi rekaman antar-sumber dapat sedikit berbeda.");
+    messages.push("Dalam urutan Terbaru/Terlama, tanggal antar-database tidak identik: PubMed memakai tahun paling awal antara tanggal elektronik (epubdate) dan cetak (pubdate); Europe PMC memakai FIRST_PDATE; OpenAlex memakai publication_year. Karena definisinya berbeda, posisi rekaman antar-sumber dapat sedikit berbeda.");
   }
   if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
     messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");

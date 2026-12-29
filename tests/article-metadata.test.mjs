@@ -266,13 +266,23 @@ test("PubMed chronological sorting skips EFetch because relevance metadata is no
 });
 
 
-test("PubMed prefers first electronic publication date over a later print issue date", () => {
+test("PubMed uses the earlier year when electronic publication precedes the print issue", () => {
   assert.equal(
     selectPreferredPublicationDate({
       epubdate: "2025 Sep 10",
       pubdate: "2027 Jan"
     }, "pubmed"),
     "2025 Sep 10"
+  );
+});
+
+test("PubMed uses the earlier print year when electronic publication is later", () => {
+  assert.equal(
+    selectPreferredPublicationDate({
+      epubdate: "2027 Jan",
+      pubdate: "2026 Dec"
+    }, "pubmed"),
+    "2026 Dec"
   );
 });
 
