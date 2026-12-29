@@ -2100,7 +2100,7 @@ async function main() {
     " completed (" + execution.provider_errors + " errors, " + execution.provider_incomplete + " incomplete)." +
     " Combined rows: " + execution.combined_completed + "/" + execution.combined_total +
     " completed (" + execution.combined_errors + " errors, " + execution.combined_incomplete + " incomplete)." +
-    " Results are first-page-only and should be interpreted descriptively."
+    " Results mirror the frontend-visible first page and should be interpreted descriptively."
   );
 }
 
