@@ -18,11 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: live-provider-query-smoke
+  group: live-provider-query-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   live-provider-smoke:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
