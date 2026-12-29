@@ -94,14 +94,53 @@ jobs:
         with:
           node-version: 22
 
+      - name: Check isolated Preview Worker availability
+        id: preview
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+
+          const url = new URL(process.env.RESEARCHMATE_WORKER_URL);
+          const response = await fetch(url, {
+            method: "OPTIONS",
+            signal: AbortSignal.timeout(10_000)
+          });
+          const body = await response.text();
+          let payload = null;
+          try {
+            payload = body ? JSON.parse(body) : null;
+          } catch {
+            // Non-JSON responses remain unexpected unless the status is 204.
+          }
+
+          if (response.status === 204) {
+            appendFileSync(process.env.GITHUB_OUTPUT, "available=true\n");
+            console.log("Isolated PubMed Preview is provisioned.");
+          } else if (
+            response.status === 404 &&
+            payload?.error_code === 1042 &&
+            payload?.error_name === "workers_dev_script_not_found"
+          ) {
+            appendFileSync(process.env.GITHUB_OUTPUT, "available=false\n");
+            console.log("::notice::Isolated PubMed Preview is intentionally not provisioned; diagnostic benchmark skipped.");
+          } else {
+            throw new Error(
+              "Unexpected Preview preflight response: HTTP " +
+              response.status + " " + body.slice(0, 1000)
+            );
+          }
+          NODE
+
       - name: Allow the unkeyed NCBI rate-limit window to settle
+        if: steps.preview.outputs.available == 'true'
         run: sleep 2
 
       - name: Run PubMed-only first-page benchmark against isolated PR Preview
+        if: steps.preview.outputs.available == 'true'
         run: node validation/run-known-item-retrieval.mjs
 
       - name: Upload isolated PubMed Preview results
-        if: always()
+        if: always() && steps.preview.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: pubmed-efetch-preview-retrieval-pilot

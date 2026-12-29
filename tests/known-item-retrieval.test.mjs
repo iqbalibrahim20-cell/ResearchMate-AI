@@ -1348,6 +1348,18 @@ test("PubMed Preview benchmark waits for production baseline to avoid overlappin
   );
   assert.match(
     workflowSource,
-    /Allow the unkeyed NCBI rate-limit window to settle[\s\S]*?run: sleep 2/
+    /name: Check isolated Preview Worker availability[\s\S]*?method: "OPTIONS"/
+  );
+  assert.match(
+    workflowSource,
+    /available=false[\s\S]*?available=true/
+  );
+  assert.match(
+    workflowSource,
+    /if: steps\.preview\.outputs\.available == 'true'[\s\S]*?run: sleep 2/
+  );
+  assert.match(
+    workflowSource,
+    /if: always\(\) && steps\.preview\.outputs\.available == 'true'/
   );
 });
