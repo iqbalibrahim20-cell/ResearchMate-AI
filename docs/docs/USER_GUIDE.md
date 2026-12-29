@@ -1,6 +1,6 @@
 # ResearchMate AI — User Guide
 
-**Application build documented:** `2026.12.11-r16` (GitHub Pages UI; Cloudflare Worker production version `#52`, checked 11 December 2026)
+**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed). **GitHub Pages main-branch source:** build label `2026.12.11-r16` (source rechecked 30 December; live deployment status not independently revalidated). **Cloudflare production Worker:** version `#52`, 100% traffic, deployed 9 December 2026 at 04:19 UTC and rechecked through the Cloudflare API on 30 December 2026.
 
 This guide explains what the current application does, how to search, and how to interpret its results and warnings. ResearchMate is a discovery and metadata-tracing aid; it is not a systematic-review platform, an evidence-grading tool, or a substitute for reading the original article.
 
@@ -180,13 +180,27 @@ Always inspect the article itself, its publication status, and its licence terms
 7. Confirm that the actual methods, population, outcomes, and results support the statement being cited.
 8. Record the search date, source, query, filters, and any screening decisions when preparing a formal review.
 
-## 9. Privacy and responsible use
+## 9. How relevance ordering works (r18 candidate)
+
+The r18 candidate introduces an experimental hybrid ranking for the `relevance` sort mode:
+
+`hybrid score = 0.70 × lexical score + 0.30 × normalized RRF score`
+
+The lexical component compares query concepts with article titles, indexed keywords, and abstracts when those fields are supplied by a provider. Current field weights are title 1.00, keywords 0.90, and abstract 0.72. The RRF component uses the original provider position and is normalized within the candidate pool. The lexical scorer also preserves short clinical subtype markers in context, such as vitamin A/D, type 1/2, HIV-1, IL-6, CD-4, and T/B-cell forms, instead of letting generic short-token filtering erase those distinctions. This is a lexical distinction only; it is not clinical concept validation.
+
+This calculation changes candidate order only. It does not remove articles and is not a clinical relevance classifier, a study-design filter, a journal-quality score, or an appraisal of bias or certainty. The weights are experimental, not a validated optimum. Metadata availability differs by source. The currently deployed production Worker (`#52`, rechecked 30 December 2026) retrieves PubMed records through ESummary and does not enrich them with full abstracts or MeSH through EFetch. PR #61 adds optional EFetch enrichment for relevance sorting and has been tested on an isolated Worker Preview; it is not yet part of the live application. Until the PR is reviewed and deployed, production ranking therefore has less PubMed text metadata than the Preview candidate.
+
+Validation report schema 1.9.0 stores the exact lexical inputs used for each candidate (title, title variants, abstract, and keywords) alongside the score components. This supports offline score reconstruction from the report artifact; it does not independently validate source metadata or the clinical suitability of the query.
+
+The r18 source branch is not the live public build until it is reviewed, merged, and deployed. Check the build label shown in the application before relying on a documented feature.
+
+## 10. Privacy and responsible use
 
 Search terms are transmitted to external database services. Do not include patient-identifiable information, medical record numbers, dates of birth, confidential case details, credentials, or unpublished sensitive information in a search query.
 
 ResearchMate is not a source of clinical advice and should not be used as the sole basis for patient-care decisions, research ethics decisions, or evidence certainty judgements.
 
-## 10. Known limitations
+## 11. Known limitations
 
 - Search coverage is limited to the currently integrated services and the fields they expose.
 - Database queries, filters, indexing, and metadata completeness differ.

@@ -2,22 +2,29 @@ name: Live provider query compatibility smoke
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths:
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
+      - "article-metadata.mjs"
+      - "worker.js"
+      - "tests/live-query-smoke.test.mjs"
+      - "tests/preview-pubmed-efetch-smoke.test.mjs"
+      - ".github/workflows/live-provider-query-smoke.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: live-provider-query-smoke
+  group: live-provider-query-smoke-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   live-provider-smoke:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,3 +38,8 @@ jobs:
 
       - name: Smoke-test generated queries against upstream databases
         run: node --test tests/live-query-smoke.test.mjs
+
+      - name: Smoke-test PR #61 Worker Preview through PubMed EFetch
+        env:
+          RESEARCHMATE_WORKER_URL: https://pr-61-pubmed-efetch-20261230-researchmate-api.baliemmm.workers.dev
+        run: node --test tests/preview-pubmed-efetch-smoke.test.mjs

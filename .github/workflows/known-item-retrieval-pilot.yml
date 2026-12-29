@@ -6,6 +6,10 @@ on:
       - main
     paths:
       - "index.html"
+      - "article-relevance.mjs"
+      - "article-metadata.mjs"
+      - "tests/article-metadata.test.mjs"
+      - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
@@ -18,10 +22,15 @@ on:
       - "validation/run-known-item-retrieval.mjs"
       - ".github/workflows/known-item-retrieval-pilot.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths:
       - "index.html"
+      - "article-relevance.mjs"
+      - "article-metadata.mjs"
+      - "tests/article-metadata.test.mjs"
+      - "tests/article-relevance.test.mjs"
       - "worker.js"
       - "research-query-engine.mjs"
       - "retrieval-query.mjs"
@@ -39,11 +48,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: known-item-retrieval-pilot
-  cancel-in-progress: false
+  group: known-item-retrieval-pilot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   retrieval-pilot:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -57,14 +67,159 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run first-page retrieval benchmark against selected providers
+      - name: Run first-page retrieval benchmark against all selected providers on production baseline
         run: node validation/run-known-item-retrieval.mjs
 
-      - name: Upload retrieval results
+      - name: Upload production baseline retrieval results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: known-item-first-page-retrieval-pilot
+          name: known-item-first-page-retrieval-production-baseline
           path: validation/known-item-retrieval-results-latest.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  pubmed-preview-pilot:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: retrieval-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RESEARCHMATE_WORKER_URL: https://pr-61-pubmed-efetch-20261230-researchmate-api.baliemmm.workers.dev
+      RESEARCHMATE_SOURCES: pubmed
+      RESEARCHMATE_REPORT_PATH: validation/reports/pubmed-efetch-preview-pilot-latest.json
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check isolated Preview Worker availability
+        id: preview
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+
+          const url = new URL(process.env.RESEARCHMATE_WORKER_URL);
+          const response = await fetch(url, {
+            method: "OPTIONS",
+            signal: AbortSignal.timeout(10_000)
+          });
+          const body = await response.text();
+          let payload = null;
+          try {
+            payload = body ? JSON.parse(body) : null;
+          } catch {
+            // Non-JSON responses remain unexpected unless the status is 204.
+          }
+
+          if (response.status === 204) {
+            appendFileSync(process.env.GITHUB_OUTPUT, "available=true\n");
+            console.log("Isolated PubMed Preview is provisioned.");
+          } else if (
+            response.status === 404 &&
+            (
+              (
+                payload?.error_code === 1042 &&
+                payload?.error_name === "workers_dev_script_not_found"
+              ) ||
+              /<title>Page not found<\/title>/i.test(body)
+            )
+          ) {
+            appendFileSync(process.env.GITHUB_OUTPUT, "available=false\n");
+            console.log("::notice::Isolated PubMed Preview is intentionally not provisioned; diagnostic benchmark skipped.");
+          } else {
+            throw new Error(
+              "Unexpected Preview preflight response: HTTP " +
+              response.status + " " + body.slice(0, 1000)
+            );
+          }
+          NODE
+
+      - name: Allow the unkeyed NCBI rate-limit window to settle
+        if: steps.preview.outputs.available == 'true'
+        run: sleep 2
+
+      - name: Run PubMed-only first-page benchmark against isolated PR Preview
+        if: steps.preview.outputs.available == 'true'
+        run: node validation/run-known-item-retrieval.mjs
+
+      - name: Verify PubMed Preview benchmark contains only completed rows
+        if: steps.preview.outputs.available == 'true'
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+
+          const report = JSON.parse(await readFile(
+            "validation/reports/pubmed-efetch-preview-pilot-latest.json",
+            "utf8"
+          ));
+          const rows = Array.isArray(report.results) ? report.results : [];
+          const incomplete = rows.filter(row => row.status !== "completed");
+          const relevanceRows = rows.filter(row => row.sort_mode === "relevance");
+          const yearDescRows = rows.filter(row => row.sort_mode === "year-desc");
+          const invalidEnrichment = relevanceRows.filter(row => {
+            const metadata = row.metadata_enrichment;
+            return (
+              metadata?.status !== "complete" ||
+              metadata?.requested_records !== 20 ||
+              metadata?.matched_records !== 20 ||
+              metadata?.enriched_records !== 20
+            );
+          });
+          const invalidChronologicalSkip = yearDescRows.filter(row =>
+            row.metadata_enrichment?.status !== "skipped" ||
+            row.metadata_enrichment?.reason !== "chronological_sort_does_not_use_relevance_metadata"
+          );
+          if (
+            report.sources?.length !== 1 ||
+            report.sources[0] !== "pubmed" ||
+            rows.length !== 20 ||
+            relevanceRows.length !== 10 ||
+            yearDescRows.length !== 10 ||
+            incomplete.length > 0 ||
+            invalidEnrichment.length > 0 ||
+            invalidChronologicalSkip.length > 0
+          ) {
+            throw new Error("PubMed Preview benchmark or EFetch enrichment is incomplete: " + JSON.stringify({
+              sources: report.sources,
+              rows: rows.length,
+              relevance_rows: relevanceRows.length,
+              year_desc_rows: yearDescRows.length,
+              incomplete: incomplete.map(row => ({
+                case_id: row.case_id,
+                query_type: row.query_type,
+                sort_mode: row.sort_mode,
+                status: row.status,
+                error: row.error
+              })),
+              invalid_enrichment: invalidEnrichment.map(row => ({
+                case_id: row.case_id,
+                query_type: row.query_type,
+                metadata_enrichment: row.metadata_enrichment
+              })),
+              invalid_chronological_skip: invalidChronologicalSkip.map(row => ({
+                case_id: row.case_id,
+                query_type: row.query_type,
+                metadata_enrichment: row.metadata_enrichment
+              }))
+            }));
+          }
+          console.log("PubMed Preview benchmark is complete: 20/20 rows; EFetch enrichment is complete for all 200 relevance candidates; chronological rows correctly skip EFetch.");
+          NODE
+
+      - name: Record that the PubMed Preview benchmark was skipped
+        if: steps.preview.outputs.available == 'false'
+        run: echo "Preview is not provisioned. No EFetch benchmark was run; do not cite this job as Preview validation."
+
+      - name: Upload isolated PubMed Preview results
+        if: always() && steps.preview.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubmed-efetch-preview-retrieval-pilot
+          path: validation/reports/pubmed-efetch-preview-pilot-latest.json
           if-no-files-found: warn
           retention-days: 30

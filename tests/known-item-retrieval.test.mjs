@@ -15,8 +15,12 @@ import {
   deduplicateSourceRecords,
   deduplicateAcrossProviders,
   reciprocalRankFusionScore,
+  sortProviderRecordsByRelevance,
+  rankProviderRecordsByRelevance,
   sortCombinedGroups,
+  rankCombinedGroupsByRelevance,
   assessCombinedFirstPageCompleteness,
+  getCombinedCandidateRecords,
   paginationCapReached,
   matchReferenceToRecord,
   eligiblePositiveReferences,
@@ -25,6 +29,8 @@ import {
   frontendVisibleYear,
   filterFutureYearRecords,
   summarizeQueryResult,
+  summarizeMetadataCoverage,
+  summarizeCombinedQueryResult,
   summarizeBenchmarkRunStatus
 } from "../validation/run-known-item-retrieval.mjs";
 
@@ -388,6 +394,166 @@ test("within-provider duplicates are distinguished from cross-provider duplicate
   assert.deepEqual(result.groups[0].source_ranks, { openalex: 2, pubmed: 3 });
 });
 
+test("provider relevance sorting combines query text with upstream rank", () => {
+  const records = [
+    {
+      title: "Calcium biomarkers in older adults",
+      __researchmate_source_rank: 1
+    },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      abstract: "This systematic review evaluates calcium supplementation.",
+      __researchmate_source_rank: 10
+    }
+  ];
+
+  const sorted = sortProviderRecordsByRelevance(
+    records,
+    "pubmed",
+    "calcium supplementation preeclampsia pregnancy"
+  );
+
+  assert.equal(sorted[0].title, "Calcium for pre-eclampsia prevention during pregnancy");
+});
+
+test("ranking diagnostics retain reproducible provider and combined hybrid score components", () => {
+  const providerRows = rankProviderRecordsByRelevance([
+    { title: "Calcium biomarkers in older adults", __researchmate_source_rank: 1 },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      abstract: "This systematic review evaluates calcium supplementation.",
+      __researchmate_source_rank: 10
+    }
+  ], "pubmed", "calcium supplementation preeclampsia pregnancy");
+
+  assert.equal(providerRows.length, 2);
+  for (const item of providerRows) {
+    assert.ok(item.ranking_inputs);
+    assert.ok(typeof item.ranking_inputs.title === "string");
+    assert.ok(Array.isArray(item.ranking_inputs.keywords));
+    assert.ok(item.lexical_score >= 0 && item.lexical_score <= 1);
+    assert.ok(item.normalized_rrf_score >= 0 && item.normalized_rrf_score <= 1);
+    assert.ok(Math.abs(
+      item.hybrid_score -
+      (item.lexical_score * 0.7 + item.normalized_rrf_score * 0.3)
+    ) < 1e-12);
+  }
+  assert.equal(providerRows[0].record.title,
+    "Calcium for pre-eclampsia prevention during pregnancy");
+
+  const groups = [
+    { title: "Rank-only record", source_ranks: { pubmed: 1 } },
+    {
+      title: "Query-matching record",
+      abstract: "Calcium supplementation for pre-eclampsia during pregnancy",
+      source_ranks: { openalex: 8 }
+    }
+  ];
+  const combinedRows = rankCombinedGroupsByRelevance(
+    groups,
+    "calcium supplementation preeclampsia pregnancy"
+  );
+  assert.equal(combinedRows.length, 2);
+  for (const item of combinedRows) {
+    assert.ok(item.ranking_inputs);
+    assert.ok(typeof item.ranking_inputs.title === "string");
+    assert.ok(Array.isArray(item.ranking_inputs.keywords));
+    assert.ok(item.lexical_score >= 0 && item.lexical_score <= 1);
+    assert.ok(item.normalized_rrf_score >= 0 && item.normalized_rrf_score <= 1);
+    assert.ok(Math.abs(
+      item.hybrid_score -
+      (item.lexical_score * 0.7 + item.normalized_rrf_score * 0.3)
+    ) < 1e-12);
+  }
+  assert.equal(combinedRows[0].group.title, "Query-matching record");
+  assert.equal(
+    combinedRows[0].ranking_inputs.abstract,
+    "Calcium supplementation for pre-eclampsia during pregnancy"
+  );
+});
+
+test("combined report persists the hybrid score breakdown after cross-provider deduplication", () => {
+  const referenceSet = {
+    articles: [{
+      ...reference,
+      source_presence: {
+        openalex: "present",
+        pubmed: "present",
+        europepmc: "present",
+        doaj: "absent"
+      }
+    }]
+  };
+  const matchingRecord = {
+    title: "Guidelines for medical nutrition therapy in gestational diabetes",
+    year: 2020,
+    doi: reference.doi,
+    pmid: reference.pmid,
+    abstract: "Gestational diabetes nutrition therapy and pregnancy outcomes.",
+    __researchmate_source_rank: 1
+  };
+  const providerRows = [
+    {
+      source: "openalex",
+      fetchResult: {
+        first_page_records: [{ ...matchingRecord, id: "https://openalex.org/W12345" }],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 1
+      }
+    },
+    {
+      source: "pubmed",
+      fetchResult: {
+        first_page_records: [{ ...matchingRecord, pmid: reference.pmid }],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 1
+      }
+    },
+    {
+      source: "europepmc",
+      fetchResult: {
+        first_page_records: [],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 0
+      }
+    },
+    {
+      source: "doaj",
+      fetchResult: {
+        first_page_records: [],
+        first_page_has_more: false,
+        first_page_year_candidate_count: 0
+      }
+    }
+  ];
+
+  const result = summarizeCombinedQueryResult(
+    referenceSet,
+    { id: "NUTR-01", topic: "Gestational diabetes and nutrition therapy" },
+    "broad",
+    "relevance",
+    "gestational diabetes nutrition therapy",
+    providerRows
+  );
+
+  assert.equal(result.status, "completed");
+  assert.equal(result.retrieved_positive_reference_count, 1);
+  assert.equal(result.unique_candidate_count_after_cross_provider_deduplication, 1);
+  const candidate = result.first_page_candidates[0];
+  const ranking = candidate.ranking;
+  assert.equal(ranking.algorithm, "query-aware-hybrid-v1");
+  assert.equal(
+    candidate.ranking_inputs.abstract,
+    "Gestational diabetes nutrition therapy and pregnancy outcomes."
+  );
+  assert.ok(candidate.ranking_inputs.title_variants.includes(candidate.title));
+  assert.ok(Math.abs(
+    ranking.hybrid_score -
+    (ranking.lexical_score * 0.7 + ranking.normalized_rrf_score * 0.3)
+  ) < 0.000001);
+  assert.ok(ranking.raw_rrf_score > 0);
+});
+
 test("RRF uses preserved provider ranks and title sorting breaks exact-score ties", () => {
   const score = reciprocalRankFusionScore({ openalex: 1, pubmed: 3 });
   assert.equal(score, (1 / 61) + (1 / 63));
@@ -406,6 +572,50 @@ test("RRF uses preserved provider ranks and title sorting breaks exact-score tie
   assert.deepEqual(
     sortCombinedGroups(groups, "year-desc").map(item => item.year),
     [2024, 2022, 2020]
+  );
+});
+
+test("combined relevance reranking promotes query-matching titles over rank-only candidates", () => {
+  const groups = [
+    {
+      title: "Unrelated article about calcium biomarkers in older adults",
+      year: 2024,
+      source_ranks: { pubmed: 1 }
+    },
+    {
+      title: "Calcium for pre-eclampsia prevention during pregnancy",
+      year: 2022,
+      source_ranks: { openalex: 8 },
+      abstract: "This systematic review evaluates calcium supplementation."
+    },
+    {
+      title: "Pre-eclampsia and calcium supplementation in pregnancy",
+      year: 2023,
+      source_ranks: { europepmc: 5 },
+      keywords: ["calcium", "pre-eclampsia", "pregnancy"]
+    }
+  ];
+
+  const sorted = sortCombinedGroups(
+    groups,
+    "relevance",
+    "calcium supplementation preeclampsia pregnancy"
+  );
+
+  assert.equal(sorted[0].title, "Pre-eclampsia and calcium supplementation in pregnancy");
+  assert.equal(sorted[1].title, "Calcium for pre-eclampsia prevention during pregnancy");
+  assert.equal(sorted[2].title, "Unrelated article about calcium biomarkers in older adults");
+});
+
+test("combined relevance reranking retains RRF as fallback when metadata has no lexical match", () => {
+  const groups = [
+    { title: "Alpha record", source_ranks: { openalex: 4 } },
+    { title: "Beta record", source_ranks: { openalex: 1, pubmed: 1 } }
+  ];
+
+  assert.equal(
+    sortCombinedGroups(groups, "relevance", "unmatched clinical concept")[0].title,
+    "Beta record"
   );
 });
 
@@ -521,20 +731,24 @@ test("unrelated records with different identifiers are not identity conflicts", 
 
 test("frontend publication-year mapping is replicated for each provider", () => {
   assert.equal(frontendVisibleYear({ publication_year: 2026 }, "openalex"), 2026);
+  assert.equal(frontendVisibleYear({ epubdate: "2025 Sep 10", pubdate: "2027 Jan" }, "pubmed"), 2025);
+  assert.equal(frontendVisibleYear({ epubdate: "2027 Jan", pubdate: "2026 Dec" }, "pubmed"), 2026);
   assert.equal(frontendVisibleYear({ pubdate: "2027 Jan" }, "pubmed"), 2027);
   assert.equal(frontendVisibleYear({ pubYear: "2026" }, "europepmc"), 2026);
   assert.equal(frontendVisibleYear({ bibjson: { year: "2025" } }, "doaj"), 2025);
 });
 
-test("future-year records are excluded before the visible first page is filled", () => {
+test("future-year records are excluded by first-publication year, not later print issue year", () => {
   const rows = [
     { pmid: "1", pubdate: "2027 Jan" },
     { pmid: "2", pubdate: "2026 Dec" },
-    { pmid: "3", pubdate: "2025 Nov" }
+    { pmid: "3", pubdate: "2025 Nov" },
+    { pmid: "4", epubdate: "2025 Sep 10", pubdate: "2027 Jan" },
+    { pmid: "5", epubdate: "2027 Jan", pubdate: "2025 Dec" }
   ];
   assert.deepEqual(
     filterFutureYearRecords(rows, "pubmed", 2026).map(row => row.pmid),
-    ["2", "3"]
+    ["2", "3", "4", "5"]
   );
 });
 
@@ -564,29 +778,67 @@ test("combined relevance page is complete when 20 unique initial-page records ar
   assert.equal(result.reason, null);
 });
 
-test("combined relevance page is incomplete when fewer than 20 initial unique records remain and a source has more", () => {
+test("DOAJ year-desc combined candidates retain the full bounded 100-record window", () => {
+  const records = Array.from({ length: 20 }, (_, index) => ({ id: "visible-" + index }));
+  const combinedRecords = Array.from({ length: 60 }, (_, index) => ({ id: "doaj-" + index }));
+  const selected = getCombinedCandidateRecords("doaj", {
+    records,
+    combined_records: combinedRecords,
+    first_page_records: Array(100).fill({})
+  }, "year-desc");
+  assert.equal(selected.length, 60);
+  assert.equal(selected[0].id, "doaj-0");
+  assert.equal(getCombinedCandidateRecords("doaj", { records }, "relevance").length, 20);
+});
+
+test("provider follow-up pagination errors keep combined first-page scores unscored", () => {
   const providerRows = [
-    { source: "openalex", fetchResult: { first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true } },
-    { source: "pubmed", fetchResult: { first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true } }
+    { source: "openalex", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: false } },
+    { source: "pubmed", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: false, pagination_error: "cursor request failed" } }
+  ];
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 30);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.reason, "one_or_more_provider_pagination_windows_incomplete");
+  assert.deepEqual(result.incomplete_sources, ["pubmed"]);
+});
+
+test("combined relevance page is incomplete when fewer than 20 visible unique records remain and a provider has more", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { records: [], first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } },
+    { source: "pubmed", fetchResult: { records: [], first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } }
   ];
 
   const result = assessCombinedFirstPageCompleteness(providerRows, "relevance", 17);
   assert.equal(result.status, "incomplete");
-  assert.equal(result.reason, "initial_cross_provider_deduplication_left_fewer_than_20_while_a_provider_reports_more");
+  assert.equal(result.reason, "visible_cross_provider_candidate_pool_has_fewer_than_20_while_a_provider_reports_more");
   assert.deepEqual(result.incomplete_sources, ["openalex", "pubmed"]);
 });
 
-test("combined year-desc page is incomplete when a source has fewer than 20 initial year candidates and more results", () => {
+test("combined year-desc page is complete after provider cursors fill 20 valid candidates", () => {
   const providerRows = [
-    { source: "openalex", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true } },
-    { source: "pubmed", fetchResult: { first_page_records: Array(11).fill({}), first_page_year_candidate_count: 11, first_page_has_more: true } },
-    { source: "europepmc", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true } },
-    { source: "doaj", fetchResult: { first_page_records: Array(60).fill({}), first_page_year_candidate_count: 60, first_page_has_more: false } }
+    { source: "openalex", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } },
+    { source: "pubmed", fetchResult: { records: Array(20).fill({}), first_page_records: Array(11).fill({}), first_page_year_candidate_count: 11, first_page_has_more: true, has_more: true } },
+    { source: "europepmc", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } },
+    { source: "doaj", fetchResult: { records: Array(20).fill({}), combined_records: Array(60).fill({}), first_page_records: Array(60).fill({}), first_page_year_candidate_count: 60, first_page_has_more: false, has_more: false } }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
+  assert.equal(result.status, "completed");
+  assert.equal(result.reason, null);
+  assert.deepEqual(result.incomplete_sources, []);
+});
+
+test("combined year-desc page remains incomplete when a provider still has fewer than 20 candidates and more pages", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: true } },
+    { source: "pubmed", fetchResult: { records: Array(19).fill({}), first_page_records: Array(11).fill({}), has_more: true } },
+    { source: "europepmc", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: true } },
+    { source: "doaj", fetchResult: { records: Array(20).fill({}), combined_records: Array(60).fill({}), first_page_records: Array(60).fill({}), has_more: false } }
   ];
 
   const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
   assert.equal(result.status, "incomplete");
-  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more");
+  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_visible_candidates_and_reports_more");
   assert.deepEqual(result.incomplete_sources, ["pubmed"]);
 });
 
@@ -613,30 +865,39 @@ test("year-desc treats 20 raw records with a within-provider duplicate as only 1
 
   const providerRows = [
     { source: "openalex", fetchResult: {
+      records: unique.records,
       first_page_records: raw,
       first_page_year_candidate_count: unique.records.length,
-      first_page_has_more: true
+      first_page_has_more: true,
+      has_more: true
     } },
     { source: "pubmed", fetchResult: {
+      records: Array(20).fill({}),
       first_page_records: Array(20).fill({}),
       first_page_year_candidate_count: 20,
-      first_page_has_more: true
+      first_page_has_more: true,
+      has_more: true
     } },
     { source: "europepmc", fetchResult: {
+      records: Array(20).fill({}),
       first_page_records: Array(20).fill({}),
       first_page_year_candidate_count: 20,
-      first_page_has_more: true
+      first_page_has_more: true,
+      has_more: true
     } },
     { source: "doaj", fetchResult: {
+      records: Array(20).fill({}),
+      combined_records: Array(100).fill({}),
       first_page_records: Array(100).fill({}),
       first_page_year_candidate_count: 100,
-      first_page_has_more: false
+      first_page_has_more: false,
+      has_more: false
     } }
   ];
 
   const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
   assert.equal(result.status, "incomplete");
-  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more");
+  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_visible_candidates_and_reports_more");
   assert.deepEqual(result.incomplete_sources, ["openalex"]);
 
   const runnerSource = readFileSync(
@@ -742,23 +1003,34 @@ test("combined first-page errors are reported even when other sources return can
   assert.deepEqual(result.provider_errors, [{ source: "pubmed", error: "HTTP 503" }]);
 });
 
-test("combined results use only first_page_records and never provider-paginated records as a fallback", () => {
+test("combined results mirror frontend-visible provider candidate windows and preserve ranking audit", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
-  assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
-  assert.match(runnerSource, /combined_first_page_only: true/);
-  assert.match(runnerSource, /schema_version: "1\.5\.0"/);
+  assert.match(runnerSource, /getCombinedCandidateRecords\(row\.source, row\.fetchResult, sortMode\)/);
+  assert.match(runnerSource, /fetchResult\.combined_records/);
+  assert.match(runnerSource, /fetchResult\.records/);
+  assert.match(runnerSource, /combined_first_page_only: false/);
+  assert.match(runnerSource, /schema_version: "1\.9\.0"/);
+  assert.match(runnerSource, /score_breakdown_persisted: true/);
+  assert.match(runnerSource, /score_inputs_persisted: true/);
+  assert.match(runnerSource, /score_input_fields/);
+  assert.match(runnerSource, /normalized_rrf_score/);
+  assert.match(runnerSource, /hybrid_score/);
+  assert.match(runnerSource, /max_concurrent_requests_per_provider: 1/);
 });
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
-  assert.match(runnerSource, /source_selection_mode: "Provider-specific results are tested separately/);
-  assert.match(runnerSource, /combined_all_mode_tested: true/);
+  assert.match(runnerSource, /source_selection_mode: SOURCES\.length > 1/);
+  assert.match(runnerSource, /combined_all_mode_tested: SOURCES\.length > 1/);
   assert.match(runnerSource, /combined_results/);
-  assert.match(runnerSource, /Reciprocal Rank Fusion/);
-  assert.match(runnerSource, /combined_first_page_only: true/);
+  assert.match(runnerSource, /reciprocalRankFusionScore/);
+  assert.match(runnerSource, /combined_first_page_only: false/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
   assert.match(runnerSource, /worker_validation_scope:/);
   assert.match(runnerSource, /does not execute a worker/);
+  assert.match(runnerSource, /RESEARCHMATE_SOURCES/);
+  assert.match(runnerSource, /RESEARCHMATE_REPORT_PATH/);
+  assert.match(runnerSource, /new URL\(WORKER_URL\)\.hostname\.toLowerCase\(\) === "researchmate-api\.baliemmm\.workers\.dev"/);
 });
 
 test("failed provider requests are unresolved and never counted as retrieval misses", () => {
@@ -841,6 +1113,16 @@ test("candidate title and publication-year precedence mirror frontend mapArticle
   );
   assert.equal(result.first_page_candidates[0].title, "Frontend-selected title");
   assert.equal(result.first_page_candidates[0].year, 2023);
+  assert.equal(result.first_page_candidates[0].ranking.algorithm, "query-aware-hybrid-v1");
+  assert.equal(result.first_page_candidates[0].ranking_inputs.title, "Frontend-selected title");
+  assert.equal(result.first_page_candidates[0].ranking_inputs.abstract, "");
+  assert.ok(Math.abs(
+    result.first_page_candidates[0].ranking.hybrid_score -
+    (
+      result.first_page_candidates[0].ranking.lexical_score * 0.7 +
+      result.first_page_candidates[0].ranking.normalized_rrf_score * 0.3
+    )
+  ) < 0.000001);
   assert.equal(result.below_min_year_records_filtered, null);
   assert.equal(result.missing_or_unparseable_year_records_filtered, null);
 });
@@ -1031,4 +1313,87 @@ test("benchmark run status is complete only when all provider and combined rows 
       total_non_completed_rows: 0
     }
   );
+});
+
+
+test("PubMed EFetch metadata coverage is measured from the same fields used by relevance ranking", () => {
+  const coverage = summarizeMetadataCoverage([
+    {
+      pmid: "31201104",
+      title: "Nutrition therapy in pregnancy",
+      abstractText: "Medical nutrition therapy for gestational diabetes.",
+      meshHeadings: ["Diabetes, Gestational", "Pregnancy"],
+      keywords: ["Medical nutrition therapy"]
+    },
+    {
+      pmid: "40000001",
+      title: "A record without metadata"
+    }
+  ], "pubmed");
+
+  assert.deepEqual(coverage, {
+    candidate_count: 2,
+    records_with_abstract: 1,
+    records_with_keywords: 1,
+    records_with_abstract_or_keywords: 1,
+    keyword_values: 3
+  });
+});
+
+
+test("PubMed Preview benchmark waits for production baseline to avoid overlapping NCBI quota use", () => {
+  const workflowSource = readFileSync(
+    new URL("../.github/workflows/known-item-retrieval-pilot.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(
+    workflowSource,
+    /pubmed-preview-pilot:\s+needs: retrieval-pilot/
+  );
+  assert.match(
+    workflowSource,
+    /name: Check isolated Preview Worker availability[\s\S]*?method: "OPTIONS"/
+  );
+  assert.match(workflowSource, /available=true/);
+  assert.match(workflowSource, /available=false/);
+  assert.match(workflowSource, /error_code === 1042/);
+  assert.match(workflowSource, /<title>Page not found/);
+  assert.match(workflowSource, /Verify PubMed Preview benchmark contains only completed rows/);
+  assert.match(workflowSource, /relevanceRows\.length !== 10/);
+  assert.match(workflowSource, /yearDescRows\.length !== 10/);
+  assert.match(workflowSource, /metadata\?\.status !== "complete"/);
+  assert.match(workflowSource, /metadata\?\.matched_records !== 20/);
+  assert.match(workflowSource, /metadata\?\.enriched_records !== 20/);
+  assert.match(workflowSource, /chronological_sort_does_not_use_relevance_metadata/);
+  assert.match(
+    workflowSource,
+    /if: steps\.preview\.outputs\.available == 'true'[\s\S]*?run: sleep 2/
+  );
+  assert.match(
+    workflowSource,
+    /if: always\(\) && steps\.preview\.outputs\.available == 'true'/
+  );
+});
+
+
+test("documentation-only pull-request edits do not rerun expensive CI workflows", () => {
+  for (const workflowPath of [
+    "../.github/workflows/researchmate-tests.yml",
+    "../.github/workflows/browser-e2e.yml"
+  ]) {
+    const workflowSource = readFileSync(
+      new URL(workflowPath, import.meta.url),
+      "utf8"
+    );
+    assert.ok(
+      workflowSource.includes([
+        "pull_request:",
+        "    branches:",
+        "      - main",
+        "    paths-ignore:",
+        '      - "**/*.md"'
+      ].join("\n"))
+    );
+    assert.match(workflowSource, /workflow_dispatch:/);
+  }
 });

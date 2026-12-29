@@ -1,7 +1,7 @@
 # ResearchMate AI — Reference Verification Guide
 
 **Framework updated:** 11 December 2026  
-**Application build:** `2026.12.11-r16` (GitHub Pages UI; Cloudflare Worker production version `#52`, checked 11 December 2026)
+**Source build documented:** `2026.12.11-r18` (PR #61 candidate; not deployed). **GitHub Pages main-branch source:** build label `2026.12.11-r16` (source rechecked 30 December; live deployment status not independently revalidated). **Cloudflare production Worker:** version `#52`, 100% traffic, deployed 9 December 2026 at 04:19 UTC and rechecked through the Cloudflare API on 30 December 2026.
 
 This guide describes a practical framework for checking scientific references. It also explains which checks the current ResearchMate application performs and what those checks do **not** establish.
 
@@ -140,6 +140,14 @@ The application uses one shared, rule-based query engine in the browser and Clou
 The rule map is limited to selected hypertension, diabetes, gestational diabetes, pregnancy-induced hypertension, and pre-eclampsia concepts. It is not a comprehensive medical ontology and does not automatically infer PICO/PECO or generate a validated systematic-review strategy. The query preview shows each database's generated core query; additional filters such as year, publication type, and open-access status may be sent separately.
 
 Search query semantics and fields differ across sources. A generated query is a reproducibility aid, not evidence that every database searched an identical information space.
+
+### 3.7 Relevance ranking is not reference verification
+
+The r18 candidate uses an experimental hybrid score to order search candidates: `0.70 × lexical score + 0.30 × normalized RRF score`. The lexical component compares the query with title, keyword, and abstract fields, when available. Pilot schema 1.9.0 stores the exact scoring inputs (title, title variants, abstract, and keywords) as well as each numerical score component, so a reviewer can recompute the score from the artifact. This is computational reproducibility of the ranking calculation, not independent confirmation that the source metadata or the clinical relevance judgement is correct.
+
+A high score does not confirm that an article is methodologically sound, applicable to the target population, free of bias, or supportive of a manuscript claim. A low score does not prove irrelevance; missing abstracts or keywords can lower the score even when a publication is suitable. The score must not replace independent screening, bibliographic verification, or critical appraisal.
+
+Metadata coverage is provider-dependent. The production Worker (`#52`, rechecked 30 December 2026) uses PubMed ESummary and does not enrich records with full abstracts or MeSH through EFetch. PR #61 adds optional EFetch enrichment for relevance sorting; this has been validated against an isolated Worker Preview but is not deployed to production. Any ranking comparison must disclose this difference in metadata coverage.
 
 ## 4. Recommended source services
 

@@ -2,8 +2,11 @@ name: ResearchMate audit regression tests
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
+    paths-ignore:
+      - "**/*.md"
   workflow_dispatch:
 
 concurrency:
@@ -15,6 +18,7 @@ permissions:
 
 jobs:
   audit-tests:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -26,5 +30,5 @@ jobs:
           node-version: 22
 
       - name: Run query, coverage, UI, and clinical benchmark regression tests
-        run: node --test tests/research-query-engine.test.mjs tests/search-coverage.test.mjs tests/ui-contracts.test.mjs tests/clinical-benchmark.test.mjs tests/known-item-reference-set.test.mjs tests/audit-reference-presence.test.mjs tests/provider-presence-audit-results.test.mjs tests/known-item-retrieval.test.mjs tests/retrieval-sort-comparison.test.mjs tests/reference-set-candidates.test.mjs tests/reviewer-packet-merge.test.mjs
+        run: node --test tests/research-query-engine.test.mjs tests/article-metadata.test.mjs tests/article-relevance.test.mjs tests/search-coverage.test.mjs tests/ui-contracts.test.mjs tests/clinical-benchmark.test.mjs tests/known-item-reference-set.test.mjs tests/audit-reference-presence.test.mjs tests/provider-presence-audit-results.test.mjs tests/known-item-retrieval.test.mjs tests/retrieval-sort-comparison.test.mjs tests/reference-set-candidates.test.mjs tests/reviewer-packet-merge.test.mjs
 
