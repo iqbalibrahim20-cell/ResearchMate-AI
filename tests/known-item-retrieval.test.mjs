@@ -28,6 +28,7 @@ import {
   frontendVisibleYear,
   filterFutureYearRecords,
   summarizeQueryResult,
+  summarizeMetadataCoverage,
   summarizeCombinedQueryResult,
   summarizeBenchmarkRunStatus
 } from "../validation/run-known-item-retrieval.mjs";
@@ -965,14 +966,17 @@ test("combined results use only first_page_records and never provider-paginated 
 
 test("provider-specific retrieval is distinguished from the combined All-provider page", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
-  assert.match(runnerSource, /source_selection_mode: "Provider-specific results are tested separately/);
-  assert.match(runnerSource, /combined_all_mode_tested: true/);
+  assert.match(runnerSource, /source_selection_mode: SOURCES\.length > 1/);
+  assert.match(runnerSource, /combined_all_mode_tested: SOURCES\.length > 1/);
   assert.match(runnerSource, /combined_results/);
   assert.match(runnerSource, /reciprocalRankFusionScore/);
   assert.match(runnerSource, /combined_first_page_only: true/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
   assert.match(runnerSource, /worker_validation_scope:/);
   assert.match(runnerSource, /does not execute a worker/);
+  assert.match(runnerSource, /RESEARCHMATE_SOURCES/);
+  assert.match(runnerSource, /RESEARCHMATE_REPORT_PATH/);
+  assert.match(runnerSource, /new URL\(WORKER_URL\)\.hostname\.toLowerCase\(\) === "researchmate-api\.baliemmm\.workers\.dev"/);
 });
 
 test("failed provider requests are unresolved and never counted as retrieval misses", () => {
@@ -1255,4 +1259,29 @@ test("benchmark run status is complete only when all provider and combined rows 
       total_non_completed_rows: 0
     }
   );
+});
+
+
+test("PubMed EFetch metadata coverage is measured from the same fields used by relevance ranking", () => {
+  const coverage = summarizeMetadataCoverage([
+    {
+      pmid: "31201104",
+      title: "Nutrition therapy in pregnancy",
+      abstractText: "Medical nutrition therapy for gestational diabetes.",
+      meshHeadings: ["Diabetes, Gestational", "Pregnancy"],
+      keywords: ["Medical nutrition therapy"]
+    },
+    {
+      pmid: "40000001",
+      title: "A record without metadata"
+    }
+  ], "pubmed");
+
+  assert.deepEqual(coverage, {
+    candidate_count: 2,
+    records_with_abstract: 1,
+    records_with_keywords: 1,
+    records_with_abstract_or_keywords: 1,
+    keyword_values: 3
+  });
 });

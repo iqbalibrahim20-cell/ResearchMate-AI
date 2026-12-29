@@ -1333,7 +1333,7 @@ function matchResults(references, records, source) {
   return { matched_reference_ids: [...matched], identity_conflicts: conflicts };
 }
 
-function summarizeMetadataCoverage(records, source) {
+export function summarizeMetadataCoverage(records, source) {
   const coverage = {
     candidate_count: records.length,
     records_with_abstract: 0,

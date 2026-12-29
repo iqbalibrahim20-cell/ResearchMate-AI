@@ -172,3 +172,78 @@ The audit findings above refer to pilot #27 itself (artifact schema 1.8.0). The 
 - The replacement pilot continues to use the **production Worker**. It can validate the runner and available production behavior, but it cannot validate the branch's Worker changes or new OpenAlex metadata fields. A Worker preview test is still required.
 
 The live smoke workflow being successful with one skipped provider does not mean that all four providers were validated. Europe PMC availability and All-source retrieval remain unresolved. PR #61 remains a draft and nothing has been merged or deployed to production.
+
+
+## 11. PubMed EFetch Worker Preview validation — 30 December 2026
+
+This addendum records an isolated Worker validation completed after the original pilot #27 audit. It supplements the earlier findings; it does not replace the provisional status of the reference set or authorize production deployment.
+
+### 11.1 Reproducible run and environment
+
+- GitHub Actions run: [#68 — Known-item first-page retrieval pilot](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52572655834), branch commit `0d579924d0c15b684f2d317523ef3ba9dfe42fb2`.
+- The workflow produced two artifacts from the same commit and benchmark input:
+  - Production baseline: artifact `18164988698`, using `https://researchmate-api.baliemmm.workers.dev/` (production Worker version #52).
+  - Isolated PubMed Preview: artifact `18165028582`, using the PR #61 Worker Preview endpoint.
+- The Preview used a dedicated Durable Object namespace and did not copy production NCBI or OpenAlex secrets. No production Worker or Pages deployment was performed.
+- Both reports used schema `1.9.0`, the same five-topic reference set, and the same broad/focused queries and year/relevance sort modes. The Preview job selected PubMed only; its report correctly contains no All-source results.
+
+### 11.2 EFetch availability and metadata coverage
+
+All 20 PubMed benchmark query rows completed without provider errors or pagination-incomplete status. EFetch diagnostics across year-desc and relevance rows:
+
+| Metric | Result |
+|---|---:|
+| PMID records requested | 400 |
+| ESummary/EFetch PMID matches | 400/400 (100%) |
+| Records with an abstract | 393/400 (98.25%) |
+| Records with MeSH headings | 324/400 (81.00%) |
+| Records with author keywords (OT) | 299/400 (74.75%) |
+| Records with at least one enrichment field | 399/400 (99.75%) |
+
+One query row (NUTR-01 focused, year-desc) was explicitly marked partial: all 20 PMID records matched, but only 19 had at least one of abstract, MeSH, or author-keyword metadata. It was not silently reported as complete.
+
+Within the ten PubMed relevance query rows (200 candidate slots), the scorer-facing extractor observed:
+- abstract present in 198/200 candidate records;
+- its keywords field (the combined MeSH + author-keyword terms exposed to the scorer) present in 198/200;
+- at least one of abstract or scorer-facing keyword terms present in 200/200.
+The separate EFetch diagnostics counted author keywords (OT) alone in 121/200 records in the relevance subset. This distinction matters: MeSH is included in scorer-facing keyword material, but is not an author keyword.
+
+The same-commit production baseline had no PubMed abstract or keyword content in 200/200 relevance candidate records. This confirms the Preview enrichment materially corrected the missing PubMed text fields observed on production Worker #52.
+
+### 11.3 Paired ranking comparison on identical candidate pools
+
+The ten PubMed relevance rows (five topics × broad/focused) contained 20 candidates each. Candidate identity sets matched exactly between production and Preview in all ten rows (20/20 each; no pool additions or removals). The difference below is therefore due to ranking inputs/order, not a different candidate pool.
+
+Metrics were calculated per topic query and then macro-averaged over five topics. MRR is the reciprocal rank of the first positive reference (zero when no positive appears in the top 20); MAP@20 is mean average precision over the eligible positive references in each topic. These are descriptive known-item metrics on a small, provisional reference set, not human-rated relevance measures.
+
+| Query | Metric | Production baseline | PubMed EFetch Preview |
+|---|---|---:|---:|
+| Broad | Recall@20 | 5/19 (26.32%) | 5/19 (26.32%) |
+| Broad | MRR@20 (macro) | 0.2952 | 0.3429 |
+| Broad | MAP@20 (macro) | 0.0988 | 0.0931 |
+| Focused | Recall@20 | 3/19 (15.79%) | 3/19 (15.79%) |
+| Focused | MRR@20 (macro) | 0.1139 | 0.1682 |
+| Focused | MAP@20 (macro) | 0.0294 | 0.0411 |
+
+Observed positive-reference rank changes included:
+- Broad: NUTR-01-R02 improved from rank 7 to 2; NUTR-02-R01 from 12 to 7. NUTR-03-R01 remained rank 1. NUTR-03-R04 fell from 4 to 10, and NUTR-05-R03 fell from 4 to 14.
+- Focused: NUTR-01-R02 improved from rank 9 to 4, NUTR-03-R01 from 3 to 2, while NUTR-02-R01 fell from 8 to 11.
+
+Interpretation:
+- EFetch supplied metadata to the lexical scorer and changed ordering on the same candidate pools.
+- First-page recall@20 did not improve, which is expected when the same 20 candidates are only reordered.
+- MRR improved for both broad and focused queries, but MAP@20 declined slightly for broad and improved for focused. The opposite direction of some per-topic rank changes shows that benefit is not uniform.
+- These results do not establish better All-source ranking, because this Preview benchmark was PubMed-only. They also do not establish clinical precision, study quality, or evidence certainty.
+
+### 11.4 Runtime and release status
+
+The earlier live Preview smoke test returned 20/20 PMID matches, 20/20 abstracts, and 20/20 MeSH-bearing records for its independent query. The broader five-topic Preview benchmark completed all 20 query rows. This is useful runtime evidence, but it is not a sustained-load, concurrency, or long-term NCBI availability test.
+
+PR #61 remains OPEN / DRAFT. Production Worker remains version #52 at 100% traffic. No production Worker or Pages code was changed. The next release gates remain:
+1. finish the full regression suite after the selected-provider runner changes;
+2. retain separate production-baseline and Preview evidence;
+3. measure false-positive and per-topic ranking changes with human review;
+4. complete independent reference-set adjudication;
+5. run an All-source benchmark only after each provider has been validated under the branch Worker environment, with OpenAlex credentials managed separately and safely.
+
+**Decision: do not merge or deploy yet.** The PubMed EFetch integration is technically functional on an isolated Preview and substantially improves metadata availability, but its ranking effect is mixed and limited to PubMed.
