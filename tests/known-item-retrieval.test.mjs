@@ -1354,6 +1354,13 @@ test("PubMed Preview benchmark waits for production baseline to avoid overlappin
   assert.match(workflowSource, /available=false/);
   assert.match(workflowSource, /error_code === 1042/);
   assert.match(workflowSource, /<title>Page not found/);
+  assert.match(workflowSource, /Verify PubMed Preview benchmark contains only completed rows/);
+  assert.match(workflowSource, /relevanceRows\.length !== 10/);
+  assert.match(workflowSource, /yearDescRows\.length !== 10/);
+  assert.match(workflowSource, /metadata\?\.status !== "complete"/);
+  assert.match(workflowSource, /metadata\?\.matched_records !== 20/);
+  assert.match(workflowSource, /metadata\?\.enriched_records !== 20/);
+  assert.match(workflowSource, /chronological_sort_does_not_use_relevance_metadata/);
   assert.match(
     workflowSource,
     /if: steps\.preview\.outputs\.available == 'true'[\s\S]*?run: sleep 2/
