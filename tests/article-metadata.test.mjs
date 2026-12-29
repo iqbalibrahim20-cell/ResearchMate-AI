@@ -286,6 +286,16 @@ test("PubMed uses the earlier print year when electronic publication is later", 
   );
 });
 
+test("PubMed uses pubdate before non-standard year fields when epubdate is unavailable", () => {
+  assert.equal(
+    selectPreferredPublicationDate({
+      year: 2026,
+      pubdate: "2025 Dec"
+    }, "pubmed"),
+    "2025 Dec"
+  );
+});
+
 test("PubMed falls back to its conventional publication date when epubdate is absent", () => {
   assert.equal(
     selectPreferredPublicationDate({ pubdate: "2024 Dec" }, "pubmed"),

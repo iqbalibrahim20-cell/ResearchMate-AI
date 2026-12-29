@@ -133,7 +133,9 @@ function publicationYearFromDate(value) {
 }
 
 export function selectPreferredPublicationDate(article, source) {
-  const fallbackFields = ["year", "publication_year", "pubYear", "pubdate", "publication_date"];
+  const fallbackFields = source === "pubmed"
+    ? ["pubdate", "year", "publication_year", "pubYear", "publication_date"]
+    : ["year", "publication_year", "pubYear", "pubdate", "publication_date"];
   const fallbackDate = firstUsablePublicationDate(article, fallbackFields);
 
   if (source !== "pubmed") return fallbackDate;
