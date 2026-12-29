@@ -22,6 +22,7 @@ on:
       - "validation/run-known-item-retrieval.mjs"
       - ".github/workflows/known-item-retrieval-pilot.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths:
