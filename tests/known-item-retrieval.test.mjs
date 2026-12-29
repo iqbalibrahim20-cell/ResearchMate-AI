@@ -1375,9 +1375,13 @@ test("documentation-only pull-request edits do not rerun expensive CI workflows"
       "utf8"
     );
     assert.ok(
-      workflowSource.includes(
-        'pull_request:\\n    branches:\\n      - main\\n    paths-ignore:\\n      - "**/*.md"'
-      )
+      workflowSource.includes([
+        "pull_request:",
+        "    branches:",
+        "      - main",
+        "    paths-ignore:",
+        '      - "**/*.md"'
+      ].join("\n"))
     );
     assert.match(workflowSource, /workflow_dispatch:/);
   }
