@@ -164,10 +164,34 @@ test("short clinical subtype markers distinguish vitamin A, type 1, and HIV-1 fr
     vitaminAQuery
   );
 
+  const tCellQuery = "T-cell lymphoma";
+  const tCell = scoreArticleRelevance(
+    { title: "T-cell lymphoma treatment outcomes" },
+    tCellQuery
+  );
+  const bCell = scoreArticleRelevance(
+    { title: "B-cell lymphoma treatment outcomes" },
+    tCellQuery
+  );
+
+  const il6Query = "IL-6 signaling";
+  const il6 = scoreArticleRelevance(
+    { title: "IL-6 signaling pathways" },
+    il6Query
+  );
+  const il10 = scoreArticleRelevance(
+    { title: "IL-10 signaling pathways" },
+    il6Query
+  );
+
   assert.equal(type1, 1);
   assert.ok(type1 > type2);
   assert.equal(hiv1, 1);
   assert.ok(hiv1 > hiv2);
   assert.equal(vitaminA, 1);
   assert.ok(vitaminA > vitaminD);
+  assert.equal(tCell, 1);
+  assert.ok(tCell > bCell);
+  assert.equal(il6, 1);
+  assert.ok(il6 > il10);
 });
