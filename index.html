@@ -878,8 +878,11 @@ function showFilterLimitations() {
   if (state.sources.includes("doaj") && state.openAccess) {
     messages.push("Untuk DOAJ, filter ini mencerminkan status jurnal open access; bukan validasi bahwa setiap artikel memiliki lisensi OA atau tautan full text/PDF yang tersedia dan aktif.");
   }
-  if (state.sources.includes("europepmc") && (state.sort === "year-desc" || state.sort === "year-asc")) {
-    messages.push("Europe PMC mengurutkan berdasarkan FIRST_PDATE (tanggal publikasi pertama, elektronik atau cetak). OpenAlex memakai publication_year dan PubMed memakai publication date; definisi tanggal antar-database tidak sepenuhnya identik, sehingga posisi publikasi yang sama dapat sedikit berbeda.");
+  if (
+    (state.sources.includes("europepmc") || state.sources.includes("pubmed")) &&
+    (state.sort === "year-desc" || state.sort === "year-asc")
+  ) {
+    messages.push("Dalam urutan Terbaru/Terlama, tanggal antar-database tidak identik: PubMed memakai tanggal publikasi elektronik pertama (epubdate) bila tersedia dan fallback ke pubdate; Europe PMC memakai FIRST_PDATE; OpenAlex memakai publication_year. Karena definisinya berbeda, posisi rekaman antar-sumber dapat sedikit berbeda.");
   }
   if (state.sources.includes("europepmc") && state.pubType === "book-chapter") {
     messages.push("Europe PMC belum menerapkan filter book chapter secara khusus. Periksa jenis publikasi pada rekaman sumber.");
