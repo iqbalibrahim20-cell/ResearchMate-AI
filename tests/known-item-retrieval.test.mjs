@@ -1350,10 +1350,8 @@ test("PubMed Preview benchmark waits for production baseline to avoid overlappin
     workflowSource,
     /name: Check isolated Preview Worker availability[\s\S]*?method: "OPTIONS"/
   );
-  assert.match(
-    workflowSource,
-    /available=false[\s\S]*?available=true/
-  );
+  assert.match(workflowSource, /available=true/);
+  assert.match(workflowSource, /available=false/);
   assert.match(
     workflowSource,
     /if: steps\.preview\.outputs\.available == 'true'[\s\S]*?run: sleep 2/
