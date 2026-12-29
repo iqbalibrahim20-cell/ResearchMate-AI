@@ -893,7 +893,7 @@ test("year-desc treats 20 raw records with a within-provider duplicate as only 1
 
   const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
   assert.equal(result.status, "incomplete");
-  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more");
+  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_visible_candidates_and_reports_more");
   assert.deepEqual(result.incomplete_sources, ["openalex"]);
 
   const runnerSource = readFileSync(
@@ -999,10 +999,12 @@ test("combined first-page errors are reported even when other sources return can
   assert.deepEqual(result.provider_errors, [{ source: "pubmed", error: "HTTP 503" }]);
 });
 
-test("combined results use only first_page_records and never provider-paginated records as a fallback", () => {
+test("combined results mirror frontend-visible provider candidate windows and preserve ranking audit", () => {
   const runnerSource = readFileSync(new URL("../validation/run-known-item-retrieval.mjs", import.meta.url), "utf8");
-  assert.match(runnerSource, /const candidates = row\.fetchResult\?\.first_page_records \|\| \[\]/);
-  assert.match(runnerSource, /combined_first_page_only: true/);
+  assert.match(runnerSource, /getCombinedCandidateRecords\(row\.source, row\.fetchResult, sortMode\)/);
+  assert.match(runnerSource, /fetchResult\.combined_records/);
+  assert.match(runnerSource, /fetchResult\.records/);
+  assert.match(runnerSource, /combined_first_page_only: false/);
   assert.match(runnerSource, /schema_version: "1\.9\.0"/);
   assert.match(runnerSource, /score_breakdown_persisted: true/);
   assert.match(runnerSource, /score_inputs_persisted: true/);
@@ -1018,7 +1020,7 @@ test("provider-specific retrieval is distinguished from the combined All-provide
   assert.match(runnerSource, /combined_all_mode_tested: SOURCES\.length > 1/);
   assert.match(runnerSource, /combined_results/);
   assert.match(runnerSource, /reciprocalRankFusionScore/);
-  assert.match(runnerSource, /combined_first_page_only: true/);
+  assert.match(runnerSource, /combined_first_page_only: false/);
   assert.match(runnerSource, /DOI, PMID, PMCID, and OpenAlex Work ID/);
   assert.match(runnerSource, /worker_validation_scope:/);
   assert.match(runnerSource, /does not execute a worker/);
