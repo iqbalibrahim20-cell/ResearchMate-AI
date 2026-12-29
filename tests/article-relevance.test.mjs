@@ -132,3 +132,42 @@ test("missing searchable metadata and invalid queries safely return zero", () =>
     "hypertension AND (pregnancy"
   ), 0);
 });
+
+test("short clinical subtype markers distinguish vitamin A, type 1, and HIV-1 from neighboring forms", () => {
+  const type1Query = "type 1 diabetes";
+  const type1 = scoreArticleRelevance(
+    { title: "Type 1 diabetes mellitus" },
+    type1Query
+  );
+  const type2 = scoreArticleRelevance(
+    { title: "Type 2 diabetes mellitus" },
+    type1Query
+  );
+
+  const hiv1Query = "HIV-1 infection";
+  const hiv1 = scoreArticleRelevance(
+    { title: "HIV-1 infection and treatment" },
+    hiv1Query
+  );
+  const hiv2 = scoreArticleRelevance(
+    { title: "HIV-2 infection and treatment" },
+    hiv1Query
+  );
+
+  const vitaminAQuery = "vitamin A deficiency";
+  const vitaminA = scoreArticleRelevance(
+    { title: "Vitamin A deficiency in adults" },
+    vitaminAQuery
+  );
+  const vitaminD = scoreArticleRelevance(
+    { title: "Vitamin D deficiency in adults" },
+    vitaminAQuery
+  );
+
+  assert.equal(type1, 1);
+  assert.ok(type1 > type2);
+  assert.equal(hiv1, 1);
+  assert.ok(hiv1 > hiv2);
+  assert.equal(vitaminA, 1);
+  assert.ok(vitaminA > vitaminD);
+});
