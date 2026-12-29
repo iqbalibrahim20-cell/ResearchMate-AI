@@ -254,7 +254,7 @@ PR #61 remains OPEN / DRAFT. Production Worker remains version #52 at 100% traff
 This final rerun validates the EFetch relevance-only optimization and avoids concurrent NCBI quota consumption between the production baseline and the isolated Preview job.
 
 ### 12.1 Run and environment
-- GitHub Actions run: [#71 — Known-item first-page retrieval pilot](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186668), commit `0206bb3302adcce9030d168714579636dd1aff5a`.
+- GitHub Actions run: [#72 — Known-item first-page retrieval pilot](https://github.com/iqbalibrahim20-cell/ResearchMate-AI/actions/runs/52576186668), commit `0206bb3302adcce9030d168714579636dd1aff5a`.
 - Production baseline artifact: `18168271147`.
 - Isolated PubMed Preview artifact: `18169500440`.
 - The workflow explicitly makes `pubmed-preview-pilot` depend on `retrieval-pilot`, then waits two seconds for the unkeyed NCBI rate-limit window to settle. Both jobs completed successfully. Preview EFetch calls did not overlap with the production baseline job.
