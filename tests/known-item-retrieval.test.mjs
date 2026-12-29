@@ -20,6 +20,7 @@ import {
   sortCombinedGroups,
   rankCombinedGroupsByRelevance,
   assessCombinedFirstPageCompleteness,
+  getCombinedCandidateRecords,
   paginationCapReached,
   matchReferenceToRecord,
   eligiblePositiveReferences,
@@ -773,29 +774,67 @@ test("combined relevance page is complete when 20 unique initial-page records ar
   assert.equal(result.reason, null);
 });
 
-test("combined relevance page is incomplete when fewer than 20 initial unique records remain and a source has more", () => {
+test("DOAJ year-desc combined candidates retain the full bounded 100-record window", () => {
+  const records = Array.from({ length: 20 }, (_, index) => ({ id: "visible-" + index }));
+  const combinedRecords = Array.from({ length: 60 }, (_, index) => ({ id: "doaj-" + index }));
+  const selected = getCombinedCandidateRecords("doaj", {
+    records,
+    combined_records: combinedRecords,
+    first_page_records: Array(100).fill({})
+  }, "year-desc");
+  assert.equal(selected.length, 60);
+  assert.equal(selected[0].id, "doaj-0");
+  assert.equal(getCombinedCandidateRecords("doaj", { records }, "relevance").length, 20);
+});
+
+test("provider follow-up pagination errors keep combined first-page scores unscored", () => {
   const providerRows = [
-    { source: "openalex", fetchResult: { first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true } },
-    { source: "pubmed", fetchResult: { first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true } }
+    { source: "openalex", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: false } },
+    { source: "pubmed", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: false, pagination_error: "cursor request failed" } }
+  ];
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 30);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.reason, "one_or_more_provider_pagination_windows_incomplete");
+  assert.deepEqual(result.incomplete_sources, ["pubmed"]);
+});
+
+test("combined relevance page is incomplete when fewer than 20 visible unique records remain and a provider has more", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { records: [], first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } },
+    { source: "pubmed", fetchResult: { records: [], first_page_records: [], first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } }
   ];
 
   const result = assessCombinedFirstPageCompleteness(providerRows, "relevance", 17);
   assert.equal(result.status, "incomplete");
-  assert.equal(result.reason, "initial_cross_provider_deduplication_left_fewer_than_20_while_a_provider_reports_more");
+  assert.equal(result.reason, "visible_cross_provider_candidate_pool_has_fewer_than_20_while_a_provider_reports_more");
   assert.deepEqual(result.incomplete_sources, ["openalex", "pubmed"]);
 });
 
-test("combined year-desc page is incomplete when a source has fewer than 20 initial year candidates and more results", () => {
+test("combined year-desc page is complete after provider cursors fill 20 valid candidates", () => {
   const providerRows = [
-    { source: "openalex", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true } },
-    { source: "pubmed", fetchResult: { first_page_records: Array(11).fill({}), first_page_year_candidate_count: 11, first_page_has_more: true } },
-    { source: "europepmc", fetchResult: { first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true } },
-    { source: "doaj", fetchResult: { first_page_records: Array(60).fill({}), first_page_year_candidate_count: 60, first_page_has_more: false } }
+    { source: "openalex", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } },
+    { source: "pubmed", fetchResult: { records: Array(20).fill({}), first_page_records: Array(11).fill({}), first_page_year_candidate_count: 11, first_page_has_more: true, has_more: true } },
+    { source: "europepmc", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), first_page_year_candidate_count: 20, first_page_has_more: true, has_more: true } },
+    { source: "doaj", fetchResult: { records: Array(20).fill({}), combined_records: Array(60).fill({}), first_page_records: Array(60).fill({}), first_page_year_candidate_count: 60, first_page_has_more: false, has_more: false } }
+  ];
+
+  const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
+  assert.equal(result.status, "completed");
+  assert.equal(result.reason, null);
+  assert.deepEqual(result.incomplete_sources, []);
+});
+
+test("combined year-desc page remains incomplete when a provider still has fewer than 20 candidates and more pages", () => {
+  const providerRows = [
+    { source: "openalex", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: true } },
+    { source: "pubmed", fetchResult: { records: Array(19).fill({}), first_page_records: Array(11).fill({}), has_more: true } },
+    { source: "europepmc", fetchResult: { records: Array(20).fill({}), first_page_records: Array(20).fill({}), has_more: true } },
+    { source: "doaj", fetchResult: { records: Array(20).fill({}), combined_records: Array(60).fill({}), first_page_records: Array(60).fill({}), has_more: false } }
   ];
 
   const result = assessCombinedFirstPageCompleteness(providerRows, "year-desc", 45);
   assert.equal(result.status, "incomplete");
-  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_valid_year_candidates_and_reports_more");
+  assert.equal(result.reason, "year_desc_provider_has_fewer_than_20_visible_candidates_and_reports_more");
   assert.deepEqual(result.incomplete_sources, ["pubmed"]);
 });
 
@@ -822,24 +861,33 @@ test("year-desc treats 20 raw records with a within-provider duplicate as only 1
 
   const providerRows = [
     { source: "openalex", fetchResult: {
+      records: unique.records,
       first_page_records: raw,
       first_page_year_candidate_count: unique.records.length,
-      first_page_has_more: true
+      first_page_has_more: true,
+      has_more: true
     } },
     { source: "pubmed", fetchResult: {
+      records: Array(20).fill({}),
       first_page_records: Array(20).fill({}),
       first_page_year_candidate_count: 20,
-      first_page_has_more: true
+      first_page_has_more: true,
+      has_more: true
     } },
     { source: "europepmc", fetchResult: {
+      records: Array(20).fill({}),
       first_page_records: Array(20).fill({}),
       first_page_year_candidate_count: 20,
-      first_page_has_more: true
+      first_page_has_more: true,
+      has_more: true
     } },
     { source: "doaj", fetchResult: {
+      records: Array(20).fill({}),
+      combined_records: Array(100).fill({}),
       first_page_records: Array(100).fill({}),
       first_page_year_candidate_count: 100,
-      first_page_has_more: false
+      first_page_has_more: false,
+      has_more: false
     } }
   ];
 
