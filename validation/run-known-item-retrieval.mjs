@@ -5,7 +5,7 @@ import path from "node:path";
 import { buildSearchQuery } from "../research-query-engine.mjs";
 import { buildDOAJArticleQuery } from "../retrieval-query.mjs";
 import { createArticleRelevanceScorer } from "../article-relevance.mjs";
-import { extractArticleSearchMetadata } from "../article-metadata.mjs";
+import { extractArticleSearchMetadata, selectPreferredPublicationDate } from "../article-metadata.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE_PATH = path.join(ROOT, "validation", "known-item-reference-set-v1.json");
@@ -345,7 +345,7 @@ export function frontendVisibleYear(record, source) {
   const article = source === "doaj"
     ? (record?.bibjson || {})
     : (record?.article && typeof record.article === "object" ? record.article : record);
-  const rawYear = article?.year || article?.publication_year || article?.pubYear || article?.pubdate || article?.publication_date || "";
+  const rawYear = selectPreferredPublicationDate(article, source);
   const match = String(rawYear).match(/\b(?:18|19|20)\d{2}\b/);
   return match ? Number(match[0]) : 0;
 }
