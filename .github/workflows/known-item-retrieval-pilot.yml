@@ -78,6 +78,7 @@ jobs:
           retention-days: 30
 
   pubmed-preview-pilot:
+    needs: retrieval-pilot
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -92,6 +93,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Allow the unkeyed NCBI rate-limit window to settle
+        run: sleep 2
 
       - name: Run PubMed-only first-page benchmark against isolated PR Preview
         run: node validation/run-known-item-retrieval.mjs

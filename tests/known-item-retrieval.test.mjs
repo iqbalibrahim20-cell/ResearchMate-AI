@@ -1285,3 +1285,19 @@ test("PubMed EFetch metadata coverage is measured from the same fields used by r
     keyword_values: 3
   });
 });
+
+
+test("PubMed Preview benchmark waits for production baseline to avoid overlapping NCBI quota use", () => {
+  const workflowSource = readFileSync(
+    new URL("../.github/workflows/known-item-retrieval-pilot.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(
+    workflowSource,
+    /pubmed-preview-pilot:\\s+needs: retrieval-pilot/
+  );
+  assert.match(
+    workflowSource,
+    /Allow the unkeyed NCBI rate-limit window to settle[\\s\\S]*?run: sleep 2/
+  );
+});
